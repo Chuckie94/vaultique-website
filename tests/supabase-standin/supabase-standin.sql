@@ -126,6 +126,24 @@ do $$ begin
   end if;
 end $$;
 
+-- ---------------------------------------------------------------- auth sessions
+-- Supabase's own record of each sign-in. Build 93 reads it (who signed in,
+-- when, the device and address Supabase noted) and never writes it. The
+-- columns of Supabase's own table that build 93 reads.
+create table if not exists auth.sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  factor_id uuid,
+  aal text,
+  not_after timestamptz,
+  refreshed_at timestamp,
+  user_agent text,
+  ip inet,
+  tag text
+);
+
 -- ---------------------------------------------------------------- auth MFA
 create table if not exists auth.mfa_factors (
   id uuid primary key default gen_random_uuid(),

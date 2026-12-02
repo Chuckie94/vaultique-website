@@ -69,7 +69,10 @@ const CRITICAL = [
   'delivery', 'invoice-pdf',
   'shopping', 'product-alerts',
   'risk',
-  'backups', 'backups-admin'
+  'backups', 'backups-admin',
+  // BUILD 93 · coming off the list, and the staff sign-in watch: a slip
+  // here mails somebody who asked not to be, or misses a stranger.
+  'optout', 'staff-watch', 'accounts-admin'
 ];   // build 86: account-portal and portal, a customer's own records; build 87: customer-requests, which can cancel an order;
      // build 88: Lenco, the checkout and its settings, and what may never be published;
      // build 89: delivery (a customer's instructions, the courier and tracking number, the platform's door) and the invoice;

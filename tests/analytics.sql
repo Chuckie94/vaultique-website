@@ -254,7 +254,16 @@ begin
   perform chk((a->0->>'visits')::int = 2 and (a->2->>'visits')::int = 1,
               'in order, oldest first');
   b := public.site_series(current_date - 2, current_date, 'UTC', 'month');
-  perform chk((select sum((x->>'visitors')::int) from json_array_elements(b) x) <= 3,
+  -- BUILD 93 · counted against the visits themselves, month by month. It
+  -- used to say "at most three people in all", which is only true while
+  -- the three days lie in one month: on the 1st and 2nd of a month they
+  -- span two, and alice, here in both, is rightly counted once in each.
+  perform chk((select sum((x->>'visitors')::int) from json_array_elements(b) x)
+              = (select sum(n) from (select count(distinct e.visitor) as n from public.site_events e
+                                      where (e.at at time zone 'UTC')::date between current_date - 2 and current_date
+                                      group by date_trunc('month', (e.at at time zone 'UTC')::date)) m)
+              and (date_trunc('month', current_date - 2) <> date_trunc('month', current_date::timestamp)
+                   or (select sum((x->>'visitors')::int) from json_array_elements(b) x) <= 3),
               'a month counts alice once however many days she came');
   perform chk(json_array_length(public.site_series(current_date - 2, current_date, 'UTC', 'drop table')) = 3,
               'a grain nobody defined falls back to days rather than reaching date_trunc');

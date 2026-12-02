@@ -126,6 +126,56 @@ as $$
      where a.id = auth.uid()), false);
 $$;
 
+-- BUILD 93 · supabase-accounts.sql: signing a member of staff out of every
+-- device, and two-factor for everybody (decision D9, a switch the owner
+-- turns on). The same as that file has them, so running this file again
+-- keeps them. Harmless before that file: nobody has been signed out, and
+-- the switch is off.
+alter table public.admins add column if not exists signed_out_at   timestamptz;
+alter table public.admins add column if not exists signed_out_keep uuid;
+create table if not exists public.staff_security (
+  id             integer primary key default 1 check (id = 1),
+  two_factor_all boolean not null default false,
+  updated_at     timestamptz not null default now(),
+  updated_by     uuid
+);
+insert into public.staff_security (id) values (1) on conflict (id) do nothing;
+alter table public.staff_security enable row level security;
+revoke insert, update, delete, truncate on public.staff_security from anon, authenticated;
+revoke all on public.staff_security from anon;
+
+create or replace function public.two_factor_all()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce((select s.two_factor_all from public.staff_security s where s.id = 1), false)
+     and exists (select 1 from public.admins a where a.id = auth.uid());
+$$;
+
+create or replace function public.staff_session_ok()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce((
+    select a.signed_out_at is null
+        or coalesce(me.sid = a.signed_out_keep, false)
+        or (me.sid is not null and exists (select 1 from auth.sessions s
+                                            where s.id = me.sid and s.user_id = a.id
+                                              and s.created_at > a.signed_out_at))
+      from public.admins a,
+           (select case when coalesce(auth.jwt() ->> 'session_id', '') ~ '^[0-9a-fA-F-]{36}$'
+                        then (auth.jwt() ->> 'session_id')::uuid end as sid) me
+     where a.id = auth.uid()), true);
+$$;
+drop policy if exists ss_read on public.staff_security;
+create policy ss_read on public.staff_security for select using (public.is_admin());
+
 create or replace function public.mfa_ok()
 returns boolean
 language sql
@@ -135,6 +185,7 @@ set search_path = public, pg_temp
 as $$
   select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
       or (not public.two_factor_required()
+          and not public.two_factor_all()
           and not exists (select 1 from auth.mfa_factors f
                            where f.user_id = auth.uid() and f.status = 'verified'));
 $$;
@@ -151,7 +202,8 @@ as $$
   select exists (select 1 from public.admins a
                   where a.id = auth.uid()
                     and (a.role = 'owner' or coalesce(a.active, true)))
-     and public.mfa_ok();
+     and public.mfa_ok()
+     and public.staff_session_ok();
 $$;
 
 create or replace function public.is_shop_owner()
@@ -163,7 +215,8 @@ set search_path = public, pg_temp
 as $$
   select exists (select 1 from public.admins a
                   where a.id = auth.uid() and a.role = 'owner')
-     and public.mfa_ok();
+     and public.mfa_ok()
+     and public.staff_session_ok();
 $$;
 
 -- What the admin page asks first, before anything else can answer: who
@@ -179,14 +232,15 @@ security definer
 set search_path = public, pg_temp
 as $$
   select json_build_object(
-    'staff',    a.id is not null,
-    'owner',    coalesce(a.role = 'owner', false),
-    'active',   a.id is not null and (a.role = 'owner' or coalesce(a.active, true)),
-    'required', public.two_factor_required(),
-    'enrolled', exists (select 1 from auth.mfa_factors f
-                         where f.user_id = auth.uid() and f.status = 'verified'),
-    'aal',      coalesce(auth.jwt() ->> 'aal', 'aal1'),
-    'ok',       public.is_admin())
+    'staff',     a.id is not null,
+    'owner',     coalesce(a.role = 'owner', false),
+    'active',    a.id is not null and (a.role = 'owner' or coalesce(a.active, true)),
+    'required',  public.two_factor_required() or public.two_factor_all(),
+    'enrolled',  exists (select 1 from auth.mfa_factors f
+                          where f.user_id = auth.uid() and f.status = 'verified'),
+    'aal',       coalesce(auth.jwt() ->> 'aal', 'aal1'),
+    'signedOut', a.id is not null and not public.staff_session_ok(),
+    'ok',        public.is_admin())
     from (select auth.uid() as uid) me
     left join public.admins a on a.id = me.uid;
 $$;

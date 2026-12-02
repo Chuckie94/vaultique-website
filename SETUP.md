@@ -62,8 +62,17 @@ You will do five short steps. It takes about 10 minutes.
 >                                  record
 >  and one more (build 92):
 > 40 supabase-backup.sql           the backups' and the restore check's records
+>  and one more (build 93):
+> 41 supabase-accounts.sql         staff sign-ins, sign out everywhere, two
+>                                  factor for everybody, leaving the list
 >                                  then supabase-hardening.sql once more
 > ```
+>
+> **Build 93, on a shop already running:** upload, then run
+> `supabase-accounts.sql` once (41 in the list above), pasted from the chat.
+> The hardening is not run again for it: this build's copy of the hardening
+> has the same rules, word for word, so running it again later keeps them.
+> Nothing to set in Netlify. ("Staff accounts and leaving the list", below.)
 >
 > **Build 92, on a shop already running:** upload, then run
 > `supabase-backup.sql` once (40 in the list above), pasted from the chat.
@@ -2133,6 +2142,90 @@ Good to know:
   days without a change to it; GitHub emails first, and Actions › Backup ›
   *Enable workflow* starts them again.
 
+### Staff accounts and leaving the list (build 93)
+
+`supabase-accounts.sql` (41 in the list at the top). Nothing to set in
+Netlify or GitHub.
+
+#### Who signed in, and from where
+
+Every sign-in to a member of staff's account is written down: when, the
+**kind** of device ("Chrome on Windows": a browser updating itself is not a
+new device), the network (the first three parts of the internet address,
+never the whole of it) and, when the admin page was opened, the country and
+town Netlify reads from the connection. Two ways, so nothing is missed:
+
+- **the admin page**, the moment somebody enters it (`staff-signin.js`);
+- **every fifteen minutes**, Supabase's own record of sign-ins
+  (`staff-watch.js`): a sign-in that never opened the admin page, somebody
+  using a password through Supabase directly, is found this way and says so.
+
+**A new kind of device, or a new country,** for an account that has signed
+in before is emailed to the owner, and to the person when they are not the
+owner. The record is kept 180 days. Settings > Users & Roles shows each
+person's last sign-in under their name. Only the owner can read the record.
+
+#### Wrong passwords
+
+Five wrong passwords for one account on the admin's sign-in page in fifteen
+minutes, from any devices: everybody trying that account is asked to wait
+fifteen minutes, and the owner is emailed (once an hour). The answer is the
+same for an address that is not on the staff, so the page tells nobody who
+works here. This slows somebody guessing through the page. Somebody skipping
+the page and asking Supabase directly meets **Supabase's own limit**:
+Supabase > Authentication > Rate Limits, "sign-ups and sign-ins" per five
+minutes for each connection. Its starting figure is a fair one; lower it
+only if you see guessing, remembering that customers on one mobile network
+can share a connection.
+
+#### Sign out everywhere
+
+- **For a member of staff** (Settings > Users & Roles > Sign out everywhere,
+  the owner only): every sign-in they have now loses the admin **at once**,
+  in the database itself, not when its hour runs out. They can sign in again
+  with their password and code; if the password may be known to somebody
+  else, press **New password** as well. Never for an owner.
+- **For your own other devices** (Settings > Security > Sign out every other
+  device): the same, keeping the device you pressed it on; then Supabase
+  ends those sign-ins for good.
+- **Log out** at the top of the admin signs out that device only.
+
+#### Two factor for everybody (decision D9)
+
+Settings > Security > **Two factor for everybody on the staff**, the owner's
+switch, **off** until you turn it on. Today two factor is required of the
+owner and of every role that can open Settings, Orders, Subscribers or
+Fraud & Risk. On, everybody needs it, chat-only roles included: at their
+next sign-in they are asked to set it up, and until they have, the database
+lets them do nothing. Turning your own two factor off now asks your password
+first.
+
+#### Leaving the newsletter, and the like
+
+- **https://vaultiqueboutique.com/unsubscribe**, no sign-in: an address
+  typed there is off the list at once. The page answers the same for any
+  address, so it tells nobody who subscribes; twenty an hour from one
+  connection. Emails about a customer's own orders keep coming: they are not
+  the newsletter.
+- **A one-press link** in every email the website sends that is not about an
+  order: the welcome to the newsletter, and back-in-stock and price-drop
+  alerts. Each is signed for that address (or that customer's alerts), so it
+  cannot be made for anybody else. Opening the link shows one button; it is
+  the button that does it, because some email services open every link in a
+  message to check it.
+- **The mail clients' own Unsubscribe button**: those emails carry the
+  standard header (List-Unsubscribe, with one-click). Gmail and others show
+  their button only when your email provider signs the message (DKIM), which
+  most do; the link in the email works either way.
+- **Your newsletter** goes out from your own mail app (Admin > Subscribers >
+  Email all (BCC)), one message for everybody, so it cannot carry a link for
+  each address: it carries the footer from Settings > Newsletter, which now
+  starts "To stop these emails: vaultiqueboutique.com/unsubscribe". If your
+  footer does not say how to leave, Email all adds that line itself.
+- **Admin > Subscribers** shows how each person left: the link in an email,
+  the unsubscribe page, their account, or you.
+- **Coming back** is unchanged: a link to their own inbox confirms it is them.
+
 ### Settings > Pricing & Tax
 
 How a price is written and what it says about tax. **Prices themselves are not
@@ -2771,6 +2864,9 @@ you could not reach it. This section hands them back.
   rather than sitting there blank.
 - **The welcome email** — the subject, the message, and the footer under it.
 - **Leaving the list** — the words you send somebody you have taken off.
+- **The footer** says how to leave. It starts with the website's unsubscribe
+  page (build 93: "Staff accounts and leaving the list", above); Email all
+  (BCC) adds that line if your own footer does not mention it.
 
 The wording it starts with is exactly what your site says today, so uploading
 this build changes nothing until you decide to change it.

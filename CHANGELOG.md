@@ -8,6 +8,55 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 93 · 1.63.0 · staff accounts, and leaving the list in one press
+
+- **Coming off the newsletter without signing in**: `/unsubscribe`
+  (`netlify/functions/unsubscribe.js`). An address typed there is off the
+  list at once; the page answers the same for any address, so it tells
+  nobody who subscribes; twenty an hour from one connection. Plain, with no
+  script, not for search engines.
+- **A one-press link** in every email the website sends that is not about an
+  order: the welcome to the newsletter and product alerts. Each is signed
+  for that address or that customer's alerts (`_unsubscribe.js`, a key made
+  from the service key already in Netlify: nothing new to set), opens a page
+  with one button (email services that open links to check them change
+  nothing), and has no expiry. The emails also carry `List-Unsubscribe` and
+  `List-Unsubscribe-Post` (RFC 8058), so mail clients can show their own
+  button. Product alerts are stopped from the email, without signing in.
+- **How each person left**, kept (`subscribers.unsubscribed_via`) and shown
+  in Admin > Subscribers: the link in an email, the unsubscribe page, their
+  account, or the shop. The newsletter's footer starts with the unsubscribe
+  page, and Email all (BCC) adds the line when a footer does not say how to
+  leave.
+- **Staff sign-ins written down** (`staff_signins`): the kind of device, the
+  network (never the whole address), the country and town when the admin
+  page was opened (`staff-signin.js`), and, every fifteen minutes, every
+  sign-in from Supabase's own record, read and never changed
+  (`staff-watch.js`). A new kind of device or a new country for an account
+  that has signed in before is emailed to the owner, and to the person. Kept
+  180 days; the owner only. Users & Roles shows each person's last sign-in.
+- **Five wrong passwords for one account** on the admin's sign-in page in
+  fifteen minutes, from any devices: everybody trying it waits fifteen
+  minutes, and the owner is told, once an hour. The same answer for an
+  address that is not on the staff.
+- **Sign out everywhere**: for any member of staff, by the owner (Users &
+  Roles), and for your own other devices (Security). The database refuses
+  the admin to every earlier sign-in at once (`staff_session_ok()`, in
+  `is_admin()` and `is_shop_owner()`), not when its hour runs out. It reads
+  Supabase's sign-ins and changes nothing of Supabase's own.
+- **Two factor for everybody** (decision D9): the owner's switch, off until
+  turned on (`staff_security`, `mfa_ok()`).
+- **Turning your own two factor off asks your password**, as changing the
+  email or password already did. **Log out signs out this device only**: it
+  signed out every device of the account.
+- `supabase-accounts.sql`: the new tables and functions, and `is_admin()`,
+  `is_shop_owner()`, `mfa_ok()` and `admin_gate()` with the two rules; the
+  same copies are in `supabase-hardening.sql`, and the database check makes
+  sure the two are word for word the same.
+- Tests: `optout.test.cjs` (40), `staff-watch.test.cjs` (33),
+  `accounts-admin.browser.cjs` (28), all critical; 30 more checks in
+  `tests/after-the-hardening.sql`. 25 drills, each caught.
+
 ## Build 92 · 1.62.0 · backups and recovery, on free services (decision D8: before the rest)
 
 - **A copy of the website off Supabase** (`.github/workflows/backup.yml`,

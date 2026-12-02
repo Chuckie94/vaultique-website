@@ -208,6 +208,16 @@ function buildMessage(m) {
     'Content-Transfer-Encoding: base64',
   ];
   if (m.replyTo) lines.push(`Reply-To: ${address(m.replyTo)}`);
+  // BUILD 93 · the mail clients' own Unsubscribe button (RFC 8058), on the
+  // emails that are not about an order: the newsletter's welcome and
+  // product alerts. Plain ASCII, one line, or not at all.
+  const one = (v) => String(v || '').replace(/[\r\n]/g, '').trim();
+  if (m.listUnsubscribe && /^<https:\/\/[\x21-\x7E]+>$/.test(one(m.listUnsubscribe))) {
+    lines.push(`List-Unsubscribe: ${one(m.listUnsubscribe)}`);
+    if (one(m.listUnsubscribePost) === 'List-Unsubscribe=One-Click') {
+      lines.push('List-Unsubscribe-Post: List-Unsubscribe=One-Click');
+    }
+  }
   // Mail carries CRLF line endings. The body is base64 anyway, which
   // preserves whatever it is handed, so the normalising has to happen
   // before the encoding rather than after it.
@@ -294,16 +304,17 @@ const WELCOME = {
                 'If you would like anything found or held, simply reply to this ' +
                 'message.',
   footer: 'You are receiving this because you joined our list at ' +
-          'vaultiqueboutique.com. Reply to this message to come off it.',
+          'vaultiqueboutique.com. To stop these emails: vaultiqueboutique.com/unsubscribe',
 };
 
 /* A send through the stored account, answered in categories. */
-async function sendStored(to, subject, text) {
+async function sendStored(to, subject, text, extra) {
   const M = require('./_mail');
   const a = await M.mailAccount();
   if (!a.ready) return json(200, { sent: false, reason: 'not-set-up', error: SAYS['not-set-up'] });
   try {
-    await sendMail(Object.assign(M.accountConfig(a), { to, subject, text: text + '\n\n' + (a.pub.signature || a.shop) }));
+    await module.exports._internals.sendMail(Object.assign(M.accountConfig(a), extra || {},
+      { to, subject, text: text + '\n\n' + (a.pub.signature || a.shop) }));
     return json(200, { sent: true });
   } catch (e) {
     const cat = category(e);
@@ -383,9 +394,15 @@ exports.handler = async function (event) {
       return json(429, { error: 'That is a lot of welcome emails in an hour. Please wait a little.' });
     }
     const news = Object.assign({}, WELCOME, (await settings('newsletter')) || {});
-    const body = [news.welcomeEmail || WELCOME.welcomeEmail, news.footer || '']
+    /* BUILD 93 · one press off the list, from this email: a link signed for
+       this address (netlify/functions/_unsubscribe.js), and the header for
+       the mail client's own Unsubscribe button. */
+    const off = require('./_unsubscribe').link('n', on[0].email, P.siteOrigin(event));
+    const body = [news.welcomeEmail || WELCOME.welcomeEmail, news.footer || '',
+                  off ? 'Unsubscribe in one press: ' + off.url : '']
       .filter((part) => String(part || '').trim()).join('\n\n');
-    return sendStored(on[0].email, news.welcomeSubject || WELCOME.welcomeSubject, body);
+    return sendStored(on[0].email, news.welcomeSubject || WELCOME.welcomeSubject, body,
+                      off ? { listUnsubscribe: off.header, listUnsubscribePost: off.post } : null);
   }
 
   /* ------------------- the old form: trying details before saving them */

@@ -22,6 +22,7 @@
 // =====================================================================
 const P = require('./_pay');
 const M = require('./_mail');
+const U = require('./_unsubscribe');
 const { settings } = require('./_seo-data');
 
 const MAX_EMAILS = 40;          // a scheduled function has thirty seconds
@@ -62,8 +63,9 @@ function dueNow(waiting, feed, meta, pricing, F, style) {
   return out;
 }
 
-/* One email for one customer, about each of their pieces. */
-function compose(list, name, money, origin) {
+/* One email for one customer, about each of their pieces. stop (build 93):
+   the one-press link that stops all of that customer's alerts. */
+function compose(list, name, money, origin, stop) {
   const link = (sku) => (origin ? origin + '/product/' + enc(sku) : '');
   const lines = ['Hello ' + first(name) + ','];
   list.forEach(({ a, p, now }) => {
@@ -77,6 +79,7 @@ function compose(list, name, money, origin) {
                              : 'It is as the shop has it now, and can sell out again quickly.');
   lines.push('You asked for this email on {shop}\'s website, and it is sent once.' +
              (origin ? ' To see or stop your alerts: ' + origin + '/account/alerts' : ' Your alerts are in your account.'));
+  if (stop && stop.url) lines.push('Stop all your alerts in one press, without signing in: ' + stop.url);
   const one = list.length === 1 ? list[0] : null;
   const subject = one
     ? (one.a.kind === 'back' ? 'Back in stock: ' : 'Price drop: ') + (one.p.name || one.a.name || one.a.sku)
@@ -147,8 +150,9 @@ async function run() {
       if (Array.isArray(got) && got.length) taken.push(d);
     }
     if (!taken.length) continue;
-    const mail = compose(taken, names[taken[0].a.customer_id], money, origin);
-    if (await M.shopMail(taken[0].a.email, mail.subject, mail.lines)) {
+    const stop = U.link('a', taken[0].a.customer_id, origin);
+    const mail = compose(taken, names[taken[0].a.customer_id], money, origin, stop);
+    if (await M.shopMail(taken[0].a.email, mail.subject, mail.lines, stop ? { unsubscribe: stop } : null)) {
       out.emails++;
       out.sent += taken.length;
     } else {

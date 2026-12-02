@@ -58,6 +58,9 @@
       var roles = {};       // { key: { label, permissions } }
       var users = [];
       var iAmOwner = false;
+      /* BUILD 93 · each person's latest sign-in, for the owner (the staff
+         sign-in watch, supabase-accounts.sql). Empty before that file. */
+      var lastIn = {};
 
       host.innerHTML = '';
 
@@ -156,6 +159,13 @@
           if (u.must_change_password) bits.push('has not set a password');
           bits.push(Number(u.replies || 0) + (Number(u.replies) === 1 ? ' reply' : ' replies'));
           who.appendChild(el('div', 'hint', bits.join(' · ')));
+          var seen = lastIn[u.id];
+          if (seen) {
+            var place = [seen.city, seen.country].filter(Boolean).join(', ') || (seen.network ? 'network ' + seen.network : '');
+            who.appendChild(el('div', 'hint staff-seen', 'Last sign-in ' + whenShort(seen.at) +
+              (seen.device ? ' · ' + seen.device : '') + (place ? ' · ' + place : '') +
+              (seen.seen_by === 'watch' ? ' · the admin page was not opened' : '')));
+          }
           row.appendChild(who);
 
           var acts = el('div', 'staff-acts');
@@ -179,6 +189,13 @@
             acts.appendChild(pw);
 
             if (!mine) {
+              /* BUILD 93 · every device at once: the database refuses the
+                 admin to each sign-in of theirs that began before. */
+              var outAll = el('button', 'btn btn-out btn-sm', 'Sign out everywhere');
+              outAll.type = 'button';
+              outAll.addEventListener('click', function () { signOutEverywhere(u); });
+              acts.appendChild(outAll);
+
               var onOff = el('button', 'btn btn-out btn-sm', u.active ? 'Switch off' : 'Switch on');
               onOff.type = 'button';
               onOff.addEventListener('click', function () { setActive(u, !u.active); });
@@ -200,10 +217,21 @@
          and a rejection handler passed alongside cannot catch what its
          own partner threw. It went to the browser instead, and the page
          sat on "Reading…" with nothing said. */
+      function loadSignIns() {
+        if (!iAmOwner) return Promise.resolve();
+        return Promise.resolve(sb.from('staff_signins').select('user_id,at,device,country,city,network,seen_by')
+          .order('at', { ascending: false }).limit(300)).then(function (r) {
+          lastIn = {};
+          ((r && !r.error && r.data) || []).forEach(function (x) { if (!lastIn[x.user_id]) lastIn[x.user_id] = x; });
+        }, function () { lastIn = {}; });
+      }
+
       function loadUsers() {
         return Promise.resolve(sb.rpc('users_list')).then(function (r) {
           if (r && r.error) throw r.error;
           users = (r && r.data) || [];
+          return loadSignIns();
+        }).then(function () {
           drawUsers();
           drawRoles();          // "3 users" under a role is only known now
         }).catch(function (e) {
@@ -294,6 +322,40 @@
             return loadUsers();
           })
           .catch(function (e) { say(msg, (e && e.message) || String(e), 'err'); });
+      }
+
+      function whenShort(iso) {
+        var d = new Date(iso);
+        if (isNaN(d)) return '';
+        try {
+          return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+        } catch (e) { return d.toISOString().slice(0, 16).replace('T', ' '); }
+      }
+
+      function signOutEverywhere(u) {
+        say(msg, '');
+        return ask('Sign ' + (u.email || 'this user') + ' out of the admin on every device?', {
+          okText: 'Sign them out', title: 'Sign out everywhere',
+          note: 'Every sign-in they have now loses the admin at once. They can sign in again with ' +
+                'their password (and code); if the password may be known to somebody else, give ' +
+                'them a new one as well.'
+        }).then(function (yes) {
+          if (!yes) return;
+          say(msg, 'Signing out…', 'busy');
+          return Promise.resolve(sb.rpc('staff_sign_out', { p_user: u.id })).then(function (r) {
+            if (r && r.error) {
+              throw new Error(/staff_sign_out|schema cache|does not exist/i.test(r.error.message || '')
+                ? 'Run supabase-accounts.sql in Supabase first (build 93).' : r.error.message);
+            }
+            var d = r && r.data;
+            if (!d || d.ok !== true) {
+              throw new Error({ owner: 'An owner is not signed out from here.', yourself: 'Use Settings > Security for your own devices.',
+                                not_allowed: 'Only the owner, signed in with two factor, can do this.' }[d && d.why] ||
+                              'That did not work.');
+            }
+            say(msg, (u.email || 'They') + ' is signed out of the admin everywhere.', 'ok');
+          }).catch(function (e) { say(msg, (e && e.message) || String(e), 'err'); });
+        });
       }
 
       function resetPassword(u) {

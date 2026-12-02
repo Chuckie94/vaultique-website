@@ -43,7 +43,9 @@ function accountConfig(a) {
   };
 }
 
-async function shopMail(to, subject, lines) {
+/* opts (build 93): { listUnsubscribe, listUnsubscribePost } for an email
+   that is not about an order (_unsubscribe.js link()). */
+async function shopMail(to, subject, lines, opts) {
   if (!to) return false;
   try {
     const a = await mailAccount();
@@ -52,7 +54,8 @@ async function shopMail(to, subject, lines) {
       return false;
     }
     const sendMail = require('./send-email')._internals.sendMail;
-    await sendMail(Object.assign(accountConfig(a), {
+    const off = opts && opts.unsubscribe;
+    await sendMail(Object.assign(accountConfig(a), off ? { listUnsubscribe: off.header, listUnsubscribePost: off.post } : {}, {
       to,
       subject: String(subject).replace(/\{shop\}/g, a.shop),
       text: lines.join('\n\n').replace(/\{shop\}/g, a.shop) + '\n\n' + (a.pub.signature || a.shop)

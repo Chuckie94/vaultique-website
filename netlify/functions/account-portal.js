@@ -112,7 +112,14 @@ async function newsletterSet(who, on, event) {
   const row = await subscriberRow(who.email);
   if (!on) {
     if (row && !row.unsubscribed_at) {
-      await P.svc('PATCH', 'subscribers?email=eq.' + enc(row.email), { unsubscribed_at: new Date().toISOString() }, 'return=minimal');
+      /* BUILD 93 · recorded as left from the account (supabase-accounts.sql);
+         before that file, marked as left as it always was. */
+      try {
+        await P.svc('POST', 'rpc/newsletter_leave', { p_email: row.email, p_via: 'account' });
+      } catch (e) {
+        if (!/PGRST202|Could not find the function|database: 404\b/i.test(String(e && e.message))) throw e;
+        await P.svc('PATCH', 'subscribers?email=eq.' + enc(row.email), { unsubscribed_at: new Date().toISOString() }, 'return=minimal');
+      }
     }
     return P.json(200, { state: 'off', email: who.email });
   }

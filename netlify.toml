@@ -107,6 +107,14 @@
 [functions."risk-watch"]
   schedule = "*/15 * * * *"
 
+# The staff sign-in watch (netlify/functions/staff-watch.js, build 93): every
+# sign-in to a member of staff's account since the last look, from
+# Supabase's own record, a new device or country emailed to the owner, and
+# the record kept to 180 days. About 2,900 invocations a month; before
+# supabase-accounts.sql has been run, one quick read.
+[functions."staff-watch"]
+  schedule = "*/15 * * * *"
+
 # Pretty path so the storefront calls /api/products
 [[redirects]]
   from = "/api/products"
@@ -131,6 +139,14 @@
 [[redirects]]
   from = "/api/health"
   to = "/.netlify/functions/health"
+  status = 200
+
+# Coming off the newsletter, or stopping product alerts, without signing in
+# (netlify/functions/unsubscribe.js, build 93). The newsletter's footer
+# points here; the links in emails go to the function itself.
+[[redirects]]
+  from = "/unsubscribe"
+  to = "/.netlify/functions/unsubscribe"
   status = 200
 
 # ---------------------------------------------------------------------
@@ -487,6 +503,14 @@
 # Build 92: the backups' and the restore check's records. Hidden like the others.
 [[redirects]]
   from = "/supabase-backup.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+
+# Build 93: staff sign-ins, signing out everywhere, and leaving the list.
+# Hidden like the others.
+[[redirects]]
+  from = "/supabase-accounts.sql"
   to = "/index.html"
   status = 404
   force = true

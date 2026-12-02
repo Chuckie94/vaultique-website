@@ -350,11 +350,70 @@
          lets this person in, so the button is not offered. A database
          from before build 76 has no such rule and the answer is no. */
       var required = false;
+      var isOwner = false;
       var asked = Promise.resolve(sb.rpc('admin_gate')).then(function (r) {
         var g = r && !r.error && r.data;
         if (typeof g === 'string') { try { g = JSON.parse(g); } catch (e) { g = null; } }
         required = !!(g && g.required);
+        isOwner = !!(g && g.owner);
       }, function () {});
+
+      /* ============== two factor for everybody (build 93, D9) =========
+         The owner's switch. Off until switched on; kept by the database
+         (staff_security, supabase-accounts.sql), which is what enforces it. */
+      var allCard = el('div', 'card hide sec-all');
+      allCard.appendChild(el('h3', null, 'Two factor for everybody on the staff'));
+      allCard.appendChild(el('p', 'grp-note',
+        'Two factor is always required of the owner, and of every role that can open Settings, ' +
+        'Orders, Subscribers or Fraud & Risk. Switched on here, everybody else needs it too, ' +
+        'chat-only roles included: at their next sign-in they are asked to set it up, and until ' +
+        'they have, the database lets them do nothing.'));
+      var allRow = el('div', 'sys-row');
+      allRow.appendChild(el('span', 'sys-label', 'For everybody'));
+      var allVal = el('span', 'sys-value', 'Reading…');
+      allRow.appendChild(allVal);
+      allCard.appendChild(allRow);
+      var allBtns = el('div', 'row');
+      var allBtn = el('button', 'btn btn-out btn-sm', 'Switch it on');
+      allBtn.type = 'button';
+      allBtns.appendChild(allBtn);
+      allCard.appendChild(allBtns);
+      host.appendChild(allCard);
+      var allOn = false;
+      function paintAll() {
+        allVal.textContent = allOn ? '✓ On: everybody on the staff signs in with a code'
+                                   : 'Off: only the roles above must use it';
+        allBtn.textContent = allOn ? 'Switch it off' : 'Switch it on';
+      }
+      asked.then(function () {
+        if (!isOwner) return;
+        return Promise.resolve(sb.from('staff_security').select('two_factor_all').eq('id', 1).maybeSingle())
+          .then(function (r) {
+            if (!r || r.error) return;          // supabase-accounts.sql not run yet: nothing to show
+            allOn = !!(r.data && r.data.two_factor_all);
+            allCard.classList.remove('hide');
+            paintAll();
+          });
+      }).catch(function () {});
+      allBtn.addEventListener('click', function () {
+        var to = !allOn;
+        ask(to ? 'Require two factor of everybody on the staff? Anybody who has not set it up is asked ' +
+                 'to at their next sign-in, and can do nothing in the admin until they have.'
+               : 'Go back to requiring two factor only of the owner and the roles that can open ' +
+                 'Settings, Orders, Subscribers or Fraud & Risk?',
+          { title: to ? 'Two factor for everybody' : 'Two factor for some', okText: to ? 'Switch it on' : 'Switch it off' })
+          .then(function (yes) {
+            if (!yes) return;
+            return Promise.resolve(sb.rpc('staff_security_set', { p_two_factor_all: to })).then(function (r) {
+              var d = r && r.data;
+              if (r && r.error) throw r.error;
+              if (!d || d.ok !== true) throw new Error('Only the owner, signed in with two factor, can change this.');
+              allOn = !!d.twoFactorAll;
+              paintAll();
+            });
+          })
+          .catch(function (e) { tell(errText(e), { title: 'That did not change' }); });
+      });
 
       function paintMfa(list) {
         if (list.length) {
@@ -469,16 +528,26 @@
       });
 
       offBtn.addEventListener('click', function () {
+        /* BUILD 93 · the password first, as for changing the email address
+           or the password: somebody who finds this admin open on a desk
+           cannot take two factor off. */
         ask('Turn two factor off? Your password becomes the only thing between anyone ' +
             'and the whole shop, including the bank details.',
-          { title: 'Turn two factor off?', danger: true, okText: 'Turn it off' })
-          .then(function (yes) {
-            if (!yes) return;
-            return S.factors(sb).then(function (list) {
-              if (!list.length) return refreshMfa();
-              return sb.auth.mfa.unenroll({ factorId: list[0].id }).then(function (r) {
-                if (r.error) throw r.error;
-                return refreshMfa();
+          { title: 'Turn two factor off?', danger: true, okText: 'Turn it off',
+            input: { label: 'Your password, to confirm', type: 'password' } })
+          .then(function (pw) {
+            if (!pw) return;
+            return Promise.resolve(sb.auth.getSession()).then(function (r) {
+              var u = r && r.data && r.data.session && r.data.session.user;
+              return passwordIsRight(ctx, (u && u.email) || '', pw);
+            }).then(function (right) {
+              if (!right) return tell('That password is not right. Two factor is still on.', { title: 'Not turned off' });
+              return S.factors(sb).then(function (list) {
+                if (!list.length) return refreshMfa();
+                return sb.auth.mfa.unenroll({ factorId: list[0].id }).then(function (r) {
+                  if (r.error) throw r.error;
+                  return refreshMfa();
+                });
               });
             });
           })
@@ -514,7 +583,13 @@
       host.appendChild(devCard);
 
       function signOutOthers() {
-        return sb.auth.signOut({ scope: 'others' }).then(function (r) {
+        /* BUILD 93 · the database first (supabase-accounts.sql): every other
+           sign-in of this account loses the admin at once, not when its hour
+           runs out. Then Supabase ends them for good. A database without
+           that file has no such question, and the second step is all. */
+        return Promise.resolve(sb.rpc('staff_sign_out_others')).catch(function () {}).then(function () {
+          return sb.auth.signOut({ scope: 'others' });
+        }).then(function (r) {
           if (r && r.error) throw r.error;
           return tell('Every other device has been signed out. This one is still signed in.',
             { title: 'Done' });

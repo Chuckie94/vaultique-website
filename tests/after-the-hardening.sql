@@ -532,6 +532,133 @@ select achk(pg_temp.err($q$insert into public.backup_runs (kind) values ('copy')
 reset role;
 select set_config('request.jwt.claims', '', false);
 
+-- ================================================ 13. staff sign-ins, and leaving the list (build 93)
+-- supabase-accounts.sql. Supabase's own record of sign-ins (auth.sessions)
+-- with two for the chats-only agent (0b2), one old and one after the owner
+-- signs them out, and two for the Administrator (0f6).
+reset role;
+select set_config('request.jwt.claims', '', false);
+create or replace function pg_temp.as_sess(u text, aal text, sid text) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated', 'aal', aal, 'session_id', sid)::text, false),
+         set_config('request.headers', '', false); $$;
+insert into auth.sessions (id, user_id, created_at, user_agent, ip) values
+  ('93000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b2', now() - interval '2 hours',
+   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36', '203.0.113.45'),
+  ('93000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f6', now() - interval '3 hours', 'curl/8.5.0', '198.51.100.7'),
+  ('93000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f6', now() - interval '1 hour', 'Mozilla/5.0 (iPhone)', '198.51.100.8')
+on conflict (id) do nothing;
+set role authenticated;
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000b2', 'aal1', '93000000-0000-0000-0000-0000000000b1');
+select achk(public.is_admin() and public.may('chats'),
+  'staff: the chats-only agent works as before while nobody has been signed out');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000a1', 'aal2', '93000000-0000-0000-0000-0000000000a0');
+select achk((public.staff_sign_out('00000000-0000-0000-0000-0000000000b2') ->> 'ok')::boolean,
+  'staff: the owner signs the agent out everywhere');
+select achk(public.staff_sign_out('00000000-0000-0000-0000-0000000000a1') ->> 'why' = 'yourself',
+  'staff: but not themselves (Settings > Security has their own)');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000b2', 'aal1', '93000000-0000-0000-0000-0000000000b1');
+select achk(not public.is_admin() and not public.may('chats') and (public.admin_gate() ->> 'signedOut')::boolean,
+  'staff: the agent''s sign-in from before is refused at once, and the gate says why');
+select achk((select count(*) from public.chat_conversations) = 0,
+  'staff: and it reads no conversation');
+reset role;
+insert into auth.sessions (id, user_id, created_at) values
+  ('93000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000b2', now() + interval '1 second')
+on conflict (id) do nothing;
+set role authenticated;
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000b2', 'aal1', '93000000-0000-0000-0000-0000000000b3');
+select achk(public.is_admin() and not (public.admin_gate() ->> 'signedOut')::boolean,
+  'staff: signing in again afterwards works');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000b2', 'aal1');
+select achk(not public.is_admin(),
+  'staff: a token that cannot say which sign-in it is, is refused once there has been a sign-out');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000b2', 'aal1', '93000000-0000-0000-0000-0000000000b3');
+select achk(public.staff_sign_out('00000000-0000-0000-0000-0000000000f6') ->> 'why' = 'not_allowed'
+            and public.staff_security_set(false) ->> 'why' = 'not_allowed',
+  'staff: the agent can sign nobody out and cannot touch the switch');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000f6', 'aal2', '93000000-0000-0000-0000-0000000000f2');
+select achk(public.staff_security_set(true) ->> 'why' = 'not_allowed'
+            and public.staff_sign_out('00000000-0000-0000-0000-0000000000b2') ->> 'why' = 'not_allowed',
+  'staff: nor can an Administrator with Settings: the switch and signing others out are the owner''s');
+select achk((public.staff_sign_out_others() ->> 'ok')::boolean,
+  'staff: the Administrator signs their own other devices out');
+select achk(public.is_admin(), 'staff: keeping the sign-in they did it from');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000f6', 'aal2', '93000000-0000-0000-0000-0000000000f1');
+select achk(not public.is_admin() and (select count(*) from public.orders) = 0,
+  'staff: their older sign-in loses the admin at once, orders included');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000a1', 'aal2', '93000000-0000-0000-0000-0000000000a0');
+select achk((public.staff_security_set(true) ->> 'twoFactorAll')::boolean,
+  'two-factor for everybody: the owner switches it on');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000b2', 'aal1', '93000000-0000-0000-0000-0000000000b3');
+select achk(not public.is_admin() and (public.admin_gate() ->> 'required')::boolean,
+  'two-factor for everybody: the chats-only agent''s password alone is no longer enough, and the gate asks for the code');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000b2', 'aal2', '93000000-0000-0000-0000-0000000000b3');
+select achk(public.is_admin(), 'two-factor for everybody: with the code, in');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c3', 'aal1');
+select achk(not (public.admin_gate() ->> 'required')::boolean and public.staff_security_set(false) ->> 'why' = 'not_allowed',
+  'two-factor for everybody: a customer is not asked for one, and cannot touch the switch');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000a1', 'aal2', '93000000-0000-0000-0000-0000000000a0');
+select achk(not (public.staff_security_set(false) ->> 'twoFactorAll')::boolean, 'two-factor for everybody: and off again');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000b2', 'aal1', '93000000-0000-0000-0000-0000000000b3');
+select achk(public.is_admin(), 'two-factor for everybody: off, the agent''s password is enough again');
+-- The record of sign-ins.
+reset role;
+insert into public.staff_signins (user_id, email, session_id, device, device_key, network, country)
+values ('00000000-0000-0000-0000-0000000000b2', 'agent@shop.test', '93000000-0000-0000-0000-0000000000b3',
+        'Chrome on Windows', 'abc', '203.0.113.x', 'ZM');
+set role authenticated;
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000a1', 'aal2', '93000000-0000-0000-0000-0000000000a0');
+select achk((select count(*) from public.staff_signins) = 1, 'sign-ins: the owner reads the record');
+select achk(pg_temp.err($q$insert into public.staff_signins (user_id) values ('00000000-0000-0000-0000-0000000000a1')$q$) <> '',
+  'sign-ins: and cannot write it: only the website''s server');
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000f6', 'aal2', '93000000-0000-0000-0000-0000000000f2');
+select achk((select count(*) from public.staff_signins) = 0, 'sign-ins: an Administrator with Settings reads none of it');
+select achk(pg_temp.err('select public.staff_sessions_since(now() - interval ''1 day'')') like '%permission denied%',
+  'sign-ins: Supabase''s own record is read by the server only');
+reset role;
+set role anon;
+select pg_temp.as_anon();
+select achk(pg_temp.err('select count(*) from public.staff_signins') like '%permission denied%'
+            and pg_temp.err('select count(*) from public.staff_security') like '%permission denied%',
+  'sign-ins: closed to visitors');
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+set role service_role;
+select achk(jsonb_array_length(s) >= 3
+            and exists (select 1 from jsonb_array_elements(s) e where e ->> 'user_agent' = 'curl/8.5.0' and e ->> 'ip' = '198.51.100.7'
+                                                                   and e ->> 'email' = 'admin-mfa@shop.test'),
+  'sign-ins: the watch reads staff sign-ins from Supabase''s record, with the device and address')
+  from (select public.staff_sessions_since(now() - interval '1 day') as s) x;
+-- Leaving the list.
+reset role;
+insert into public.subscribers (email) values ('leaves93@mail.test'), ('admin93@mail.test') on conflict (email) do nothing;
+update public.subscribers set rejoin_hash = 'pending', rejoin_at = now() where email = 'leaves93@mail.test';
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+set role service_role;
+select achk(public.newsletter_leave('LEAVES93@mail.test', 'link') and not public.newsletter_leave('leaves93@mail.test', 'link'),
+  'leaving the list: one press takes the address off, whatever its case; pressed again it was already off');
+reset role;
+select achk((select unsubscribed_at is not null and unsubscribed_via = 'link' and rejoin_hash is null
+               from public.subscribers where email = 'leaves93@mail.test'),
+  'leaving the list: how it left is kept, and a link to come back that was waiting is cancelled');
+set role authenticated;
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000a1', 'aal2', '93000000-0000-0000-0000-0000000000a0');
+update public.subscribers set unsubscribed_at = now() where email = 'admin93@mail.test';
+select achk((select unsubscribed_via from public.subscribers where email = 'admin93@mail.test') = 'admin',
+  'leaving the list: taken off in Admin > Subscribers, it says so');
+update public.subscribers set unsubscribed_at = null where email = 'admin93@mail.test';
+select achk((select unsubscribed_via from public.subscribers where email = 'admin93@mail.test') is null,
+  'leaving the list: put back on, the how is cleared');
+select achk(pg_temp.err($q$select public.newsletter_leave('admin93@mail.test', 'admin')$q$) like '%permission denied%',
+  'leaving the list: the one-press way is the server''s alone');
+reset role;
+set role anon;
+select pg_temp.as_anon();
+select achk(pg_temp.err($q$select public.newsletter_leave('admin93@mail.test', 'page')$q$) like '%permission denied%',
+  'leaving the list: and not a visitor''s');
+reset role;
+select set_config('request.jwt.claims', '', false);
+
 reset role;
 select case when ok then '  ✓ ' else '  ✗ ' end || what from after_checks order by n;
 select case when count(*) filter (where not ok) = 0

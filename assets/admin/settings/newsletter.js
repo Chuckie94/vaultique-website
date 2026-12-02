@@ -55,7 +55,7 @@
     unsubscribeMessage: 'You have been removed from our list and will not hear from ' +
                         'us again. You are welcome back any time.',
     footer: 'You are receiving this because you joined our list at ' +
-            'vaultiqueboutique.com. Reply to this message to come off it.'
+            'vaultiqueboutique.com. To stop these emails: vaultiqueboutique.com/unsubscribe'
   };
 
   A.store.registerDefaults('newsletter', DEFAULTS);
@@ -124,7 +124,9 @@
               { type: 'textarea', name: 'footer', label: 'Footer', rows: 3, maxLength: 400,
                 hint: 'The small print at the bottom of every newsletter email. Saying how ' +
                       'somebody came to be on the list, and how to leave, is what keeps ' +
-                      'your messages out of a spam folder.' }
+                      'your messages out of a spam folder. If it does not mention the website\'s ' +
+                      'unsubscribe page, Email all (BCC) adds the line itself (build 93), and ' +
+                      'the welcome email always has a one-press link of its own.' }
             ]
           },
           {

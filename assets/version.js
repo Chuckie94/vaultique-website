@@ -27,8 +27,8 @@
      notes     one line on what changed, shown in the deployment history
    ===================================================================== */
 window.VBP_VERSION = {
-  version: '1.62.0',
-  build: 92,
-  builtAt: '2026-11-27T05:33:00Z',
-  notes: 'Backups and recovery, on free services (D8). GitHub copies the website\'s database (the shop, the logins, the pictures\' records) and its pictures every two hours, or every hour; checks each copy by restoring it into an empty database; seals it with your public key so only your private key opens it; and keeps it in your own storage account: every copy for two days, one a day for thirty. Off until switched on. RECOVERY.md for the ten cases; the drill every three months; after a restore, the gateways asked and refunds held until you finish. Admin > Settings > Backups. One SQL file: supabase-backup.sql. Holds builds 91 to 84.'
+  version: '1.63.0',
+  build: 93,
+  builtAt: '2026-12-02T17:13:00Z',
+  notes: 'Staff accounts and leaving the list. Every sign-in to a staff account written down (the kind of device, the network, the country); a new device or country, or five wrong passwords for one account, emailed to the owner. Sign out everywhere for any member of staff, and for your own other devices, refused by the database at once. Two factor for everybody, a switch (D9), off. Turning your own two factor off asks your password; Log out signs out this device only. Coming off the newsletter in one press: /unsubscribe without signing in, a one-press link and the mail clients\' own Unsubscribe button in every email that is not about an order, product alerts stopped from the email, and how each person left shown in Subscribers. One SQL file: supabase-accounts.sql. Holds builds 92 to 84.'
 };

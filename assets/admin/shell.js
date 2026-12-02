@@ -174,12 +174,25 @@
      to what they are asking. */
   function refuseSwitchedOff() {
     show('mfa', false); show('newpw', false); show('topbar', false); show('admin', false);
-    return Promise.resolve(sb.auth.signOut()).catch(function () {}).then(function () {
+    return Promise.resolve(sb.auth.signOut({ scope: 'local' })).catch(function () {}).then(function () {
       show('login', true);
       var msg = $('loginMsg');
       if (msg) {
         msg.textContent = 'This account has been switched off. ' +
                           'Ask the shop owner to switch it back on.';
+        msg.className = 'msg err';
+      }
+    });
+  }
+
+  function refuseSignedOut() {
+    show('mfa', false); show('newpw', false); show('topbar', false); show('admin', false);
+    return Promise.resolve(sb.auth.signOut({ scope: 'local' })).catch(function () {}).then(function () {
+      show('login', true);
+      var msg = $('loginMsg');
+      if (msg) {
+        msg.textContent = 'This account was signed out of the admin on every device, by the owner or ' +
+                          'from Settings > Security. Sign in again.';
         msg.className = 'msg err';
       }
     });
@@ -204,7 +217,7 @@
     return Promise.resolve(sb.auth.getSession()).catch(function () { return null; }).then(function (res) {
       var who = (res && res.data && res.data.session && res.data.session.user &&
                  res.data.session.user.email) || '';
-      return Promise.resolve(sb.auth.signOut()).catch(function () {}).then(function () {
+      return Promise.resolve(sb.auth.signOut({ scope: 'local' })).catch(function () {}).then(function () {
         say((who ? 'The login ' + who + ' is' : 'This login is') +
             ' not an administrator of this shop, so the admin stays closed to it. ' +
             'A customer account signs in on the shop itself, not here.');
@@ -268,6 +281,10 @@
       if (!g) return afterGate();
       if (!g.staff) return refuseAdmin('no');
       if (!g.active) return refuseSwitchedOff();
+      /* BUILD 93 · this sign-in began before the account was signed out of
+         the admin everywhere (supabase-accounts.sql): the database refuses
+         it, so this device is signed out too, and told why. */
+      if (g.signedOut) return refuseSignedOut();
       if (g.enrolled && g.aal !== 'aal2') {
         show('mfa', true);
         var box = $('mfaCode');
@@ -436,7 +453,7 @@
   $('pwBtn').addEventListener('click', saveNewPassword);
   $('pw2').addEventListener('keydown', function (e) { if (e.key === 'Enter') saveNewPassword(); });
   $('pwCancel').addEventListener('click', function () {
-    Promise.resolve(sb.auth.signOut()).catch(function () {}).then(function () {
+    Promise.resolve(sb.auth.signOut({ scope: 'local' })).catch(function () {}).then(function () {
       show('newpw', false); show('login', true);
     });
   });
@@ -487,6 +504,48 @@
     });
   }
 
+  /* BUILD 93 · wrong passwords for one account, counted by the website
+     across every device (netlify/functions/staff-signin.js): after five
+     in fifteen minutes everybody trying that account is asked to wait,
+     and the owner is told. Remembered here until the wait is over. This
+     slows a guesser using this page; Supabase's own limit is the floor
+     for anybody skipping it. */
+  var HELD = 'vbp_admin_held';
+  function heldFor(email) {
+    try {
+      var m = JSON.parse(localStorage.getItem(HELD) || '{}') || {};
+      var left = Math.ceil(((m[String(email || '').trim().toLowerCase()] || 0) - Date.now()) / 1000);
+      return left > 0 ? left : 0;
+    } catch (e) { return 0; }
+  }
+  function hold(email, secs) {
+    try {
+      var m = JSON.parse(localStorage.getItem(HELD) || '{}') || {};
+      m[String(email || '').trim().toLowerCase()] = Date.now() + secs * 1000;
+      localStorage.setItem(HELD, JSON.stringify(m));
+    } catch (e) {}
+  }
+  function reportFailure(email) {
+    return fetch('/.netlify/functions/staff-signin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'failed', email: email })
+    }).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { return Number(j && j.wait) || 0; }, function () { return 0; });
+  }
+  /* This sign-in, written down with where it is (the staff sign-in watch).
+     Quietly: the record is never worth keeping anybody out of the admin. */
+  function staffCheckIn() {
+    Promise.resolve(sb.auth.getSession()).then(function (r) {
+      var t = r && r.data && r.data.session && r.data.session.access_token;
+      if (!t) return;
+      return fetch('/.netlify/functions/staff-signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+        body: JSON.stringify({ event: 'signin' })
+      });
+    }).catch(function () {});
+  }
+
   $('loginBtn').addEventListener('click', doLogin);
   $('password').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
 
@@ -512,6 +571,13 @@
         msg.className = 'msg err';
         return;
       }
+      var held = heldFor(email);
+      if (held > 0) {
+        msg.textContent = 'Too many wrong passwords for this account. Try again in ' +
+                          waitWord(held) + ', or use "Forgot your password?".';
+        msg.className = 'msg err';
+        return;
+      }
 
       msg.textContent = 'Signing in…'; msg.className = 'msg';
       return sb.auth.signInWithPassword({ email: email, password: $('password').value })
@@ -523,7 +589,14 @@
               ? 'Too many wrong passwords on this device. Try again in ' + waitWord(again) + '.'
               : r.error.message;
             msg.className = 'msg err';
-            return;
+            return reportFailure(email).then(function (w) {
+              if (w > 0) {
+                hold(email, w);
+                msg.textContent = 'Too many wrong passwords for this account. Try again in ' +
+                                  waitWord(w) + ', or use "Forgot your password?".';
+                msg.className = 'msg err';
+              }
+            });
           }
           if (SEC) SEC.clearFailures(email);
           msg.textContent = '';
@@ -536,7 +609,7 @@
   $('mfaBtn').addEventListener('click', doCode);
   $('mfaCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') doCode(); });
   $('mfaCancel').addEventListener('click', function () {
-    sb.auth.signOut().then(function () { location.reload(); });
+    sb.auth.signOut({ scope: 'local' }).then(function () { location.reload(); });
   });
 
   function doCode() {
@@ -607,7 +680,7 @@
   $('mfaSetupCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSetup(); });
   $('mfaSetupCancel').addEventListener('click', function () {
     if (setupFactor) sb.auth.mfa.unenroll({ factorId: setupFactor }).catch(function () {});
-    sb.auth.signOut().then(function () { location.reload(); });
+    sb.auth.signOut({ scope: 'local' }).then(function () { location.reload(); });
   });
 
   function doSetup() {
@@ -638,7 +711,7 @@
     });
   }
 
-  $('logoutBtn').addEventListener('click', function () { sb.auth.signOut().then(function () { location.reload(); }); });
+  $('logoutBtn').addEventListener('click', function () { sb.auth.signOut({ scope: 'local' }).then(function () { location.reload(); }); });
 
   /* Sign out after a stretch of no activity, if the shop asked for it.
      Real, in the sense that matters here: the session in this browser is
@@ -691,6 +764,7 @@
   function enterAdmin() {
     show('topbar', true); show('admin', true);
     adminReady = true;
+    staffCheckIn();
     /* A colleague mentioning this person in a chat's notes, wherever in
        the admin they are (assets/admin/chat-alerts.js). */
     try { if (window.VBP_CHAT_ALERTS && window.VBP_CHAT_ALERTS.watchMentions) window.VBP_CHAT_ALERTS.watchMentions(sb); } catch (e) {}
@@ -2450,6 +2524,11 @@
   var subEmails = [];      // the addresses still subscribed
 
   function subActive(x) { return !x.unsubscribed_at; }
+  /* BUILD 93 · how somebody left (supabase-accounts.sql). Empty for those
+     who left before it, and on a database without the column. */
+  var SUB_VIA = { link: 'by the link in an email', page: 'on the website\'s unsubscribe page',
+                  account: 'in their account', admin: 'taken off by the shop' };
+  function subVia(x) { return (x && SUB_VIA[x.unsubscribed_via]) ? ' · ' + SUB_VIA[x.unsubscribed_via] : ''; }
 
   function loadSubscribers() {
     var host = $('subList'); host.innerHTML = '<p class="count">Loading…</p>';
@@ -2505,7 +2584,7 @@
     when.className = 'sku';
     when.textContent = subActive(x)
       ? 'joined ' + shortDate(x.created_at)
-      : 'left ' + shortDate(x.unsubscribed_at);
+      : 'left ' + shortDate(x.unsubscribed_at) + subVia(x);
     who.appendChild(when);
     row.appendChild(who);
 
@@ -2559,6 +2638,7 @@
           if (r.error) { tell(r.error.message, { title: 'That did not save' }); return; }
           if (notChanged(r)) { tell(NOT_CHANGED('subscribers'), { title: 'That did not save' }); return; }
           x.unsubscribed_at = on ? null : new Date().toISOString();
+          x.unsubscribed_via = on ? null : 'admin';
           var a = AUDIT();
           if (a) a.record({ action: 'changed', module: 'Subscribers', record: x.email,
                             changes: [{ field: 'on the list', from: on ? 'off' : 'on',
@@ -2666,14 +2746,31 @@
     } else show();
   });
 
+  /* BUILD 93 · every newsletter carries the way off the list. A BCC email is
+     one message for everybody, so it cannot carry a link signed for each
+     address: it carries the footer from Settings > Newsletter, and the
+     website's unsubscribe page, where an address typed in is off the list
+     at once. */
+  function newsletterFoot(n) {
+    var foot = String((n && n.footer) || '').trim();
+    var page = location.origin + '/unsubscribe';
+    if (!/unsubscribe/i.test(foot)) foot = (foot ? foot + '\n' : '') + 'To stop these emails: ' + page;
+    return foot;
+  }
   $('subEmail').addEventListener('click', function () {
     if (!subEmails.length) { tell('Nobody is on the list.', { title: 'Nothing to send' }); return; }
     var subject = encodeURIComponent('New arrivals at ' +
       (generalSettings.businessName || 'Vaultique Boutique'));
-    var body = encodeURIComponent('Hello,\n\nWe have new pieces in store.\n\n' +
-      (generalSettings.businessName || 'Vaultique Boutique Point'));
-    window.location.href = 'mailto:?bcc=' + encodeURIComponent(subEmails.join(',')) +
-      '&subject=' + subject + '&body=' + body;
+    var store = window.VBP_ADMIN && window.VBP_ADMIN.store;
+    Promise.resolve(store ? store.load('newsletter') : null).catch(function () { return null; }).then(function (n) {
+      var body = encodeURIComponent('Hello,\n\nWe have new pieces in store.\n\n' +
+        (generalSettings.businessName || 'Vaultique Boutique Point') + '\n\n--\n' + newsletterFoot(n));
+      var url = 'mailto:?bcc=' + encodeURIComponent(subEmails.join(',')) + '&subject=' + subject + '&body=' + body;
+      /* Handed to the mail app. Through VBP_ADMIN.openMail when something
+         has put one there (the browser tests read what would be sent). */
+      var A = window.VBP_ADMIN || {};
+      if (typeof A.openMail === 'function') A.openMail(url); else window.location.href = url;
+    });
   });
 
   // ---------- policies ----------

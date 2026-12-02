@@ -59,7 +59,10 @@
         var field = null;
         if (opts.input) {
           field = document.createElement('input');
-          field.type = 'text';
+          /* A password, when asked for one (build 93): never shown, and the
+             browser's password manager can fill it. */
+          field.type = opts.input.type === 'password' ? 'password' : 'text';
+          if (field.type === 'password') field.setAttribute('autocomplete', 'current-password');
           field.className = 'ask-input';
           field.placeholder = opts.input.placeholder || '';
           field.value = opts.input.value || '';
