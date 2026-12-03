@@ -89,7 +89,7 @@ jobs:
     # tests/workflows.test.cjs checks each workflow against GitHub's rules.
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 20
       - name: A copy, checked by restoring it, sealed and kept
