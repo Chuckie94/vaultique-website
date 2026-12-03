@@ -4,6 +4,8 @@
    The function is run as Netlify runs it, with the database answered here.
    It must write Netlify's own reading of the place and nothing else, only
    for a visit the website really recorded, and never the internet address.
+   Since build 94 the address is counted in the database's counter, as at
+   every open door (_limits.js): that call, and only that one, carries it.
    =========================================================================== */
 const path = require('path');
 process.env.WEB_SUPABASE_URL = 'https://db.test';
@@ -19,8 +21,15 @@ const LUSAKA = geo({ city: 'Lusaka', country: { code: 'ZM', name: 'Zambia' },
   subdivision: { code: '09', name: 'Lusaka Province' }, latitude: -15.4167, longitude: 28.2833, timezone: 'Africa/Lusaka' });
 
 let calls = [], recorded = true, written = [], noHowColumn = false;
+let counter = 'counts', counted = [];   // 'counts' | 'refuses' | 'down'
 global.fetch = async (url, opts) => {
   calls.push({ url, opts });
+  if (/rpc\/throttle$/.test(url)) {
+    counted.push(JSON.parse(opts.body));
+    if (counter === 'refuses') return { ok: false, status: 400, text: async () => '{"code":"P0429","message":"Too many tries just now. Please wait a little and try again."}' };
+    if (counter === 'down') return { ok: false, status: 503, text: async () => 'down' };
+    return { ok: true, status: 204, text: async () => '' };
+  }
   if (/site_events\?/.test(url)) return { ok: true, json: async () => (recorded ? [{ id: 1 }] : []) };
   if (/site_places/.test(url)) {
     const rows = JSON.parse(opts.body);
@@ -32,6 +41,15 @@ global.fetch = async (url, opts) => {
   }
   return { ok: false, text: async () => '' };
 };
+/* Every call but the counter's must be free of the address; the counter's
+   carries it as the key and nothing else. */
+const ADDR = '41.216.99.12';
+const addressOnlyCounted = () => calls.every((c) => {
+  if (!JSON.stringify(c).includes(ADDR)) return true;
+  if (!/rpc\/throttle$/.test(c.url)) return false;
+  const b = JSON.parse(c.opts.body);
+  return b.p_key === ADDR && b.p_bucket === 'visit_where' && !JSON.stringify(Object.assign({}, b, { p_key: '' })).includes(ADDR);
+});
 const run = (body, headers) => fn.handler({ httpMethod: 'POST', body: JSON.stringify(body),
   headers: Object.assign({ 'x-nf-client-connection-ip': '41.216.99.12' }, headers || {}) });
 
@@ -43,7 +61,7 @@ const run = (body, headers) => fn.handler({ httpMethod: 'POST', body: JSON.strin
   is(row.country === 'ZM' && row.country_name === 'Zambia' && row.region === 'Lusaka Province' && row.city === 'Lusaka',
      'writes Zambia, Lusaka Province, Lusaka', JSON.stringify(row));
   is(row.lat === -15.42 && row.lon === 28.28, 'at the town, to about a kilometre, never a house', row.lat + ',' + row.lon);
-  is(!JSON.stringify(calls).includes('41.216.99.12'), 'and the internet address goes nowhere');
+  is(addressOnlyCounted() && !JSON.stringify(written).includes(ADDR), 'and the internet address goes nowhere but the counter: never with the visit or its place');
   is(Object.keys(row).sort().join(',') === 'city,country,country_name,lat,lon,region,session', 'those fields and no others');
   const put = calls.find(c => /site_places/.test(c.url)) || { opts: { headers: {} } };
   is(/ignore-duplicates/.test(put.opts.headers.Prefer), 'the first place written for a visit stands');
@@ -79,7 +97,7 @@ const run = (body, headers) => fn.handler({ httpMethod: 'POST', body: JSON.strin
   is(told.lat === -17.84 && told.lon === 25.85, 'at Livingstone, from the shop\'s own list', told.lat + ',' + told.lon);
   const putTold = calls.find(c => /site_places/.test(c.url)) || { opts: { headers: {} } };
   is(/merge-duplicates/.test(putTold.opts.headers.Prefer), 'and it replaces the network\'s guess for that visit');
-  is(r.statusCode === 204 && !JSON.stringify(calls).includes('41.216.99.12'), 'still answers nothing, and the internet address still goes nowhere');
+  is(r.statusCode === 204 && addressOnlyCounted() && !JSON.stringify(written).includes(ADDR), 'still answers nothing, and the internet address still goes nowhere but the counter');
   calls = []; written = [];
   await run({ session: 'abcdef0123456789', place: 'p-ZM-07' }, { 'x-nf-geo': LUSAKA });
   const prov = (written[0] || [])[0] || {};
@@ -101,6 +119,28 @@ const run = (body, headers) => fn.handler({ httpMethod: 'POST', body: JSON.strin
   const old = (written[0] || [])[0] || {};
   is(old.city === 'Livingstone' && !('how' in old), 'before supabase-browsing-towns.sql: the town is still written, without the mark', JSON.stringify(old));
   noHowColumn = false;
+
+  console.log('\nThe limit on this door (build 94)');
+  calls = []; written = []; counted = []; counter = 'counts';
+  await run({ session: 'abcdef0123456789' }, { 'x-nf-geo': LUSAKA });
+  is(counted.length === 1 && counted[0].p_bucket === 'visit_where' && counted[0].p_key === ADDR
+     && counted[0].p_max === 30 && counted[0].p_window === '10 minutes',
+     'each visit is counted once, 30 in ten minutes from one connection', JSON.stringify(counted));
+  is(/rpc\/throttle$/.test((calls[0] || {}).url || ''), 'and counted before the database is read');
+  calls = []; written = []; counted = []; counter = 'refuses';
+  r = await run({ session: 'abcdef0123456789' }, { 'x-nf-geo': LUSAKA });
+  is(r.statusCode === 204 && written.length === 0 && !calls.some((c) => /site_events|site_places/.test(c.url)),
+     'one too many: still 204, and nothing is read or written', JSON.stringify(calls.map((c) => c.url)));
+  calls = []; written = []; counted = []; counter = 'down';
+  r = await run({ session: 'abcdef0123456789' }, { 'x-nf-geo': LUSAKA });
+  is(r.statusCode === 204 && ((written[0] || [])[0] || {}).city === 'Lusaka',
+     'a counter that cannot be asked leaves the door open: the place is written');
+  calls = []; written = []; counted = []; counter = 'counts';
+  await run({ session: 'x' }, { 'x-nf-geo': LUSAKA });
+  await run({ session: 'abcdef0123456789' }, {});
+  is(counted.length === 0, 'nothing is counted for a request that never reaches the database');
+  const headerless = await fn.handler({ httpMethod: 'POST', body: JSON.stringify({ session: 'abcdef0123456789' }), headers: { 'x-nf-geo': LUSAKA } });
+  is(headerless.statusCode === 204 && counted.length === 0, 'and a request with no address is not counted (the door stays open)');
 
   console.log('\nWithout a service key');
   delete process.env.WEB_SUPABASE_SERVICE_KEY; delete process.env.SUPABASE_SERVICE_ROLE_KEY;

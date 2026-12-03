@@ -421,8 +421,12 @@ async function requestEmails(late, fresh) {
   return told;
 }
 
+// BUILD 94 · at most once in 5 minutes, however it is reached (_limits.js).
 exports.handler = async function () {
   try {
+    if (await require('./_limits').tooSoon('order-progress')) {
+      return { statusCode: 200, body: JSON.stringify({ skipped: 'ran less than 5 minutes ago' }) };
+    }
     return { statusCode: 200, body: JSON.stringify(await run()) };
   } catch (e) {
     return { statusCode: 500, body: JSON.stringify({ error: String((e && e.message) || e).slice(0, 200) }) };

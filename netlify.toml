@@ -515,6 +515,14 @@
   status = 404
   force = true
 
+# Build 94: the limits, the security policy's reports, the privacy proof's
+# fixes. Hidden like the others.
+[[redirects]]
+  from = "/supabase-limits.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+
 # The checks that prove the product feed and the live update work. They
 # ship with the folder so they can be re-run against any future change,
 # and like the setup files above there is no reason to serve them.
@@ -672,7 +680,10 @@
 #
 # Strict-Transport-Security is not set here, deliberately: Netlify sends
 # its own on a site with HTTPS, and a second one could spoil it.
-# tools/live-check.cjs says whether it arrives.
+# tools/live-check.cjs says whether it arrives, and how long it lasts.
+# Build 94: only for the browsers' preload list, and only when Netlify
+# holds HSTS_PRELOAD = on, tools/build-site.cjs writes a longer one into
+# dist/_headers (step 10); the live check says whether exactly one arrives.
 [[headers]]
   for = "/*"
   [headers.values]

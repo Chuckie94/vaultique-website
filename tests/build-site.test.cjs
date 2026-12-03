@@ -69,7 +69,7 @@ function freshSite() {
    own file, tests/deploy-gate.test.cjs. */
 function build(extraEnv, args) {
   const r = spawnSync(process.execPath, [path.join(SITE, 'tools', 'build-site.cjs')].concat(args || []),
-    { cwd: SITE, encoding: 'utf8', env: Object.assign({}, process.env, { CSP_REPORTS: '', POS_SUPABASE_KEY: '', VBP_IN_GATE: '1' }, extraEnv || {}) });
+    { cwd: SITE, encoding: 'utf8', env: Object.assign({}, process.env, { CSP_REPORTS: '', CSP_SCRIPTS: '', CSP_ENFORCE: '', HSTS_PRELOAD: '', POS_SUPABASE_KEY: '', VBP_IN_GATE: '1' }, extraEnv || {}) });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
 
@@ -260,6 +260,57 @@ try {
   r = build({ CSP_REPORTS: 'off' });
   is(r.code === 0 && !/report-uri/.test(read(path.join(DIST, '_headers'))) && /reports switched off/.test(r.out),
      'CSP_REPORTS = off: the policy stays, the reports stop');
+
+  /* ------------------------------------------------- build 94: step 9 */
+  console.log('\nBuild 94: the whole policy enforced, once Netlify says so (CSP_ENFORCE)');
+  const named = (h) => h.split('\n').filter((l) => /^\s+\S+:/.test(l)).map((l) => l.trim().split(':')[0]);
+  const valueOf = (h, n) => ((new RegExp('^\\s+' + n + ':\\s*(.+)$', 'm')).exec(h) || [])[1] || '';
+  r = build();
+  const whole = valueOf(read(path.join(DIST, '_headers')), 'Content-Security-Policy-Report-Only');
+  r = build({ CSP_ENFORCE: 'on' });
+  let h94 = read(path.join(DIST, '_headers'));
+  is(r.code === 0 && named(h94).join() === 'Content-Security-Policy',
+     'CSP_ENFORCE = on: one header, Content-Security-Policy, and no report-only line any more', named(h94).join(', '));
+  is(valueOf(h94, 'Content-Security-Policy') === whole && /default-src 'self'/.test(whole) && /report-uri \/\.netlify\/functions\/csp-report$/.test(whole),
+     'it is the whole policy, word for word as the report-only one was, reports and all');
+  is(/Security policy: ENFORCED, the whole of it \(CSP_ENFORCE\)/.test(r.out) && /delete CSP_ENFORCE in Netlify and deploy again/.test(r.out),
+     'and the log says so, and how to go back', r.out.split('\n').filter((l) => /policy|CSP/.test(l)).join(' | '));
+  const misread = ['yes', 'TRUE', '1', 'all', 'enforce', ' On '].filter((word) => {
+    build({ CSP_ENFORCE: word });
+    return named(read(path.join(DIST, '_headers'))).join() !== 'Content-Security-Policy';
+  });
+  is(misread.length === 0, 'yes, true, 1, all, enforce and " On " are understood the same', misread.join(', '));
+  r = build({ CSP_ENFORCE: 'maybe' });
+  h94 = read(path.join(DIST, '_headers'));
+  is(r.code === 0 && named(h94).join() === 'Content-Security-Policy-Report-Only,Content-Security-Policy' &&
+     /! CSP_ENFORCE = maybe is not understood/.test(r.out), 'a word it does not understand: nothing changes, and a ! says so',
+     named(h94).join(', '));
+  r = build({ CSP_ENFORCE: 'off' });
+  is(r.code === 0 && named(read(path.join(DIST, '_headers'))).join() === 'Content-Security-Policy-Report-Only,Content-Security-Policy' &&
+     !/not understood/.test(r.out), 'off: as before, without a warning');
+  r = build({ CSP_ENFORCE: 'on', CSP_SCRIPTS: 'report' });
+  h94 = read(path.join(DIST, '_headers'));
+  is(r.code === 0 && named(h94).join() === 'Content-Security-Policy-Report-Only' &&
+     /CSP_SCRIPTS = report outranks it: everything is report-only/.test(r.out),
+     'CSP_SCRIPTS = report outranks it: everything back to report-only, the way furthest back', named(h94).join(', '));
+  r = build({ CSP_ENFORCE: 'on', CSP_REPORTS: 'off' });
+  h94 = read(path.join(DIST, '_headers'));
+  is(r.code === 0 && named(h94).join() === 'Content-Security-Policy' && !/report-uri/.test(h94), 'enforced with the reports off: no reports, still enforced');
+
+  /* ------------------------------------------------ build 94: step 10 */
+  console.log('\nBuild 94: HSTS for the preload list, only when Netlify says so (HSTS_PRELOAD)');
+  r = build();
+  is(named(read(path.join(DIST, '_headers'))).indexOf('Strict-Transport-Security') < 0, 'not set: no HSTS here; Netlify\'s own is left alone');
+  r = build({ HSTS_PRELOAD: 'on' });
+  h94 = read(path.join(DIST, '_headers'));
+  is(r.code === 0 && valueOf(h94, 'Strict-Transport-Security') === 'max-age=63072000; includeSubDomains; preload' &&
+     named(h94).filter((n) => n === 'Strict-Transport-Security').length === 1,
+     'HSTS_PRELOAD = on: one header, two years, every subdomain, preload', named(h94).join(', '));
+  is(/Run tools\/live-check\.cjs: it says whether exactly one header arrives/.test(r.out), 'and the log says to run the live check');
+  r = build({ HSTS_PRELOAD: 'please' });
+  is(r.code === 0 && !/Strict-Transport-Security/.test(read(path.join(DIST, '_headers'))) && /! HSTS_PRELOAD = please is not understood/.test(r.out),
+     'a word it does not understand: no header, and a ! says so');
+  r = build();
 
   /* ------------------------------------------------------------- windows */
   console.log('\nA copy saved on Windows');

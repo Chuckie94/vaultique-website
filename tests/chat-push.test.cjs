@@ -10,6 +10,12 @@
    carries: Urgency: high, so the phone is woken; one Topic per conversation,
    so a phone that was off gets the newest message rather than a backlog; and
    a body that still decrypts, with the browser's own key, to what was meant.
+
+   BUILD 94: a push goes only to a browser push service (Google's, Mozilla's,
+   Apple's, Microsoft's), over HTTPS. The subscriptions here name Google's
+   and Mozilla's, and this test hands those addresses to its own push
+   service; one naming an address inside a network, or any other site, is
+   never posted to, never counted as failing and never deleted.
    =========================================================================== */
 const http = require('http');
 const path = require('path');
@@ -58,7 +64,7 @@ const server = http.createServer((req, res) => {
     if (p.endsWith('/chat_notes')) return send([{ author_id: 'a1', body: '@you can you take this', mentions: ['11111111-1111-1111-1111-111111111111'] }]);
     if (p.endsWith('/chat_agents')) return send([{ display_name: 'Mwila' }]);
     if (p.endsWith('/chat_push') && req.method === 'GET') {
-      return send([{ id: 1, endpoint: 'http://127.0.0.1:' + server.address().port + '/push/a',
+      return send([{ id: 1, endpoint: 'https://fcm.googleapis.com/fcm/send/a',
                      p256dh: ua.getPublicKey().toString('base64url'), auth: authSecret.toString('base64url'), fails: 0 }]);
     }
     send([]);
@@ -69,6 +75,17 @@ const server = http.createServer((req, res) => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + server.address().port;
   Object.assign(process.env, { WEB_SUPABASE_URL: base, WEB_SUPABASE_ANON_KEY: 'a', SUPABASE_SERVICE_ROLE_KEY: 'svc' });
+  /* Build 94: Google's and Mozilla's push services, answered by this test's
+     own; every other address goes where it says (and would fail). */
+  const realFetch = globalThis.fetch;
+  const SERVICES = /^https:\/\/(fcm\.googleapis\.com\/fcm\/send|updates\.push\.services\.mozilla\.com\/wpush\/v2)\//;
+  const posted = [];
+  globalThis.fetch = (url, opts) => {
+    const u = String(url);
+    if (SERVICES.test(u)) return realFetch(base + '/push/' + u.replace(SERVICES, ''), opts);
+    if (!u.startsWith(base)) { posted.push(u); return Promise.reject(new Error('this test lets nothing else out: ' + u)); }
+    return realFetch(url, opts);
+  };
   const mod = require(path.join(__dirname, '..', 'netlify', 'functions', 'chat-push'));
   const { hkdf, label } = mod._internals;
   const call = (b) => mod.handler({ httpMethod: 'POST', headers: { 'x-chat-hook': 'hook' }, body: JSON.stringify(b) });
@@ -121,7 +138,7 @@ const server = http.createServer((req, res) => {
     /* ---- build 83: the customer told the shop has replied ---- */
     console.log('\nThe shop replies, and the customer asked to be told');
     chatSettings = {};
-    const here = 'http://127.0.0.1:' + server.address().port + '/push/customer';
+    const here = 'https://updates.push.services.mozilla.com/wpush/v2/customer';
     replySubs = [{ id: 'rs1', endpoint: here, p256dh: ua.getPublicKey().toString('base64url'),
                    auth: authSecret.toString('base64url'), fails: 0, created_at: new Date().toISOString() }];
     lastCustomerAt = new Date(Date.now() - 20 * 60000).toISOString();     // they wrote twenty minutes ago
@@ -129,7 +146,7 @@ const server = http.createServer((req, res) => {
     r = await call({ kind: 'reply', conversation: 'r1', message: 'm9' });
     const told = pushes[before];
     const says = told ? open(told.body) : {};
-    is(JSON.parse(r.body).sent === 1 && told && /\/push\/customer$/.test(here),
+    is(JSON.parse(r.body).sent === 1 && told && /\/wpush\/v2\/customer$/.test(here),
        'their browser is told (and nobody in the shop is)', r.body);
     is(says.title === 'Vaultique Boutique Point' && says.body === 'We have replied to your message. Tap to read it.' &&
        says.url === '/?chat=open' && says.tag === 'reply-r1',
@@ -179,6 +196,39 @@ const server = http.createServer((req, res) => {
     is(JSON.parse(r.body).sent === 0 && pushes.length === before && replyDeleted.some((x) => /rs1/.test(x || '')),
        'a chat the customer ended tells nobody, and its browsers are let go', JSON.stringify([r.body, replyDeleted]));
     convStatus = 'open';
+
+    /* ---- build 94: only to a browser push service ---- */
+    console.log('\nBuild 94: a push goes only to a browser push service');
+    const { pushAllowed } = mod._internals;
+    const yes = ['https://fcm.googleapis.com/fcm/send/abc', 'https://android.googleapis.com/gcm/send/abc',
+      'https://updates.push.services.mozilla.com/wpush/v2/abc', 'https://web.push.apple.com/QGx', 'https://wns2-par02p.notify.windows.com/w/?token=x',
+      'https://FCM.GoogleAPIs.com:443/fcm/send/abc'];
+    const no = ['http://fcm.googleapis.com/fcm/send/abc', 'https://fcm.googleapis.com:8443/fcm/send/abc', 'https://user:pw@fcm.googleapis.com/x',
+      'https://fcm.googleapis.com.evil.example/x', 'https://evilfcm.googleapis.com.example/x', 'https://notfcm-googleapis.com/x',
+      'https://127.0.0.1/push', 'https://10.0.0.5/push', 'https://169.254.169.254/latest/meta-data/', 'https://[::1]/push',
+      'https://localhost/push', 'https://push.example/send/x', 'file:///etc/passwd', 'data:text/plain,hello', 'not an address', '', null];
+    is(yes.every(pushAllowed), 'Google\'s, Mozilla\'s, Apple\'s and Microsoft\'s push services, over HTTPS: allowed',
+       yes.filter((x) => !pushAllowed(x)).join(' '));
+    is(no.every((x) => !pushAllowed(x)), 'plain http, another port, a name and password, a look-alike name, an address inside a network, ' +
+       'this computer, any other site, a file: refused', no.filter((x) => pushAllowed(x)).join(' '));
+    const bad = ['https://10.0.0.5/push', 'http://127.0.0.1:' + server.address().port + '/push/inside', 'https://push.example/send/x'];
+    replySubs = bad.map((endpoint, i) => ({ id: 'bad' + i, endpoint, p256dh: ua.getPublicKey().toString('base64url'),
+      auth: authSecret.toString('base64url'), fails: 0, created_at: new Date().toISOString() }))
+      .concat([{ id: 'good', endpoint: here, p256dh: ua.getPublicKey().toString('base64url'), auth: authSecret.toString('base64url'), fails: 0,
+                 created_at: new Date().toISOString() }]);
+    lastCustomerAt = new Date().toISOString();
+    replyDeleted.length = 0;
+    before = pushes.length;
+    const postedBefore = posted.length;
+    const quiet = console.log; const logged = []; console.log = (m) => logged.push(String(m));
+    try { r = await call({ kind: 'reply', conversation: 'r1', message: 'm15' }); } finally { console.log = quiet; }
+    is(JSON.parse(r.body).sent === 1 && pushes.length === before + 1, 'a customer with four browsers on the list, three of them odd: ' +
+       'only the one at a push service is told', r.body);
+    is(posted.length === postedBefore && !pushes.slice(before).some((x) => /inside/.test(x.url || '')),
+       'nothing was posted to the address inside the network, this computer, or the other site', posted.slice(postedBefore).join(' '));
+    is(replyDeleted.length === 0, 'and none of them is deleted or counted as failing: they are simply not used', JSON.stringify(replyDeleted));
+    is(logged.filter((m) => /not sent: .* is not a browser push service/.test(m)).length === 3 && !logged.some((m) => /wpush|send\/x|\/push\//.test(m)),
+       'each is named in the log by its host alone, never its whole address', logged.join(' | '));
   } catch (e) { is(false, 'threw: ' + (e && e.stack)); }
   server.close();
   console.log(failures ? '\n  ✗ ' + failures + ' of ' + checks + ' checks FAILED' : '\n  the phone buzz: all ' + checks + ' checks passed');

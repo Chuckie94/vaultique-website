@@ -14,10 +14,15 @@
    for the quick choices, the country Netlify reads from the connection.
    Writes nothing and keeps nothing: recording an answer is
    visit-where.js's job.
+
+   BUILD 94 · 60 in ten minutes from one connection (_limits.js). The
+   lists themselves are kept by Netlify's CDN for a day, so most never
+   reach this function at all.
    ===================================================================== */
 'use strict';
 const P = require('./_places');
 const { readGeo } = require('./_geo');
+const LIM = require('./_limits');
 
 function json(status, body, cache) {
   return {
@@ -32,6 +37,7 @@ const DAY = 'public, max-age=86400, s-maxage=86400';
 exports.handler = async function (event) {
   if (event.httpMethod !== 'GET') return { statusCode: 405, body: '' };
   const q = event.queryStringParameters || {};
+  if (await LIM.over(event, 'places')) return LIM.refused('places');
   try {
     if (q.near) {
       /* Different for every visitor, so never kept by the CDN. */

@@ -23,6 +23,10 @@ exports.handler = async function (event) {
     const base = originFrom(event);
     let products = [];
     try {
+      /* Build 94: only ever this site's own address, http or https, as
+         Netlify hands the request over: never anything a header could make
+         of it. */
+      if (!/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(base)) throw new Error('not this site');
       const res = await fetch(`${base}/api/products`);
       if (res.ok) products = (await res.json()).products || [];
     } catch (e) { /* a sitemap of pages is better than no sitemap */ }

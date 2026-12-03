@@ -39,9 +39,15 @@
 //       request already on a phone: no new request is sent for the order until
 //       the hold has passed (pay-start.js), the check-up keeps asking Lenco
 //       about it, and one approved after all is still the order's payment.
+//
+// BUILD 94 · every one of these is limited per connection (_limits.js): the
+// status 120 a minute (the page asks every 3 to 10 seconds), the ways of
+// paying 60 a minute, Cancel payment 20 in ten minutes, Test the keys 20 an
+// hour. One too many is answered 429, and the page simply asks again later.
 const crypto = require('crypto');
 const P = require('./_pay');
 const L = require('./_lenco');
+const LIM = require('./_limits');
 
 const TX = /^VB-[A-Z0-9]{5}-[a-f0-9]{10}$/;
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
@@ -163,6 +169,7 @@ exports.handler = async function (event) {
     let b = {};
     try { b = JSON.parse(event.body || '{}'); } catch (e) { b = {}; }
     if (b.action !== 'cancel') return P.json(400, { error: 'Unknown request.' });
+    if (await LIM.over(event, 'pay_cancel')) return LIM.refused('pay_cancel');
     try { return await cancel(b); }
     catch (e) { return P.json(502, { error: 'The payment could not be cancelled just now. Please try again.' }); }
   }
@@ -171,8 +178,10 @@ exports.handler = async function (event) {
       let b = {};
       try { b = JSON.parse(event.body || '{}'); } catch (e) { b = {}; }
       if (b.action !== 'test-keys') return P.json(400, { error: 'Unknown request.' });
+      if (await LIM.over(event, 'pay_testkeys')) return LIM.refused('pay_testkeys', 'The keys have been tested a lot in the last hour. Please wait a little.');
       return testKeys(event);
     }
+    if (await LIM.over(event, 'pay_check')) return LIM.refused('pay_check');
     let formats = true;
     try { P.formats(); } catch (e) { formats = false; }
     const testKey = process.env.FLW_SECRET_KEY_TEST || '';
@@ -221,6 +230,7 @@ exports.handler = async function (event) {
 
   const txRef = String(q.tx_ref || '').slice(0, 80);
   if (!TX.test(txRef)) return P.json(400, { error: 'That payment reference could not be read.' });
+  if (await LIM.over(event, 'pay_status')) return LIM.refused('pay_status');
   try {
     const r = await P.settle(txRef, q.transaction_id, { pause: true });
     if (r.status === 'unknown') return P.json(404, { status: 'unknown' });

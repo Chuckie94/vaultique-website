@@ -27,8 +27,8 @@
      notes     one line on what changed, shown in the deployment history
    ===================================================================== */
 window.VBP_VERSION = {
-  version: '1.63.0',
-  build: 93,
-  builtAt: '2026-12-02T17:13:00Z',
-  notes: 'Staff accounts and leaving the list. Every sign-in to a staff account written down (the kind of device, the network, the country); a new device or country, or five wrong passwords for one account, emailed to the owner. Sign out everywhere for any member of staff, and for your own other devices, refused by the database at once. Two factor for everybody, a switch (D9), off. Turning your own two factor off asks your password; Log out signs out this device only. Coming off the newsletter in one press: /unsubscribe without signing in, a one-press link and the mail clients\' own Unsubscribe button in every email that is not about an order, product alerts stopped from the email, and how each person left shown in Subscribers. One SQL file: supabase-accounts.sql. Holds builds 92 to 84.'
+  version: '1.64.0',
+  build: 94,
+  builtAt: '2026-12-03T06:00:00Z',
+  notes: 'Limits, headers and the proof of privacy. A limit on every open door, in the database\'s own counter: the visit record and "here now" (per connection), the payment status page, the places lists, the security policy\'s reports, unsigned calls to Lenco\'s webhook, the staff sign-in guard, and each scheduled job at most once in its gap. The security policy\'s reports kept seven days and shown in Settings > Security, with the week\'s verdict; after a clean week one Netlify setting (CSP_ENFORCE) enforces the whole policy, and deleting it goes back. HSTS checked for length and for the browsers\' preload list (HSTS_PRELOAD, optional). The privacy proof: six people, every table, every way; six findings closed. The security review, item by item (SECURITY-REVIEW.md), four faults mended. Dependabot proposes updates, tested, never merged by itself. KEYS.md: how to change each key. One SQL file: supabase-limits.sql. Holds builds 93 to 84.'
 };

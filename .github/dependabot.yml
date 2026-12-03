@@ -1,0 +1,62 @@
+# =====================================================================
+# Vaultique Boutique Point — the dependency watch (build 94)
+# ---------------------------------------------------------------------
+# Once a week Dependabot, GitHub's own service, looks for newer versions
+# of two things and opens a pull request for each one it finds:
+#
+#   tests/package.json   the libraries the website ships in assets/vendor/
+#                        (supabase-js, Leaflet) and the test tools
+#                        (Playwright)
+#   the workflows        the GitHub actions in .github/workflows/
+#
+# A pull request from Dependabot is a proposal and nothing more:
+#   - The Tests workflow (.github/workflows/tests.yml) runs on it: the Node,
+#     browser and database checks. A cross beside it means do not merge.
+#     Dependabot's runs get no secrets and cannot write to the repository
+#     (GitHub's rule for them), and the tests need neither.
+#   - Nothing merges by itself. There is no auto-merge anywhere in this
+#     repository, and tests/dependencies.test.cjs fails if this file or a
+#     workflow ever adds one. Keep "Allow auto-merge" unticked in GitHub
+#     (Settings > General > Pull Requests). A person reads the proposal,
+#     waits for the tick, and merges it, or closes it.
+#   - A proposal for supabase-js or Leaflet stays red until a person copies
+#     the new file into assets/vendor/ (assets/vendor/README.txt, "To
+#     upgrade one"): the website serves its own copies, and the check makes
+#     sure they are npm's files, at the version named in tests/package.json.
+#   - A new release is proposed only after it has been out for 7 days, so
+#     one withdrawn soon after it appears, as poisoned releases on npm
+#     have been, is never proposed. Security fixes are not held back: those
+#     come through Dependabot alerts and security updates, which are
+#     switched on in the repository's settings, not here (SETUP.md,
+#     "Dependency watch").
+#
+# Nothing here touches the shop: Netlify publishes only what is merged
+# into the main branch, after its own checks (tools/build-site.cjs).
+# =====================================================================
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/tests"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Africa/Lusaka"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Africa/Lusaka"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "actions"

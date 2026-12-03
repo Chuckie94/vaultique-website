@@ -29,10 +29,16 @@
 //   4. Each signed event is written down (payment_webhooks, administrators
 //      only, never changed): when, which event, which reference, which mode,
 //      and what this website did with it. Settings > Payments shows them.
+//
+//   5. BUILD 94 · unsigned calls are limited too: 30 in ten minutes from one
+//      connection (_limits.js). Beyond that they are answered 429 and not
+//      even counted, so a flood costs the database one quick read each.
+//      Lenco's own, signed calls are never limited.
 // =====================================================================
 'use strict';
 const P = require('./_pay');
 const L = require('./_lenco');
+const LIM = require('./_limits');
 
 const OUR_REF = /^VB-[A-Z0-9]{5}-[a-f0-9]{10}$/;
 
@@ -50,6 +56,7 @@ exports.handler = async function (event) {
 
   const mode = L.signedBy(raw, h['x-lenco-signature']);
   if (!mode) {
+    if (await LIM.over(event, 'lenco_unsigned')) return { statusCode: 429, headers: { 'Retry-After': '600' }, body: '' };
     // Something unsigned, or signed with another key: counted, so that a
     // token typed differently in Netlify shows in Settings > Payments.
     if (P.serviceKey()) {

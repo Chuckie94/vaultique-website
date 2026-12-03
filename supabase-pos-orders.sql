@@ -817,11 +817,19 @@ select coalesce(nullif(current_setting('vbp.pos_new_key', true), ''),
 -- working at that moment. Put the new one into the PLATFORM's Netlify as
 -- VBP_WEB_ORDERS_KEY.
 --
+-- BUILD 94 · corrected (KEYS.md, part 4). The statement here until build 94
+-- also set made_at to the moment of the change. made_at is when the door was
+-- first made, and every order placed before it is sent to the till as
+-- beforeLink (it may have been rung up the old way), so a new key would have
+-- marked every order then open as coming from before the door. This one
+-- changes the fingerprint only, and makes nothing where no door was set up.
+--
 --   with k as (select replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') as key),
---   made as (insert into public.pos_door_key (id, fingerprint)
---            select 1, sha256(convert_to(k.key, 'UTF8')) from k
---            on conflict (id) do update set fingerprint = excluded.fingerprint, made_at = now()
---            returning 1)
+--   made as (update public.pos_door_key d
+--               set fingerprint = sha256(convert_to(k.key, 'UTF8'))
+--              from k
+--             where d.id = 1
+--         returning 1)
 --   select k.key as new_door_key_for_platform from k, made;
 -- =================================================================================
 

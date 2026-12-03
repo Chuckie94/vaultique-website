@@ -159,12 +159,15 @@ async function writePulse(url, key, posStamp, previous) {
   }
 }
 
+// BUILD 94 · at most once in 2 minutes, however it is reached (_limits.js).
 exports.handler = async function () {
   const ok = (msg, extra) => ({
     statusCode: 200,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
     body: JSON.stringify(Object.assign({ ok: true, message: msg }, extra || {})),
   });
+
+  if (await require('./_limits').tooSoon('product-pulse')) return ok('Skipped: it ran less than 2 minutes ago.', { skipped: true });
 
   const cfg = readConfig();
   const url = String(cfg.url || '').replace(/\/+$/, '');

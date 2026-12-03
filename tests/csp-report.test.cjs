@@ -9,6 +9,32 @@ const path = require('path');
 let checks = 0, failures = 0;
 const is = (c, m, x) => { checks++; if (c) console.log('  ✓ ' + m); else { failures++; console.log('  ✗ ' + m + (x ? '\n      ' + x : '')); } };
 
+/* A database that is not the shop's, and at first no key for it: the log is
+   all there is, as before supabase-limits.sql (build 94, at the end). */
+process.env.WEB_SUPABASE_URL = 'https://db.test';
+process.env.WEB_SUPABASE_ANON_KEY = 'anon';
+delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+delete process.env.WEB_SUPABASE_SERVICE_KEY;
+let net = [], counter = 'counts', noteAnswer = 204;
+const counts = new Map();
+global.fetch = async (url, opts) => {
+  const c = { url: String(url), body: opts && opts.body ? JSON.parse(opts.body) : null };
+  net.push(c);
+  const reply = (status, text) => ({ ok: status < 300, status, text: async () => text });
+  if (/\/rest\/v1\/rpc\/throttle$/.test(c.url)) {
+    if (counter === 'down') return reply(503, 'unavailable');
+    const k = c.body.p_bucket + '|' + c.body.p_key;
+    const n = counts.get(k) || 0;
+    if (n >= c.body.p_max) return reply(400, '{"code":"P0429","message":"Too many tries just now. Please wait a little and try again."}');
+    counts.set(k, n + 1);
+    return reply(204, '');
+  }
+  if (/\/rest\/v1\/rpc\/csp_note$/.test(c.url)) {
+    return noteAnswer === 204 ? reply(204, '') : reply(noteAnswer, '{"code":"PGRST202","message":"Could not find the function public.csp_note"}');
+  }
+  return reply(503, 'nothing else is answered here');
+};
+
 const F = require(path.resolve(__dirname, '../netlify/functions/csp-report.js'));
 
 /* What the function writes, caught rather than printed. */
@@ -101,6 +127,65 @@ const classic = (o) => ({ 'csp-report': Object.assign({
 
   r = await send(classic(), { method: 'GET' });
   is(r.res.statusCode === 405 && r.res.headers.Allow === 'POST' && r.lines.length === 0, 'anything but POST: 405');
+  is(net.length === 0, 'without the server\'s key, nothing is sent anywhere: the log is all there is', JSON.stringify(net.map((c) => c.url)));
+
+  console.log('\nKept seven days and counted (build 94)');
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
+  const notes = () => net.filter((c) => /rpc\/csp_note$/.test(c.url));
+  const counted = () => net.filter((c) => /rpc\/throttle$/.test(c.url)).map((c) => c.body);
+  const send94 = async (body) => {
+    const lines = [];
+    const was = console.log;
+    console.log = (...a) => lines.push(a.join(' '));
+    let res;
+    try {
+      res = await F.handler({ httpMethod: 'POST', headers: { 'content-type': 'application/csp-report', 'x-nf-client-connection-ip': '41.60.1.2' },
+                              body: JSON.stringify(body) });
+    } finally { console.log = was; }
+    return { res, lines };
+  };
+  net = []; counts.clear();
+  r = await send94(classic());
+  const kept = ((notes()[0] || {}).body || {}).p_reports || [];
+  is(r.res.statusCode === 204 && notes().length === 1 && kept.length === 1, 'one report: logged and sent to the database once, through csp_note', JSON.stringify(notes()));
+  const k0 = kept[0] || {};
+  is(k0.directive === 'script-src-elem' && k0.blocked === 'https://evil.example/x.js' && k0.page === 'vaultiqueboutique.com/shop'
+     && k0.source === 'vaultiqueboutique.com/assets/app.js:120' && k0.enforced === false,
+     'what, where from, on which page, and that it was only reported, not blocked', JSON.stringify(k0));
+  is(!/PREVIEW-KEY|token=|\?v=|#top|41\.60\.1\.2/.test(JSON.stringify(notes())), 'and what is kept has no ?query, no #fragment and no internet address');
+  is(Object.keys(k0).sort().join(',') === 'blocked,directive,enforced,page,sample,source', 'those six things and nothing else', Object.keys(k0).join(','));
+  const c94 = counted();
+  is(c94.length === 2 && c94[0].p_bucket === 'csp_report' && c94[0].p_key === '41.60.1.2' && c94[0].p_max === 30 && c94[0].p_window === '10 minutes'
+     && c94[1].p_key === 'shop' && c94[1].p_max === 1000 && c94[1].p_window === '1 hour',
+     'counted, 30 in ten minutes from one connection and 1,000 an hour for the shop', JSON.stringify(c94));
+
+  net = [];
+  r = await send94(classic({ disposition: 'enforce' }));
+  is(/ \[blocked\]$/.test(r.lines[0] || '') && (((notes()[0] || {}).body || {}).p_reports || [{}])[0].enforced === true,
+     'once the policy is enforced (CSP_ENFORCE), a report says the browser blocked it, in the log and the database', r.lines[0]);
+
+  net = [];
+  r = await send94(classic({ 'blocked-uri': 'chrome-extension://abcdef/inject.js' }));
+  is(r.lines.length === 0 && notes().length === 0 && counted().length === 0, 'a visitor\'s own extension: not logged, not kept, not counted');
+
+  net = []; counts.clear(); counts.set('csp_report|41.60.1.2', 30);
+  r = await send94(classic());
+  is(r.res.statusCode === 204 && r.lines.length === 0 && notes().length === 0,
+     'the 31st in ten minutes from one connection: still 204, and neither logged nor kept', r.lines.join(' | '));
+  net = []; counts.clear(); counts.set('csp_report|shop', 1000);
+  r = await send94(classic());
+  is(r.res.statusCode === 204 && r.lines.length === 0 && notes().length === 0, 'and past 1,000 in the hour from the whole shop, the same');
+
+  net = []; counts.clear(); counter = 'down';
+  r = await send94(classic());
+  is(r.lines.length === 1 && notes().length === 1, 'when the counter cannot be asked, the report is still logged and kept');
+  counter = 'counts';
+
+  net = []; counts.clear(); noteAnswer = 404;
+  r = await send94(classic());
+  is(r.res.statusCode === 204 && r.lines.length === 1, 'before supabase-limits.sql (no csp_note): still 204, and the line is in the log', r.lines.join(' | '));
+  noteAnswer = 204;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   console.log(failures ? '\n  ✗ ' + failures + ' of ' + checks + ' checks FAILED' : '\n  policy reports: all ' + checks + ' checks passed');
   process.exit(failures ? 1 : 0);

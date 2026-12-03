@@ -137,6 +137,181 @@
      has to be certain who is at the keyboard uses this one. */
   A.passwordIsRight = passwordIsRight;
 
+  /* ---- BUILD 94 · the security policy's week ---------------------------- */
+
+  /* Lusaka's time, whatever the computer's clock is set to. */
+  function lusaka(iso, withDay) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return '';
+    var o = { timeZone: 'Africa/Lusaka', hour: '2-digit', minute: '2-digit' };
+    if (withDay !== false) { o.day = 'numeric'; o.month = 'short'; }
+    try { return d.toLocaleString('en-GB', o); } catch (e) { return d.toISOString().slice(0, 16).replace('T', ' '); }
+  }
+  function dayName(ymd) {
+    var d = new Date(String(ymd) + 'T12:00:00Z');
+    if (isNaN(d.getTime())) return String(ymd || '');
+    try { return d.toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }); } catch (e) { return String(ymd); }
+  }
+
+  var VERDICT = {
+    watching: { cls: 'csp-watch', head: 'Watching' },
+    reports: { cls: 'csp-bad', head: 'Not clean yet' },
+    no_card_payment: { cls: 'csp-watch', head: 'Waiting for a card payment' },
+    clean: { cls: 'csp-ok', head: 'A clean week' }
+  };
+
+  /* What the verdict means, in the shop's words. */
+  function verdictText(w) {
+    var kept = Number(w.daysKept) || 0;
+    var total = Number(w.total) || 0;
+    switch (w.verdict) {
+      case 'watching':
+        return 'The reports have been kept for ' + kept + ' of the 7 days a clean week needs (since ' +
+          lusaka(w.since) + ', Lusaka). Come back when the week is up.';
+      case 'reports':
+        return total + ' report' + (total === 1 ? '' : 's') + ' in the last 7 days, listed below. Each is something a browser ' +
+          'would have refused if the whole policy were enforced. A clean week is 7 days without any.';
+      case 'no_card_payment':
+        return 'Nothing has been reported for 7 days. But no card payment has gone through Lenco\u2019s card window in ' +
+          'Live mode this week, so the window and its 3-D Secure step have not been seen working under the policy. ' +
+          'Wait for a customer\u2019s card payment, then look again.';
+      case 'clean':
+        if (w.lencoCardOn) {
+          return 'Nothing has been reported for 7 days, and ' + w.cardPaymentsLivePaid + ' card payment' +
+            (Number(w.cardPaymentsLivePaid) === 1 ? '' : 's') + ' went through Lenco\u2019s card window with the policy ' +
+            'watching. The whole policy can now be enforced (the steps are below).';
+        }
+        /* Build 94: Lenco's window runs its script in this page, under this
+           policy, so switching its cards on after enforcing would put it
+           under a policy that never saw it. */
+        return 'Nothing has been reported for 7 days. Card payments through Lenco are not switched on, so its window ' +
+          'was not part of the week. The whole policy can now be enforced (the steps are below). Before switching ' +
+          'Lenco\u2019s cards on later, delete CSP_ENFORCE in Netlify and deploy again, then enforce once more after ' +
+          'a clean week with a card payment.';
+      default:
+        return '';
+    }
+  }
+
+  function cspCard(host, sb) {
+    var card = el('div', 'card csp-card');
+    card.id = 'cspWeek';
+    card.appendChild(el('h3', null, 'The security policy: the last 7 days'));
+    card.appendChild(el('p', 'grp-note',
+      'The website tells every browser what its pages may load and run. The part about scripts is enforced. The ' +
+      'rest is watched: when a browser meets something the policy would refuse, it reports it here instead of ' +
+      'refusing it. After a clean week, the whole policy can be enforced with one setting in Netlify.'));
+    var body = el('div', 'csp-body');
+    body.appendChild(el('p', 'grp-note', 'Reading the week\u2026'));
+    card.appendChild(body);
+    host.appendChild(card);
+
+    Promise.resolve(sb.rpc('csp_week')).then(function (r) {
+      if (r && r.error) throw r.error;
+      paintWeek(body, (r && r.data) || {}, sb);
+    }).catch(function (e) {
+      body.innerHTML = '';
+      var code = String((e && (e.code || e.status)) || '');
+      if (code === 'PGRST202' || code === '404' || /could not find the function/i.test(errText(e))) {
+        body.appendChild(el('p', 'csp-why', 'The reports are not kept yet: run supabase-limits.sql in Supabase (START-HERE.txt). ' +
+          'Until then they are only in Netlify\u2019s function log (csp-report).'));
+      } else if (code === '42501') {
+        body.appendChild(el('p', 'csp-why', 'Only the owner, or a role with Settings ticked, can see the reports.'));
+      } else {
+        body.appendChild(el('p', 'csp-why', 'The week could not be read just now: ' + errText(e)));
+      }
+    });
+  }
+
+  function paintWeek(body, w, sb) {
+    body.innerHTML = '';
+    var v = VERDICT[w.verdict] || VERDICT.watching;
+    var box = el('div', 'csp-verdict ' + v.cls);
+    box.setAttribute('data-verdict', String(w.verdict || ''));
+    box.appendChild(el('strong', null, v.head));
+    box.appendChild(el('span', null, ' ' + verdictText(w)));
+    body.appendChild(box);
+
+    var days = el('ol', 'csp-days');
+    (w.days || []).forEach(function (d) {
+      var n = Number(d.reports) || 0;
+      var li = el('li', n ? 'csp-day has' : 'csp-day');
+      li.appendChild(el('span', 'csp-dn', dayName(d.day)));
+      li.appendChild(el('span', 'csp-dc', String(n)));
+      li.title = n + ' report' + (n === 1 ? '' : 's');
+      days.appendChild(li);
+    });
+    body.appendChild(days);
+
+    var facts = el('dl', 'bk-facts');
+    function fact(k, val) { facts.appendChild(el('dt', null, k)); facts.appendChild(el('dd', null, val)); }
+    fact('Kept since', lusaka(w.since) + ' (Lusaka)');
+    fact('Card payments through Lenco this week', w.lencoCardOn
+      ? (Number(w.cardPaymentsLivePaid) || 0) + ' paid in Live mode' +
+        (Number(w.cardPaymentsPaid) > Number(w.cardPaymentsLivePaid) ? ', ' + (w.cardPaymentsPaid - w.cardPaymentsLivePaid) + ' in Test mode' : '') +
+        ', of ' + (Number(w.cardPayments) || 0) + ' started'
+      : 'not on offer (Lenco\u2019s cards are switched off)');
+    var now = el('dd', null, '\u2014');
+    facts.appendChild(el('dt', null, 'Netlify\u2019s setting, for the next deploy'));
+    facts.appendChild(now);
+    body.appendChild(facts);
+    policyNow(sb, now);
+
+    var kinds = w.kinds || [];
+    if (kinds.length) {
+      var t = el('table', 'csp-kinds');
+      var hr = el('tr');
+      ['Refused', 'From', 'On the page', 'Times', 'Last'].forEach(function (h) { hr.appendChild(el('th', null, h)); });
+      t.appendChild(hr);
+      kinds.forEach(function (k) {
+        var tr = el('tr');
+        tr.appendChild(el('td', null, String(k.directive || '?') + (k.enforced ? ' (blocked)' : '')));
+        tr.appendChild(el('td', 'csp-wrap', String(k.blocked || '?') + (k.source ? ' \u00b7 from ' + k.source : '') +
+          (k.sample ? ' \u00b7 \u201c' + k.sample + '\u201d' : '')));
+        tr.appendChild(el('td', 'csp-wrap', String(k.page || '?')));
+        tr.appendChild(el('td', null, String(k.n || 1)));
+        tr.appendChild(el('td', null, lusaka(k.lastAt)));
+        t.appendChild(tr);
+      });
+      var wrap = el('div', 'csp-table');
+      wrap.appendChild(t);
+      body.appendChild(wrap);
+      body.appendChild(el('p', 'grp-note', 'A report about a browser extension or a visitor\u2019s own add-on is not kept: ' +
+        'those say something about that visitor\u2019s browser, not about this website.'));
+    }
+
+    var how = el('details', 'csp-how');
+    how.appendChild(el('summary', null, 'How to enforce the whole policy, and how to go back'));
+    var ol = el('ol');
+    ['When this card says \u201cA clean week\u201d: in Netlify, open Site configuration \u203a Environment variables.',
+     'Add a variable named CSP_ENFORCE with the value on.',
+     'Deploys \u203a Trigger deploy \u203a Deploy site. The build log says \u201cSecurity policy: ENFORCED\u201d.',
+     'Run node tools/live-check.cjs with the shop\u2019s address: section 2 says the policy is enforced.',
+     'Watch this card for a few days. A report marked (blocked) means a browser refused something.'].forEach(function (x) {
+      ol.appendChild(el('li', null, x));
+    });
+    how.appendChild(ol);
+    how.appendChild(el('p', 'grp-note', 'Back, if anything breaks (a customer cannot pay, a page looks wrong): delete ' +
+      'CSP_ENFORCE in Netlify and deploy again. If that is not enough: set CSP_SCRIPTS to report, which puts everything back to ' +
+      'report-only, scripts included, at the next deploy.'));
+    body.appendChild(how);
+  }
+
+  /* What Netlify holds, as the health check reads it for an administrator. */
+  function policyNow(sb, into) {
+    Promise.resolve(sb.auth.getSession()).then(function (r) {
+      var t = r && r.data && r.data.session && r.data.session.access_token;
+      if (!t) return null;
+      return fetch('/.netlify/functions/health', { headers: { Authorization: 'Bearer ' + t } })
+        .then(function (res) { return res.ok ? res.json() : null; });
+    }).then(function (h) {
+      var words = { 'whole policy enforced': 'CSP_ENFORCE is on: the whole policy is enforced',
+        'scripts enforced': 'the scripts part enforced, the rest watched (CSP_ENFORCE is not set)',
+        'report-only': 'everything report-only (CSP_SCRIPTS = report)' };
+      into.textContent = h && words[h.policy] ? words[h.policy] : 'not known (the health check did not answer)';
+    }).catch(function () { into.textContent = 'not known (the health check did not answer)'; });
+  }
+
   /* ---- the page -------------------------------------------------------- */
 
   A.registerSetting({
@@ -604,6 +779,17 @@
           { title: 'Sign the others out?', okText: 'Sign them out' })
           .then(function (yes) { if (yes) return signOutOthers(); });
       });
+
+      /* ============== BUILD 94 · the security policy's week ========
+         The website tells every browser what its pages may load and run
+         (the Content Security Policy, tools/build-site.cjs). The part about
+         scripts is enforced; the rest is watched, and what a browser would
+         have refused is reported (netlify/functions/csp-report.js) and
+         kept seven days (supabase-limits.sql, csp_week). This card shows
+         the week and says when it has been clean: the evidence for
+         enforcing the whole policy with one Netlify setting, CSP_ENFORCE.
+         It only reads. */
+      cspCard(host, sb);
 
       /* ============== who else signs in ============================
          This card used to be the whole of it: a list of administrators,

@@ -25,40 +25,42 @@ A. GITHUB DESKTOP  (easiest, one commit)
   is left behind anyway, make its one file by hand as in B, last step.
 
 
-B. THE BROWSER  (five drags, because GitHub takes 100 files at a time)
------------------------------------------------------------------------
-  Add file > Upload files, drag, then Commit changes. Five times.
-  (Build 92 groups them differently: the netlify folder and the loose
-  files at the top had grown to 103 together, over GitHub's 100.)
+B. THE BROWSER  (six drags, because GitHub takes 100 files at a time)
+----------------------------------------------------------------------
+  Add file > Upload files, drag, then Commit changes. Six times.
+  (Build 94 splits the tests folder in three: it had grown to 162 files,
+  and its second part to 106, over GitHub's 100.)
 
   Drag 1 — at the top of your repository, three FOLDERS together:
-           assets   images   tools                          (87 files)
+           assets   images   tools                          (88 files)
   Drag 2 — at the top of your repository: the netlify FOLDER and the
-           .github FOLDER if you can see it                  (54 files)
+           .github FOLDER if you can see it                  (56 files)
   Drag 3 — at the top of your repository: every loose file at the top
-           level, the 55 files beside the folders            (55 files)
-  Drag 4 and 5 — the tests folder, in two parts (154 files in all):
+           level, the 59 files beside the folders            (59 files)
+  Drags 4, 5 and 6 — the tests folder, in three parts (162 files in all):
            First open your repository on GitHub and click the tests
            folder, so the page shows tests at the top. Then:
      Drag 4 — Add file > Upload files, and drag in, from inside your
            unzipped tests folder, every file whose name ends in
-           .browser.cjs (55 files). Typing browser.cjs into the
+           .browser.cjs (56 files). Typing browser.cjs into the
            folder's search box shows just those. Commit changes.
      Drag 5 — still inside tests on GitHub: Add file > Upload files,
+           and drag in every file whose name ends in .test.cjs (48
+           files). Typing test.cjs into the search box shows just
+           those. Commit changes.
+     Drag 6 — still inside tests on GitHub: Add file > Upload files,
            and drag in everything else inside your tests folder, the
-           supabase-standin folder among it (99 files). Commit changes.
-           (99 is one short of GitHub's 100: the build that adds the
-           next test file will say how the tests folder is split.)
+           supabase-standin folder among it (58 files). Commit changes.
 
   (Until build 79 the tests folder went in one drag. Build 80 brought
-  twenty more checks and it went over GitHub's 100 at a time. Drags 4
-  and 5 land in the right place because the page is inside tests when
+  twenty more checks and it went over GitHub's 100 at a time. Drags 4,
+  5 and 6 land in the right place because the page is inside tests when
   you drop them.)
 
-  DRAG FOLDERS, NOT WHAT IS INSIDE THEM, except in drags 4 and 5 above,
-  which are dropped while GitHub's page is inside tests. GitHub keeps a
-  folder's structure when you drag the folder itself; open it first and
-  the files land in the wrong place.
+  DRAG FOLDERS, NOT WHAT IS INSIDE THEM, except in drags 4, 5 and 6
+  above, which are dropped while GitHub's page is inside tests. GitHub
+  keeps a folder's structure when you drag the folder itself; open it
+  first and the files land in the wrong place.
 
   Last, once: if your repository has no .github folder after drag 2,
   make the one file in it by hand. It is what runs the checks on
@@ -76,6 +78,10 @@ B. THE BROWSER  (five drags, because GitHub takes 100 files at a time)
   Later builds bring the file again, in the .github folder. If it does
   not come along, the copy you made stays and keeps working; a build
   that changes it will say so.
+  Build 94 adds a second file there, .github/dependabot.yml (the
+  dependency watch). If it did not come along either, make it the same
+  way: the name .github/dependabot.yml, and this folder's copy pasted
+  in. It is not inside workflows.
 
 
 YOUR config.js
@@ -106,6 +112,18 @@ the steps at the top of START-HERE.txt: uploading runs no SQL, and it never
 deletes a file. When a build takes a file away, START-HERE names it, and it
 has to be deleted from your repository by hand.
 
+BUILD 94: UPLOAD FIRST, SQL SECOND, as for the others. Then run
+supabase-limits.sql (START-HERE.txt, step J), pasted from the chat.
+Until it is run the website carries on as before: the limits the
+website's own functions keep already apply, and Admin > Settings >
+Security says to run it before the security policy's reports can be
+kept. Nothing to set in Netlify now: CSP_ENFORCE comes a week later, after
+a clean week (step U), and HSTS_PRELOAD only if you choose the browsers'
+preload list. The upload adds one file each to the netlify, .github and
+tools folders, four loose files at the top and eight to tests;
+the drags' counts above are this build's, and the tests folder now goes
+in three drags.
+
 BUILD 93: UPLOAD FIRST, SQL SECOND, as for the others. Then run
 supabase-accounts.sql (START-HERE.txt, step I), pasted from the chat.
 Until it is run the website carries on as before: the new unsubscribe
@@ -119,7 +137,7 @@ BUILD 92: UPLOAD FIRST, SQL SECOND, as for the others. Then run
 supabase-backup.sql (START-HERE.txt, step H), pasted from the chat: the
 file of the same name in this folder is the same, kept for the website's
 own checks. The backups themselves are set up on GitHub and your storage
-account (START-HERE.txt, step R; SETUP.md, "Backups"); nothing about them
+account (START-HERE.txt, step S; SETUP.md, "Backups"); nothing about them
 is uploaded to Netlify, and nothing in the shop depends on them. The new
 .github/workflows/backup.yml does nothing until you set BACKUP_ON to yes.
 It travels in the .github folder: if GitHub > Actions has no Backup after

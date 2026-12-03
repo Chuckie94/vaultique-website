@@ -17,16 +17,23 @@
 
    Before supabase-accounts.sql has been run there is nowhere to write a
    sign-in: the page carries on exactly as before.
+
+   BUILD 94 · a sign-in written down: 30 in ten minutes from one
+   connection (_limits.js). Wrong passwords keep their own limits
+   (_staff.js: 60 an hour from one connection, five in fifteen minutes
+   for one account).
    ===================================================================== */
 'use strict';
 const P = require('./_pay');
 const S = require('./_staff');
+const LIM = require('./_limits');
 
 exports.handler = async function (event) {
   if (event.httpMethod !== 'POST') return P.json(405, { error: 'Use POST.' });
   if (!P.serviceKey()) return P.json(200, { skipped: 'not set up' });
   let b;
   try { b = JSON.parse(event.body || '{}') || {}; } catch (e) { return P.json(400, { error: 'That request could not be read.' }); }
+  if (b.event === 'signin' && await LIM.over(event, 'staff_checkin')) return LIM.refused('staff_checkin');
   try {
     const r = b.event === 'signin' ? await S.checkIn(event)
             : b.event === 'failed' ? await S.failed(event, b.email)

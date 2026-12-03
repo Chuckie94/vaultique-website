@@ -22,3 +22,21 @@ changes them, and they come from this website and nowhere else.
 To upgrade one: put the new file beside the old with its version in the
 name, change the one place each is named (admin.html, assets/app.js,
 assets/chat.js, assets/admin/analytics.js), and delete the old file.
+Since build 94 also: write the new file's sha256 above, and put the same
+version in tests/package.json (npm install in tests/, which updates its
+package-lock.json too).
+
+WHO NOTICES A NEW VERSION (build 94)
+tests/package.json names both libraries at the versions served here, so
+Dependabot (.github/dependabot.yml) opens a pull request when npm has a
+newer one. That proposal stays red until a person does the upgrade above:
+  tests/dependencies.test.cjs  each file here has the sha256 written above,
+                               one copy of each is served, at the version
+                               tests/package.json names, and every page that
+                               loads one names a file that is here. It runs
+                               in Netlify's deploy step too: a changed copy
+                               is never published.
+  tests/vendor-npm.test.cjs    each file is npm's own, byte for byte
+                               (leaflet.js less its source-map line), where
+                               npm ci has been run in tests/ (GitHub, or by
+                               hand).

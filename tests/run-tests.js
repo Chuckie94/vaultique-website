@@ -72,13 +72,20 @@ const CRITICAL = [
   'backups', 'backups-admin',
   // BUILD 93 · coming off the list, and the staff sign-in watch: a slip
   // here mails somebody who asked not to be, or misses a stranger.
-  'optout', 'staff-watch', 'accounts-admin'
+  'optout', 'staff-watch', 'accounts-admin',
+  // BUILD 94 · the limits on the open doors, the security review's standing
+  // checks, the libraries the website serves, and the policy's week (the
+  // evidence for enforcing it). Not vendor-npm (it skips where npm's files
+  // are not installed, as in Netlify's deploy step) nor hsts (part of it
+  // needs openssl).
+  'limits', 'security-scan', 'dependencies', 'csp-week'
 ];   // build 86: account-portal and portal, a customer's own records; build 87: customer-requests, which can cancel an order;
      // build 88: Lenco, the checkout and its settings, and what may never be published;
      // build 89: delivery (a customer's instructions, the courier and tracking number, the platform's door) and the invoice;
      // build 90: shopping (the cart, a customer's gift list and alerts) and the alert emails;
      // build 91: the fraud check, which can hold a payment or a refund;
-     // build 92: the backup and the check after a restore (it holds refunds)
+     // build 92: the backup and the check after a restore (it holds refunds);
+     // build 94: see above
 const critical = (f) => CRITICAL.indexOf(base(f)) > -1;
 const started = Date.now();
 let failed = 0, checks = 0;

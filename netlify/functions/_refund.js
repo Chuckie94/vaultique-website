@@ -52,7 +52,9 @@ const enc = encodeURIComponent;
 const nowIso = () => new Date().toISOString();
 const uniq = (a) => a.filter((v, i) => v && a.indexOf(v) === i);
 const clean = (v) => (v === null || v === undefined) ? '' : String(v).trim().slice(0, 80);
-const quoted = (list) => list.map((v) => '"' + enc(String(v).replace(/"/g, '')) + '"').join(',');
+/* Build 94: a quote or backslash inside a value is escaped (PostgREST reads
+   \" and \\ inside a quoted value), where before a quote was dropped. */
+const quoted = (list) => list.map((v) => '"' + enc(String(v).replace(/[\\"]/g, '\\$&')) + '"').join(',');
 
 // ---- the platform's door key, asked of the database --------------------
 async function keyOk(key) {

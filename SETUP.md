@@ -65,8 +65,20 @@ You will do five short steps. It takes about 10 minutes.
 >  and one more (build 93):
 > 41 supabase-accounts.sql         staff sign-ins, sign out everywhere, two
 >                                  factor for everybody, leaving the list
+>  and one more (build 94):
+> 42 supabase-limits.sql           limits per connection, the security
+>                                  policy's reports, the privacy proof's
+>                                  fixes
 >                                  then supabase-hardening.sql once more
 > ```
+>
+> **Build 94, on a shop already running:** upload, then run
+> `supabase-limits.sql` once (42 in the list above), pasted from the chat.
+> `supabase-shopping.sql` (38) changed by two words in this build; its
+> current copy came in the chat with build 94, and if build 92's copy was
+> run, `supabase-limits.sql` makes the same change. The hardening is not run
+> again, and nothing is set in Netlify now. ("Limits, the security policy
+> and the proof of privacy", below.)
 >
 > **Build 93, on a shop already running:** upload, then run
 > `supabase-accounts.sql` once (41 in the list above), pasted from the chat.
@@ -2226,6 +2238,185 @@ first.
   the unsubscribe page, their account, or you.
 - **Coming back** is unchanged: a link to their own inbox confirms it is them.
 
+### Limits, the security policy and the proof of privacy (build 94)
+
+`supabase-limits.sql` (42 in the list at the top). Nothing to set in Netlify
+until the security policy has had a clean week (below).
+
+#### Every door
+
+Every door a visitor can knock on now has a limit, counted in the database's
+one counter (`rate_events`, made by the hardening), per connection: the
+internet address Netlify saw, kept two days and readable by nobody through
+the website. One request over a limit is answered "429" with how long to wait,
+never more than ten minutes. Every limit is far above what a person does; the
+point is to stop a script. When nothing can be counted (the database not
+answering, no address on the request), the door stays open. The scheduled jobs
+each do nothing if they ran less than their gap ago, so calling a job's
+address from outside does not multiply its work or its emails. The limits the
+functions keep are in `netlify/functions/_limits.js`, in one place.
+
+*Per connection* is per internet address; *for the shop* is a backstop for
+all connections together. **New** marks the limits this build adds.
+
+| Door (your brief, §3.2) | Limit | |
+|---|---|---|
+| **Sign-in**: customers | Supabase's own limit on sign-ins, per connection (Supabase › Authentication › Rate Limits): the browser signs in with Supabase directly | already |
+| **Sign-in**: the admin's sign-in page | 5 wrong passwords for one account in 15 minutes, then everybody trying that account waits 15 minutes; 60 wrong passwords an hour per connection; and Supabase's own limit | already (93) |
+| **Sign-in**: the record of a staff sign-in (`staff-signin`) | 30 in 10 minutes per connection | **new** |
+| **Registration** (`account-signup`) | 3 links an hour to one address; 10 sign-ups an hour per connection | already |
+| **Password reset** ("Forgot your password?") | Supabase's own limit on the emails it sends an hour (Supabase › Authentication › Rate Limits) | already |
+| **Codes**: the rewards code (linking Vaultique Rewards) | 3 codes an hour per account, and 3 per customer number | already |
+| **Codes**: two-factor codes | Supabase's own limit on code checks, per connection | already |
+| **Codes**: sign-up links | as Registration | already |
+| **Checkout**: placing an order | 10 an hour per connection; 1,000 an hour for the shop | already |
+| **Checkout**: the price before paying (`pay-quote`) | 60 in 10 minutes per connection | **new** |
+| **Checkout**: the ways of paying on offer | 60 a minute per connection | **new** |
+| **Starting a payment** (`pay-start`) | 8 an hour per connection; 5 an hour per phone; 1,000 an hour for the shop | already |
+| **Checking a payment**: the page that waits for it (`pay-status`) | 120 a minute per connection | **new** |
+| **Checking a payment**: Cancel payment | 20 in 10 minutes per connection | **new** |
+| **Checking a payment**: Lenco's notices (`lenco-webhook`) | unsigned calls: 30 in 10 minutes per connection, and past that not even counted; Lenco's own signed calls: never limited | **new** (counted since 88) |
+| **Checking a payment**: Flutterwave's notices (`pay-webhook`) | the hash is checked first; a wrong hash costs one write. Not limited: Flutterwave is left exactly as it is in this phase | unchanged |
+| **Checking a payment**: Test the keys (administrators) | 20 an hour per connection | **new** |
+| **Refunds** (`pay-refund`) | only with the platform's door key; without it, refused before anything is read | already |
+| **Refunds**: the platform's doors into the website | 2,000 reads and 600 writes an hour, and only with the door's key | already |
+| **Search** | runs in the visitor's browser over the product list, which Netlify keeps for two minutes (browsers for one). Not limited per connection: see section 12 | unchanged |
+| **Contact** | WhatsApp, and the chat (below). There is no contact form | — |
+| **Chat**: starting a chat | 6 in 10 minutes per connection; 500 an hour for the shop | already |
+| **Chat**: each message | 20 a minute per conversation; 60 a minute per connection | already |
+| **Chat**: photos | 10 an hour per conversation; 300 an hour for the shop | already |
+| **Reviews** | 3 an hour per connection; 30 an hour for the shop; only buyers (90) | already |
+| **The newsletter** | joining: 5 an hour per connection, 100 an hour for the shop; leaving on /unsubscribe: 20 an hour per connection (93) | already |
+| **A customer's account** | the newsletter switch 20 an hour, a copy of their data 10 an hour, per customer; requests (cancel, return) 10 an hour; delivery instructions 20 an hour; stock alerts 30 an hour | already |
+| **The visit record** (Admin › Analytics) | 600 page events a minute per connection; 60 a minute per browser | **new** per connection (E-15) |
+| **"Here now"** | 60 new visits in 10 minutes per connection; the 61st is simply not counted | **new** (E-15) |
+| **Where a visit came from** (`visit-where`) | 30 in 10 minutes per connection | **new** |
+| **The places lists** ("Where are you browsing from?") | 60 in 10 minutes per connection | **new** |
+| **The security policy's reports** (`csp-report`) | 30 in 10 minutes per connection; 1,000 an hour for the shop; at most 20 reports in one call, and 500 kinds a day | **new** |
+| **Can the rewards reach the platform** (`rewards-check`) | 20 in 10 minutes per connection | **new** |
+| **The admin's server jobs**: the product pulse | at most once in 2 minutes (it runs every 5) | **new** |
+| the payment check-up, order progress, the fraud watch, the staff sign-in watch | at most once in 5 minutes (each runs every 15) | **new** |
+| product alerts | at most once in 10 minutes (every 30) | **new** |
+| the clear-out of old records (`site-prune`) | at most once an hour (once a day) | **new** |
+| **The admin's own doors** (sending email, users, releasing a held order, after a restore, the health check's details) | an administrator's sign-in, and for some the owner's with two factor; test emails 10 an hour, welcome emails 60 an hour | already |
+| The phone buzz (`chat-push`) | only with the database's own secret | already |
+| The sitemap, robots.txt, the app manifest, the sharing picture | kept by Netlify's cache, nothing written | — |
+| Closing an account | the customer's own sign-in; once closed there is nothing left to close | already |
+
+#### The security policy's week
+
+Since build 88 the part of the security policy that decides which scripts may
+run is enforced; the rest (frames, styles, pictures, connections) is watched:
+a browser that meets something the policy would refuse reports it instead.
+
+- **Kept seven days**: each report is written to the database (`csp_reports`),
+  one line per kind per day with a count: what was refused, where from, on
+  which page. Never an address's `?query`, which can carry a preview key or a
+  payment reference, and nothing about the visitor. Reports about a visitor's
+  own browser extensions are dropped. 30 in ten minutes from one connection,
+  1,000 an hour for the whole shop; past that a report is neither logged nor
+  kept.
+- **Admin > Settings > Security > "The security policy: the last 7 days"**,
+  for the owner and roles with Settings ticked: a count for each day, what was
+  reported, whether a Live card payment went through Lenco's card window that
+  week, what Netlify holds now, and one of four verdicts: **Watching** (fewer
+  than seven days kept), **Not clean yet** (something was reported, listed),
+  **Waiting for a card payment** (nothing reported, but Lenco's cards are on
+  offer and none went through its window, so the window and its 3-D Secure
+  step have not been seen working), **A clean week**.
+- **Enforcing the whole policy**, after a clean week: Netlify > Site
+  configuration > Environment variables, add `CSP_ENFORCE` with the value
+  `on`, then Deploys > Trigger deploy. The deploy log says "Security policy:
+  ENFORCED, the whole of it (CSP_ENFORCE)". `node tools/live-check.cjs` then
+  says the policy is enforced (section 2), and the health check says "whole
+  policy enforced".
+- **Back**, if a customer cannot pay or a page looks wrong: delete
+  `CSP_ENFORCE` and deploy again. If that is not enough, `CSP_SCRIPTS` =
+  `report` puts everything back to report-only, scripts included, at the next deploy;
+  it outranks `CSP_ENFORCE`. A value the build does not understand changes
+  nothing, and the log says so.
+- **Lenco's cards switched on after enforcing**: Lenco's card window runs its
+  script inside the shop's page, under the shop's policy. Before switching its
+  cards on, delete `CSP_ENFORCE` and deploy; enforce again after a clean week
+  with a card payment. The admin's card says so when the week was clean
+  without Lenco's cards on offer.
+
+#### HSTS
+
+Strict-Transport-Security tells a browser that has visited the shop to use only
+HTTPS for it, for as long as the header says. **Netlify normally sends its
+own** on a site with HTTPS, for a year. That is enough, and nothing needs
+setting; the live check below shows what actually arrives.
+
+**To measure it**, on a laptop with Node 18 or later, in this folder:
+
+```bash
+node tools/live-check.cjs https://vaultiqueboutique.com
+```
+
+Section 10 says how long (a year or more is right; shorter means something set
+a shorter one), whether exactly one header arrives, and whether the domain is
+ready for the browsers' preload list.
+
+**The preload list** (hstspreload.org) is built into the browsers: a domain on
+it is HTTPS-only even on a visitor's very first visit. It is optional, it
+binds every subdomain of the shop's domain to HTTPS for good, and leaving it
+takes months. Its requirements, each checked by the live check: http
+redirects to https on the same address first; https answers; exactly one
+header, of at least a year, with includeSubDomains and preload; www, if it
+exists, answers over HTTPS. To ask for it:
+
+1. Make sure every subdomain you use, or will use, works over HTTPS.
+2. Netlify > Site configuration > Environment variables: `HSTS_PRELOAD` =
+   `on`, then Trigger deploy. The website then sends
+   `max-age=63072000; includeSubDomains; preload` (two years).
+3. Run the live check. Others have reported that Netlify can send its own
+   header beside this one, and that its redirect between the bare domain and
+   www keeps its own; section 10 sees both and says what it found. Submit the
+   domain at hstspreload.org only when section 10 says it is ready.
+
+**Back**: delete `HSTS_PRELOAD` and deploy again. Browsers that saw the header
+keep to HTTPS until its time runs out; a domain already on the list stays on it
+until the list's removal is done, which takes months.
+
+#### Dependency watch
+
+`.github/dependabot.yml`: every Monday at 07:00 (Lusaka), Dependabot,
+GitHub's own service, looks for newer versions of the two libraries the
+website serves from `assets/vendor/` (supabase-js and Leaflet, named in
+`tests/package.json`), of the test tools, and of the GitHub actions, and opens
+a pull request for each.
+
+- **A proposal, nothing more.** The Tests workflow runs on it. Merge it only
+  once its checks have a green tick, or close it. Nothing merges by itself:
+  `tests/dependencies.test.cjs` fails if a workflow, or `dependabot.yml`,
+  ever turns automatic merging on, or runs proposals from outside with the
+  repository's secrets (`pull_request_target`).
+- **A week's wait**: a version is proposed only once it has been out for
+  seven days, so one withdrawn soon after release is never proposed.
+- **supabase-js and Leaflet** stay red until the new file is copied into
+  `assets/vendor/` with its sha256 (`assets/vendor/README.txt`, "To upgrade
+  one"): the website serves its own copies, and the checks make sure they are
+  npm's files at the version `tests/package.json` names.
+- **Security fixes** come through Dependabot alerts and security updates,
+  switched on once in GitHub: your repository > Settings > Advanced Security
+  (called Code security on some accounts): Dependabot alerts, Enable;
+  Dependabot security updates, Enable.
+- **Keep auto-merge off**: Settings > General > Pull Requests, "Allow
+  auto-merge" unticked.
+
+#### Changing a key, the privacy proof, the security review
+
+- **`KEYS.md`**: when to change a key, and the steps for each one: Lenco,
+  Flutterwave, the service key, the platform's door keys, the email password,
+  the backups' keys. Nothing in it is to be done now.
+- **`PRIVACY-PROOF.md`**: who can read and change whose details, tried as a
+  visitor, two customers, two kinds of staff and the owner on every table and
+  every function; what it found (six faults, closed by `supabase-limits.sql`)
+  and the checks to make by hand once it is run.
+- **`SECURITY-REVIEW.md`**: your brief's §3.3, item by item, with the four
+  faults found in the code and fixed, and what keeps each checked.
+
 ### Settings > Pricing & Tax
 
 How a price is written and what it says about tax. **Prices themselves are not
@@ -3082,6 +3273,12 @@ It does not stop a real attacker, who would just open a different browser.
 Supabase limits sign-in attempts on its own side, and that is the part that
 actually protects you. It is on by default because the counter is the realistic
 risk in a shop.
+
+#### The security policy's week (build 94)
+
+Under the switches: what browsers reported against the website's security
+policy in the last seven days, and whether the whole policy can be enforced
+yet ("Limits, the security policy and the proof of privacy", above).
 
 #### Other devices
 

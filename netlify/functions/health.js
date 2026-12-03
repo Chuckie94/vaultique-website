@@ -29,7 +29,10 @@
      payments     online payment on or off, Test or Live, and whether the
                   key that mode needs is in Netlify: "ready" means a
                   customer's payment can actually start
-     jobs         when each scheduled job last ran: recorded from build 94
+     policy       the content security policy: "report-only", "scripts
+                  enforced" (build 88's default) or "whole policy enforced"
+                  (CSP_ENFORCE, build 94)
+     jobs         when each scheduled job last ran: recorded from build 95
 
    It reads, and writes nothing. The public answer is kept for 30 seconds,
    so a flood of requests costs the database one read every 30 seconds.
@@ -119,6 +122,19 @@ const LATER = [
     probe: 'order_requests?select=id&limit=0' },
   { file: 'supabase-lenco.sql',            build: 88, what: 'Lenco payments: each try kept, an order paid once, the webhook log',
     probe: 'payment_webhooks?select=id&limit=0' },
+  /* Build 94: the files of builds 89 to 94, each by what only it makes. */
+  { file: 'supabase-delivery.sql',         build: 89, what: 'delivery instructions, the courier and tracking',
+    probe: 'orders?select=ship_courier&limit=0' },
+  { file: 'supabase-shopping.sql',         build: 90, what: 'back-in-stock alerts, gift lists and product questions',
+    probe: 'product_alerts?select=id&limit=0' },
+  { file: 'supabase-risk.sql',             build: 91, what: 'the fraud checks and the review queue',
+    probe: 'risk_cases?select=id&limit=0' },
+  { file: 'supabase-backup.sql',           build: 92, what: 'the record of backups and restore checks',
+    probe: 'backup_runs?select=id&limit=0' },
+  { file: 'supabase-accounts.sql',         build: 93, what: 'staff sign-ins, accounts and the newsletter opt-out',
+    probe: 'staff_signins?select=id&limit=0' },
+  { file: 'supabase-limits.sql',           build: 94, what: 'the limits, the security policy\'s reports and the privacy proof\'s fixes',
+    probe: 'csp_reports?select=id&limit=0' },
 ];
 async function probe(q) {
   try { await P.svc('GET', q); return true; } catch (e) {
@@ -164,11 +180,22 @@ function settingsList() {
       mustNot: true },
     { name: 'CSP_SCRIPTS', set: has('CSP_SCRIPTS'), for: 'set to report only if the scripts policy ever blocks something it should not',
       mustNot: true },
+    /* Build 94: set once Admin > Settings > Security shows a clean week. */
+    { name: 'CSP_ENFORCE', set: has('CSP_ENFORCE'), for: 'set to on, after a clean week, to enforce the whole security policy' },
+    { name: 'HSTS_PRELOAD', set: has('HSTS_PRELOAD'), for: 'set to on only for the browsers\' HSTS preload list (SETUP.md, "HSTS")' },
   ];
   /* The platform's SECRET key: a deploy stops while it is there
      (tools/build-site.cjs, step 5), so set means something is wrong. */
   if (has('POS_SUPABASE_KEY')) list.push({ name: 'POS_SUPABASE_KEY', set: true, for: 'nothing: it should be deleted', mustNot: true });
   return list;
+}
+
+/* The same words as tools/build-site.cjs reads them. */
+function scriptsReportOnly() {
+  return /^(report|report-only|off|no|false|0)$/i.test(String(process.env.CSP_SCRIPTS || '').trim());
+}
+function wholeEnforced() {
+  return /^(on|yes|true|1|all|enforce|enforced)$/i.test(String(process.env.CSP_ENFORCE || '').trim());
 }
 
 async function payments() {
@@ -214,8 +241,12 @@ exports.handler = async function (event) {
     payments: await payments(),
     /* Build 88: which scripts may run is enforced, unless Netlify holds
        CSP_SCRIPTS = report (tools/build-site.cjs, step 7). */
-    scripts: /^(report|report-only|off|no|false|0)$/i.test(String(process.env.CSP_SCRIPTS || '').trim()) ? 'report-only' : 'enforced',
-    jobs: 'recorded from build 94',      // the monitoring build (renumbered in build 88)
+    scripts: scriptsReportOnly() ? 'report-only' : 'enforced',
+    /* Build 94: and the whole policy, once Netlify holds CSP_ENFORCE = on
+       (step 9). CSP_SCRIPTS = report outranks it. As the next deploy will
+       write it: a setting changed since the last deploy shows here first. */
+    policy: scriptsReportOnly() ? 'report-only' : (wholeEnforced() ? 'whole policy enforced' : 'scripts enforced'),
+    jobs: 'recorded from build 95',      // the monitoring build (renumbered in build 94)
   });
 };
 

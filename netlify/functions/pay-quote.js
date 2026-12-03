@@ -3,12 +3,16 @@
 // the browser only says which pieces and how many.
 //
 // POST { items: [{ sku, qty }], fulfilment: 'delivery' | 'collection', town, preview }
+//
+// BUILD 94 · 60 in ten minutes from one connection (_limits.js).
 const P = require('./_pay');
+const LIM = require('./_limits');
 
 exports.handler = async function (event) {
   if (event.httpMethod !== 'POST') return P.json(405, { error: 'Use POST.' });
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return P.json(400, { error: 'That request could not be read.' }); }
+  if (await LIM.over(event, 'pay_quote')) return LIM.refused('pay_quote');
   try {
     const s = await P.shopSettings();
     if (!P.onlineOn(s)) return P.json(403, { error: 'Online payment is switched off.', off: true });

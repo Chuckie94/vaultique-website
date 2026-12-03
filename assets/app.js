@@ -5448,7 +5448,8 @@
        cart and no views at all. */
     if (window.VBP_TRACK) window.VBP_TRACK.event('product_view', { sku: p.sku, label: p.name });
     var modal = $('#qv'); var body = $('#qvBody'); var imgWrap = $('#qvImg');
-    resolvePrimary(p, function (src) { imgWrap.innerHTML = '<img alt="' + esc(p.name) + '" src="' + src + '">'; });
+    /* Build 94: the picture's address escaped too: it comes from the product feed. */
+    resolvePrimary(p, function (src) { imgWrap.innerHTML = '<img alt="' + esc(p.name) + '" src="' + esc(src) + '">'; });
     /* The quick view is a glance before deciding whether to open the piece
        properly, so it gains the maker and nothing else. The fifteen belong
        on the full page, which is one button away. */
@@ -5741,7 +5742,7 @@
         srcs.forEach(function (s, k) {
           var b = el('button', k === 0 ? 'active' : '');
           b.setAttribute('aria-label', 'View image ' + (k + 1));
-          b.innerHTML = '<img src="' + s + '" alt="">';
+          b.innerHTML = '<img src="' + esc(s) + '" alt="">';   // build 94: escaped, as every address from the feed
           b.addEventListener('click', function () { show(k); });
           thumbs.appendChild(b);
         });

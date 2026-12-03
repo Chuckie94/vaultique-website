@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =====================================================================
-# Vaultique Boutique Point — the database, checked (builds 76 to 81)
+# Vaultique Boutique Point — the database, checked (builds 76 to 94)
 # ---------------------------------------------------------------------
 # For whoever looks after the website, not for the shop. Builds a scratch
 # database the way a real project got here and checks it:
@@ -19,6 +19,14 @@
 #   7. tests/after-the-hardening.sql: the platform's till, an order's steps,
 #      the customer's two buttons, the private link and the payment history
 #      still work, and nothing the hardening closed is open again
+#   8. build 92: the backup, on this whole database (tests/backup-cycle.js)
+#   9. build 94: the privacy proof (tests/privacy-proof.sql): a visitor, two
+#      customers, a member of staff who only answers chats, one who only
+#      handles orders and the owner, every table, every way, and every
+#      function a visitor or a customer may call
+#  10. build 94: the limits, the security policy's reports and the privacy
+#      proof's fixes, working (tests/limits.sql), with the same people;
+#      every part is undone at its end
 #
 # Needs PostgreSQL 16 (psql, createdb, dropdb) and the pg_net stand-in
 # installed once (tests/supabase-standin/README.txt). Never point it at the
@@ -73,17 +81,17 @@ echo "$out" | grep -q "A test payment is never rung up.*NOT RUN YET" \
 echo "$out" | grep -q "Customer requests.*NOT RUN YET (optional)" \
   || { echo "   the report does not say customers' requests are not run yet"; fail=1; }
 
-echo "3. The files made after the hardening (builds 80, 81, 83, 85, 87, 88, 89, 90, 91, 92 and 93), twice each, then the hardening once more"
+echo "3. The files made after the hardening (builds 80, 81, 83, 85, 87, 88, 89, 90, 91, 92, 93 and 94), twice each, then the hardening once more"
 AFTER="supabase-pos-orders.sql supabase-payment-history.sql supabase-order-progress.sql supabase-online-refund.sql
 supabase-chat-reply-push.sql supabase-test-orders.sql supabase-customer-requests.sql supabase-lenco.sql supabase-delivery.sql
-supabase-shopping.sql supabase-risk.sql supabase-backup.sql supabase-accounts.sql"
+supabase-shopping.sql supabase-risk.sql supabase-backup.sql supabase-accounts.sql supabase-limits.sql"
 for f in $AFTER; do
   for n in 1 2; do
     out=$(run "$here/$f") || { echo "   FAILED  $f (run $n)"; echo "$out" | grep -E 'ERROR|LINE' | head -3 | sed 's/^/           /'; fail=1; }
   done
 done
 out=$(run "$here/supabase-hardening.sql") || { echo "   FAILED: the hardening after them"; echo "$out" | grep -E 'ERROR|LINE|CONTEXT' | head -4 | sed 's/^/           /'; fail=1; }
-[ $fail -eq 0 ] && echo "   all 13 ran, twice, and the hardening ran after them"
+[ $fail -eq 0 ] && echo "   all 14 ran, twice, and the hardening ran after them"
 # The hardening, run after supabase-delivery.sql, leaves the platform's new
 # door open to its key (build 89: it is on the hardening's own list).
 echo "select case when has_function_privilege('anon', 'public.vbp_pos_order_shipping(text, text, text, text, text, text)', 'execute')
@@ -210,6 +218,35 @@ byAccounts=$(echo "$defs" | as "psql -X -q -t -A -d $DB -f -")
   && echo "   the hardening's copies of those rules are word for word supabase-accounts.sql's" \
   || { echo "   the hardening's copies of the sign-in rules differ from supabase-accounts.sql's"; fail=1; }
 
+# supabase-limits.sql's own check row (build 94) says OK. The hardening and
+# the three older files whose rules it narrows, run again after it, keep
+# every rule it made; then it runs last, as the shop's will have.
+out94=$(run "$here/supabase-limits.sql") || fail=1
+echo "$out94" | grep -q "OK · every open door has a limit" \
+  && echo "$out94" | grep -q "OK · the security policy's reports are kept" \
+  && echo "$out94" | grep -q "OK · what the privacy proof found is closed" \
+  && echo "   supabase-limits.sql says: OK · every open door has a limit, OK · the security policy's reports are kept, OK · what the privacy proof found is closed" \
+  || { echo "   supabase-limits.sql does not say OK"; echo "$out94" | tail -4 | sed 's/^/           /'; fail=1; }
+for f in supabase-hardening.sql supabase-online-refund.sql supabase-payment-history.sql supabase-shopping.sql; do
+  run "$here/$f" >/dev/null || { echo "   FAILED: $f after supabase-limits.sql"; fail=1; }
+done
+echo "select case when pg_get_functiondef('public.site_beat(text,text)'::regprocedure) like '%site_beat_new%'
+              and exists (select 1 from pg_trigger where tgname = 'site_events_conn_t')
+              and (select count(*) from pg_policy where polname in ('refunds_admin_read', 'payment_events_admin_read')
+                     and pg_get_expr(polqual, polrelid) like '%may(''orders''%') = 2
+              and (select count(*) from pg_policy where polname in ('pq_admin', 'cs_owner', 'cu_read')
+                     and polroles = array['authenticated'::regrole::oid]) = 3
+              and (select count(*) from pg_policy where polname in ('chc_delete_tick', 'chm_delete_tick', 'cn_delete_tick')) = 3
+              and (select count(*) from pg_trigger where tgname in ('activity_log_who_t', 'chat_msg_a0_who_t', 'chat_note_a0_who_t')) = 3
+              and not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                               where n.nspname = 'public' and c.relkind = 'r'
+                                 and has_table_privilege('authenticated', c.oid, 'truncate'))
+              then 'kept' else 'LOST' end;" \
+  | as "psql -X -q -t -d $DB -f -" | grep -q kept \
+  && echo "   the hardening and the older files, run after it, keep every rule it made" \
+  || { echo "   a file run after supabase-limits.sql undid one of its rules"; fail=1; }
+run "$here/supabase-limits.sql" >/dev/null || { echo "   FAILED: supabase-limits.sql, run last"; fail=1; }
+
 echo "4. Each older file again: each must refuse"
 refused=0
 for f in $FILES; do
@@ -247,6 +284,28 @@ echo "$out" | grep -E '✗' | sed 's/^/   /'
 summary=$(echo "$out" | grep -E 'checks passed|checks FAILED|skipped' | tail -1)
 echo "   ${summary:-no summary: the backup cycle did not finish}"
 echo "$summary" | grep -q 'checks passed' || fail=1
+
+# BUILD 94 · The privacy proof: six people, every table, every way, and
+# every function a visitor or a customer may call (tests/privacy-proof.sql).
+echo "8. The privacy proof (tests/privacy-proof.sql): a visitor, two customers, chat staff, an order clerk and the owner, every table, every way"
+out=$(as "psql -X -d $DB -f -" < "$here/tests/privacy-proof.sql" 2>&1)
+echo "$out" | grep -E '✗|ERROR' | grep -v 'checks FAILED' | sed 's/^/   /'
+summary=$(echo "$out" | grep -E 'checks passed|checks FAILED' | tail -1)
+echo "   ${summary:-no summary: the privacy proof did not finish}"
+echo "$summary" | grep -q 'checks passed' || fail=1
+
+# BUILD 94 · The limits on the visit record and "here now", the security
+# policy's reports and their week, who wrote it, the delete tick and
+# emptying a table, working (tests/limits.sql). An error anywhere in it is
+# a failure too: a part that stops early would otherwise just have fewer
+# checks.
+echo "9. The limits, the security policy's reports and the privacy proof's fixes, working (tests/limits.sql)"
+out=$(as "psql -X -d $DB -f -" < "$here/tests/limits.sql" 2>&1)
+echo "$out" | grep -E '✗|ERROR|got:' | grep -v 'checks FAILED' | sed 's/^/   /'
+summary=$(echo "$out" | grep -E 'checks passed|checks FAILED' | tail -1)
+echo "   ${summary:-no summary: the limits check did not finish}"
+echo "$summary" | grep -q 'checks passed' || fail=1
+echo "$out" | grep -q 'ERROR' && fail=1
 
 [ $fail -eq 0 ] && echo "ALL GOOD" || echo "SOMETHING FAILED (above)"
 exit $fail

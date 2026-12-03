@@ -47,12 +47,15 @@ function keepDays() {
   return Number.isFinite(n) && n >= 30 && n <= 3650 ? n : 400;
 }
 
+// BUILD 94 · at most once an hour, however it is reached (_limits.js).
 exports.handler = async function () {
   const ok = (msg, extra) => ({
     statusCode: 200,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
     body: JSON.stringify(Object.assign({ ok: true, message: msg }, extra || {}))
   });
+
+  if (await require('./_limits').tooSoon('site-prune')) return ok('Skipped: it ran less than an hour ago.', { skipped: true });
 
   const cfg = readConfig();
   const url = String(cfg.url || '').replace(/\/+$/, '');

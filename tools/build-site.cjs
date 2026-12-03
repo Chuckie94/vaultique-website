@@ -80,6 +80,7 @@
           CSP_SCRIPTS = report   back to report-only for scripts too, for a
                                  day when something the reports did not see
                                  is blocked. The health check says so.
+                                 It also outranks CSP_ENFORCE (step 9).
 
      8. BUILD 88 · REFUSES TO PUBLISH A SECRET, OR A CARD FIELD. Every file
         about to be published is read before anything goes out:
@@ -91,6 +92,35 @@
           - no card field: no box for a card number, expiry or security
             code. Cards are typed only into the gateway's own window or page.
         Either found, and the deploy stops, naming the file, never the key.
+
+     9. BUILD 94 · ENFORCES THE WHOLE POLICY, WHEN NETLIFY SAYS SO. Until
+        then everything stays as in steps 4 and 7. Admin > Settings >
+        Security shows the week of reports (kept by csp-report.js) and says
+        when a whole week has been clean, Lenco's card window included.
+        Then, in Netlify:
+          CSP_ENFORCE = on   the whole policy is sent as Content-Security-
+                             Policy, enforced, with its reports; there is no
+                             report-only line any more. Takes effect at the
+                             next deploy.
+        Back, if anything breaks: delete CSP_ENFORCE and deploy again (or,
+        if that is not enough, set CSP_SCRIPTS = report, which puts
+        everything back to report-only, scripts included). A value it does not understand
+        changes nothing, and the log says so.
+
+    10. BUILD 94 · HSTS FOR THE PRELOAD LIST, ONLY WHEN NETLIFY SAYS SO.
+        Netlify sends its own Strict-Transport-Security on a site with
+        HTTPS: a year, for the address itself. That is enough, and
+        tools/live-check.cjs (section 10) measures it. The browsers'
+        preload list asks for more (includeSubDomains and preload), and
+        binds every subdomain of the shop's domain to HTTPS, for good:
+          HSTS_PRELOAD = on   adds Strict-Transport-Security: max-age=
+                              63072000; includeSubDomains; preload here.
+        Then run the live check: it says whether exactly one header
+        arrives and whether the domain is ready. Others have reported that
+        Netlify can send its own beside this one, and that its redirect
+        between the bare domain and www keeps its own; the live check sees
+        both. Back: delete HSTS_PRELOAD and deploy again (browsers that saw
+        it keep to HTTPS until its max-age runs out). SETUP.md, "HSTS".
 
    It changes nothing outside dist/, reads nothing from the internet, and
    needs nothing installed but Node itself.
@@ -617,19 +647,49 @@ function noSecretsNoCardFields(dir) {
   const scripts = ['script-src ' + POLICY['script-src'].join(' '), "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'"]
     .concat(reports ? ['report-uri ' + REPORT_TO] : []).join('; ');
 
+  /* Step 9 (build 94): the whole policy, enforced, once Netlify says so.
+     CSP_SCRIPTS = report outranks it: that is the way back in a hurry. */
+  const enforceWord = String(process.env.CSP_ENFORCE || '').trim();
+  const enforceAsked = /^(on|yes|true|1|all|enforce|enforced)$/i.test(enforceWord);
+  if (enforceWord && !enforceAsked && !/^(off|no|false|0)$/i.test(enforceWord)) {
+    warn('CSP_ENFORCE = ' + enforceWord.slice(0, 20) + ' is not understood (on, or delete it). The whole policy stays report-only.');
+  }
+  const enforceAll = enforceAsked && !scriptsReport;
+
+  /* Step 10 (build 94): HSTS for the preload list, only when asked. */
+  const hstsWord = String(process.env.HSTS_PRELOAD || '').trim();
+  const hstsPreload = /^(on|yes|true|1)$/i.test(hstsWord);
+  if (hstsWord && !hstsPreload && !/^(off|no|false|0)$/i.test(hstsWord)) {
+    warn('HSTS_PRELOAD = ' + hstsWord.slice(0, 20) + ' is not understood (on, or delete it). Netlify\'s own HSTS stays as it is.');
+  }
+
   fs.writeFileSync(path.join(OUT, '_headers'),
     '# Written by tools/build-site.cjs on every deploy. Change that file, not this one.\n' +
     '# Every other header is in netlify.toml, and no header is set in both places.\n' +
     '/*\n' +
-    '  Content-Security-Policy-Report-Only: ' + policy + '\n' +
-    (scriptsReport ? '' : '  Content-Security-Policy: ' + scripts + '\n'));
+    (enforceAll
+      ? '  Content-Security-Policy: ' + policy + '\n'
+      : '  Content-Security-Policy-Report-Only: ' + policy + '\n' +
+        (scriptsReport ? '' : '  Content-Security-Policy: ' + scripts + '\n')) +
+    (hstsPreload ? '  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload\n' : ''));
 
   say(copied + ' files published (' + (bytes / 1048576).toFixed(1) + ' MB); nothing else in the folder is published.');
   say(stamped + ' script and stylesheet addresses fingerprinted.');
-  say('Security policy: report-only, ' + hashes.length + ' inline scripts allowed by their contents, ' +
+  say('Security policy: ' + (enforceAll ? 'ENFORCED, the whole of it (CSP_ENFORCE)' : 'report-only') + ', ' +
+      hashes.length + ' inline scripts allowed by their contents, ' +
       (reports ? 'reports to ' + REPORT_TO : 'reports switched off (CSP_REPORTS)') + '.');
-  say(scriptsReport ? '! Scripts: report-only too, because Netlify holds CSP_SCRIPTS = ' + process.env.CSP_SCRIPTS + '.'
-                    : 'Scripts: enforced. Only this site, its own inline scripts and Lenco\'s card window may run scripts.');
+  if (enforceAsked && scriptsReport) {
+    say('! CSP_ENFORCE is set, but CSP_SCRIPTS = ' + process.env.CSP_SCRIPTS + ' outranks it: everything is report-only.');
+  } else if (enforceAll) {
+    say('Back to report-only, if anything breaks: delete CSP_ENFORCE in Netlify and deploy again.');
+  } else {
+    say(scriptsReport ? '! Scripts: report-only too, because Netlify holds CSP_SCRIPTS = ' + process.env.CSP_SCRIPTS + '.'
+                      : 'Scripts: enforced. Only this site, its own inline scripts and Lenco\'s card window may run scripts.');
+  }
+  if (hstsPreload) {
+    say('HSTS: two years, every subdomain, and preload (HSTS_PRELOAD). Run tools/live-check.cjs: it says whether exactly ' +
+        'one header arrives, and whether the domain is ready for the preload list.');
+  }
   say('Checked: no secret key and no card field in anything published.');
   say('Supabase: ' + supabase.origin);
   if (warnings) say(warnings + ' thing' + (warnings === 1 ? '' : 's') + ' worth knowing, above. None stops the deploy.');

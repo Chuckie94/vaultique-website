@@ -68,13 +68,23 @@ create table if not exists public.payment_events (
 create index if not exists payment_events_order on public.payment_events (order_id, at);
 create index if not exists payment_events_tx    on public.payment_events (tx_ref, at);
 
--- Read by administrators only; written only by the two recorders below.
+-- Read by the staff who handle orders (Orders ticked; build 94: before it,
+-- any member of staff); written only by the two recorders below.
 alter table public.payment_events enable row level security;
 revoke all on table public.payment_events from public, anon, authenticated, service_role;
 grant select on table public.payment_events to authenticated;
 drop policy if exists payment_events_admin_read on public.payment_events;
-create policy payment_events_admin_read on public.payment_events
-  for select to authenticated using (public.is_admin());
+do $pe$
+begin
+  if to_regprocedure('public.may(text)') is not null then
+    create policy payment_events_admin_read on public.payment_events
+      for select to authenticated using ((select public.may('orders')));
+  else
+    create policy payment_events_admin_read on public.payment_events
+      for select to authenticated using (public.is_admin());
+  end if;
+end
+$pe$;
 
 -- Nobody changes or deletes a line.
 create or replace function public.payment_events_frozen()

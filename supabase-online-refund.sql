@@ -111,16 +111,25 @@ create index if not exists refunds_open  on public.refunds (state, updated_at)
 create index if not exists refunds_flw   on public.refunds (flw_refund_id);
 create index if not exists refunds_tx    on public.refunds (provider_tx_id);
 
--- Read by administrators only. Written by the platform's door (a new
--- refund) and by the payment service (what Flutterwave said), never
--- deleted.
+-- Read by the staff who handle orders (Orders ticked; build 94: before it,
+-- any member of staff). Written by the platform's door (a new refund) and
+-- by the payment service (what Flutterwave said), never deleted.
 alter table public.refunds enable row level security;
 revoke all on table public.refunds from public, anon, authenticated, service_role;
 grant select on table public.refunds to authenticated;
 grant select, update on table public.refunds to service_role;
 drop policy if exists refunds_admin_read on public.refunds;
-create policy refunds_admin_read on public.refunds
-  for select to authenticated using (public.is_admin());
+do $rr$
+begin
+  if to_regprocedure('public.may(text)') is not null then
+    create policy refunds_admin_read on public.refunds
+      for select to authenticated using ((select public.may('orders')));
+  else
+    create policy refunds_admin_read on public.refunds
+      for select to authenticated using (public.is_admin());
+  end if;
+end
+$rr$;
 
 
 -- 3) WHAT A REFUND ASKED NEVER CHANGES, AND IT ONLY MOVES FORWARD -------------------

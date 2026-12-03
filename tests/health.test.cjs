@@ -13,6 +13,9 @@
         and whether online payment can really start;
      4. no value of any setting ever appears in any answer;
      5. a paused deploy gate (VBP_DEPLOY_GATE) is said to everybody.
+     6. build 94: the SQL files of builds 88 to 94 are asked about too, and
+        the security policy is said as the next deploy will write it
+        (CSP_ENFORCE, with CSP_SCRIPTS = report outranking it).
    =========================================================================== */
 'use strict';
 const http = require('http');
@@ -33,8 +36,10 @@ let STATE, ASKED;
 function reset() {
   STATE = {
     down: false, record: true,
-    cols: { pos_claim_id: true, auto_deliver_at: true },
-    tables: { payment_events: true, refunds: true, chat_reply_push: false },
+    cols: { pos_claim_id: true, auto_deliver_at: true, ship_courier: true },
+    tables: { payment_events: true, refunds: true, chat_reply_push: false,
+      /* build 94: the files of builds 88 to 94, the last not yet run */
+      payment_webhooks: true, product_alerts: true, risk_cases: true, backup_runs: true, staff_signins: true, csp_reports: false },
     rpc: { pos_test_payment: true },
     payments: { onlineEnabled: true, onlineMode: 'live', onlineCard: true, onlineMobile: true,
       /* build 88: Flutterwave takes payments only once switched on in its own
@@ -157,9 +162,19 @@ const server = http.createServer((req, res) => {
   let r85 = await call('ADMIN-TOKEN');
   is((r85.body.sql || []).filter((f) => f.file === 'supabase-test-orders.sql')[0].run === false, 'and not run, said as such');
   STATE.rpc.pos_test_payment = true;
-  is(ASKED.filter((a) => /orders|payment_events|refunds|chat_reply_push/.test(a.path)).every((a) => /limit=0/.test(a.q)),
+  is(['supabase-lenco.sql', 'supabase-delivery.sql', 'supabase-shopping.sql', 'supabase-risk.sql', 'supabase-backup.sql',
+      'supabase-accounts.sql'].every((f) => sql[f] === true), 'builds 88 to 93\'s files: run, each by what only it makes',
+     JSON.stringify(sql));
+  is(sql['supabase-limits.sql'] === false, 'build 94\'s limits: not run, said as such');
+  STATE.tables.csp_reports = true;
+  r85 = await call('ADMIN-TOKEN');
+  is((r85.body.sql || []).filter((f) => f.file === 'supabase-limits.sql')[0].run === true, 'and once its table is there, run');
+  is((r85.body.sql || []).map((f) => f.build).join(',') === '83,80,80,80,81,83,85,87,88,89,90,91,92,93,94',
+     'every file from build 80 to 94, each with its build', (r85.body.sql || []).map((f) => f.build).join(','));
+  const FILES = /orders|payment_events|refunds|chat_reply_push|payment_webhooks|product_alerts|risk_cases|backup_runs|staff_signins|csp_reports/;
+  is(ASKED.filter((a) => FILES.test(a.path)).every((a) => /limit=0/.test(a.q)),
      'every file is asked about with no rows: nothing is read');
-  is(ASKED.filter((a) => /schema_migrations|orders|payment_events|refunds|chat_reply_push/.test(a.path))
+  is(ASKED.filter((a) => /schema_migrations/.test(a.path) || FILES.test(a.path))
        .every((a) => a.key === 'SENTINEL-SERVICE-KEY-123'), 'with the service key, never the public one');
   const set = {};
   (d.settings || []).forEach((s) => { set[s.name] = s; });
@@ -177,7 +192,31 @@ const server = http.createServer((req, res) => {
   r = await call('ADMIN-TOKEN');
   is(r.body.payments.online === false && r.body.payments.ready === false, 'switched off: not ready');
   is(clean(r.raw), 'no value of any setting in an administrator\'s answer either');
-  is(d.jobs === 'recorded from build 94', 'the scheduled jobs: said to come with build 94 (the monitoring build), not guessed');
+  is(d.jobs === 'recorded from build 95', 'the scheduled jobs: said to come with build 95 (the monitoring build), not guessed');
+
+  console.log('\nBuild 94: the security policy, as the next deploy will write it');
+  delete process.env.CSP_ENFORCE;
+  delete process.env.CSP_SCRIPTS;
+  r = await call('ADMIN-TOKEN');
+  const ce = (r.body.settings || []).filter((s) => s.name === 'CSP_ENFORCE')[0];
+  is(r.body.scripts === 'enforced' && r.body.policy === 'scripts enforced', 'nothing set: the scripts part enforced, the rest report-only',
+     r.body.scripts + ' / ' + r.body.policy);
+  is(ce && ce.set === false && !ce.mustNot, 'CSP_ENFORCE is listed, not set, and not a setting that must not be there');
+  process.env.CSP_ENFORCE = 'on';
+  r = await call('ADMIN-TOKEN');
+  is(r.body.policy === 'whole policy enforced' && r.body.scripts === 'enforced', 'CSP_ENFORCE = on: the whole policy enforced');
+  is((r.body.settings || []).filter((s) => s.name === 'CSP_ENFORCE')[0].set === true, 'and listed as set');
+  process.env.CSP_ENFORCE = 'maybe';
+  r = await call('ADMIN-TOKEN');
+  is(r.body.policy === 'scripts enforced', 'a word it does not understand changes nothing, as in the build');
+  process.env.CSP_ENFORCE = 'on';
+  process.env.CSP_SCRIPTS = 'report';
+  r = await call('ADMIN-TOKEN');
+  is(r.body.policy === 'report-only' && r.body.scripts === 'report-only', 'CSP_SCRIPTS = report outranks it: everything report-only');
+  r = await call();
+  is(!('policy' in r.body) && !('scripts' in r.body), 'and none of it is told to anybody who is not an administrator');
+  delete process.env.CSP_ENFORCE;
+  delete process.env.CSP_SCRIPTS;
 
   console.log('\nThe platform\'s secret key, if it is ever put back');
   process.env.POS_SUPABASE_KEY = 'SENTINEL-POS-SECRET-222';

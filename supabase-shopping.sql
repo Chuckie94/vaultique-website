@@ -264,12 +264,15 @@ alter table public.product_questions enable row level security;
 drop policy if exists pq_read on public.product_questions;
 drop policy if exists pq_admin on public.product_questions;
 create policy pq_read on public.product_questions for select using (published = true);
+-- For signed-in people only (build 94): a rule for every role is worked
+-- out for visitors too, and may() is not theirs to call, so their read of
+-- the published answers failed outright.
 do $p$ begin
   if to_regprocedure('public.may(text)') is not null then
-    execute $q$create policy pq_admin on public.product_questions for all
+    execute $q$create policy pq_admin on public.product_questions for all to authenticated
                  using ((select public.may('reviews'))) with check ((select public.may('reviews')))$q$;
   else
-    execute $q$create policy pq_admin on public.product_questions for all
+    execute $q$create policy pq_admin on public.product_questions for all to authenticated
                  using (public.is_admin()) with check (public.is_admin())$q$;
   end if;
 end $p$;

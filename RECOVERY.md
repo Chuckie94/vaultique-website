@@ -285,6 +285,8 @@ never missing from it.
 | `FLW_API_BASE` | Flutterwave's API address, only if told so |
 | `CARD_BINS_ZM` | the list of card numbers' first digits issued in Zambia, when cards are routed (DPO, later) |
 | `CSP_SCRIPTS`, `CSP_REPORTS` | the security policy's switches (SETUP.md) |
+| `CSP_ENFORCE` | `on` enforces the whole security policy, after a clean week (build 94, SETUP.md) |
+| `HSTS_PRELOAD` | `on` only for the browsers' HSTS preload list (build 94, SETUP.md, "HSTS") |
 | `ANALYTICS_KEEP_DAYS`, `LOW_STOCK_AT` | optional figures (SETUP.md) |
 | `VBP_DEPLOY_GATE`, `VBP_IN_GATE` | the deploy step's own; never set by hand |
 | `URL` | set by Netlify itself |

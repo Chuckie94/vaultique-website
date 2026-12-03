@@ -31,6 +31,10 @@
      9. THE HEALTH CHECK (build 84 on): /api/health says "working" or "not
         working", and whether the checks before each deploy are on or
         paused. It tells anybody nothing else, and this checks that too.
+    10. HSTS (build 94): how long browsers keep to HTTPS after a visit (at
+        least a year), and whether the shop's own domain is ready for the
+        browsers' preload list, which is optional (tools/hsts.cjs; SETUP.md,
+        "HSTS"). Run with the https:// address.
 
    READ ONLY. Ordinary GET requests to your own site; nothing is changed
    anywhere. The list of files comes from this folder, so it always checks
@@ -40,6 +44,8 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const dns = require('dns');
+const HSTS = require('./hsts.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const BASE = String(process.argv[2] || '').trim().replace(/\/+$/, '');
@@ -60,6 +66,7 @@ let fails = 0, notes = 0;
 const ok   = (m) => console.log('  ✓ ' + m);
 const fail = (m) => { fails++; console.log('  ✗ ' + m); };
 const note = (m) => { notes++; console.log('  ! ' + m); };
+const plain = (m) => console.log('  - ' + m);
 
 /* One GET. Reads the first part of the body only, so a big file costs a
    few hundred bytes rather than the whole download. */
@@ -377,6 +384,41 @@ async function checkHealth() {
   else ok('it tells anybody nothing more');
 }
 
+/* 10. BUILD 94: HSTS, how long and the preload list (tools/hsts.cjs). */
+async function checkHsts() {
+  console.log('\n10. HSTS: how long browsers keep to HTTPS, and the preload list (build 94)');
+  if (!/^https:/i.test(BASE)) {
+    note('this address is http://, and HSTS only arrives over HTTPS: run the live check with the https:// address');
+  } else {
+    const r = await peek('/');
+    const len = HSTS.length(r.headers.get ? r.headers.get('strict-transport-security') : '');
+    if (len.verdict === 'long') ok('browsers keep to HTTPS for ' + len.days + ' days after each visit (at least a year)');
+    else if (len.verdict === 'short') {
+      fail('browsers keep to HTTPS for only ' + len.days + (len.days === 1 ? ' day' : ' days') + ' after a visit: it should be at least a year. Netlify\'s own ' +
+           'is a year, so a shorter one was set somewhere (netlify.toml, or HSTS_PRELOAD)');
+    } else plain('no Strict-Transport-Security to measure (section 2 says why)');
+    if (len.twice) note('two Strict-Transport-Security headers arrive; browsers obey only the first');
+  }
+  const facts = await HSTS.gather(BASE, fetch, dns.promises.lookup);
+  if (!facts.domain) {
+    plain('the preload list: only for the shop\'s own domain, so nothing to check on ' + new URL(BASE).hostname);
+    return;
+  }
+  const v = HSTS.preload(facts);
+  const asked = HSTS.parse((facts.https || {}).header).preload;
+  if (v.ready) {
+    ok(facts.domain + ' is ready for the browsers\' preload list (hstspreload.org). Joining is optional and takes months ' +
+       'to undo: SETUP.md, "HSTS"');
+  } else if (v.unknown.length) {
+    note('the preload list could not be judged: ' + v.unknown.join('; '));
+  } else if (!asked) {
+    plain('the preload list: not asked for (HSTS_PRELOAD is not set in Netlify), which is fine. It would want: ' + v.wants.join('; '));
+  } else {
+    note(facts.domain + ' asks for the preload list but is not ready: ' + v.wants.join('; ') + '. Do not submit it yet ' +
+         '(SETUP.md, "HSTS")');
+  }
+}
+
 (async () => {
   console.log('\nChecking ' + BASE + ' (read only)');
   const home = await peek('/');
@@ -394,6 +436,7 @@ async function checkHealth() {
   await check76();
   await checkVersion();
   await checkHealth();
+  await checkHsts();
   console.log('\n  ' + (fails ? fails + ' to fix' : 'nothing to fix') + (notes ? ', ' + notes + ' worth knowing' : '') + '\n');
   process.exit(fails ? 1 : 0);
 })();

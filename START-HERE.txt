@@ -1,4 +1,4 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 93
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 94
 ====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
@@ -7,43 +7,50 @@ build 85 (checkout: the website or WhatsApp), build 86 (the customer
 portal), build 87 (customers' requests), build 88 (Lenco, and one
 checkout for every way of paying), build 89 (delivery), build 90
 (shopping, and the policies entered in a window), build 91 (payments
-and fraud), build 92 (backups and recovery) and build 93 (staff
-accounts, and leaving the newsletter in one press). Upload this and you
-are up to date. Upload 93 only: it holds 92 back to 84.
+and fraud), build 92 (backups and recovery), build 93 (staff accounts,
+and leaving the newsletter in one press) and build 94 (limits on every
+open door, the security policy's week, and the proof of privacy). Upload
+this and you are up to date. Upload 94 only: it holds 93 back to 84.
 
-IF BUILD 92 IS ALREADY LIVE (https://vaultiqueboutique.com/api/health
-says "build":92) and you ran its seven SQL files, steps B to H are done:
-do A, then I to T. If build 91 is live and you ran its six, B to G are
-done: do A, then H to T. (The steps from I on moved one letter on in
-build 93: Lenco is now step M, the backups step R.)
+IF BUILD 93 IS ALREADY LIVE (https://vaultiqueboutique.com/api/health
+says "build":93) and you ran its eight SQL files, steps B to I are done:
+do A, then J to V. If build 92 is live and you ran its seven, B to H are
+done: do A, then I to V. (The steps from J on moved one letter on in
+build 94: Lenco is now step N, the backups step S, and step U is new.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
-that way). The first seven, unchanged, are in the messages that came
-with build 92, numbered 1 to 7; the eighth, supabase-accounts.sql, came
-with build 93. Ask in the chat and all eight come again in one go. The
-files of the same names in this folder are exactly the same; they are
-here for the website's own checks, and you never need to open them.
+that way). Steps B to H are in the messages that came with build 92,
+numbered 1 to 7, but for step F: supabase-shopping.sql changed by two
+words in build 94, and its current copy came with build 94 (number 2).
+Step I, supabase-accounts.sql, came with build 93; step J,
+supabase-limits.sql, with build 94 (number 1). Ask in the chat and all
+nine come again in one go. The files of the same names in this folder
+are exactly the latest copies in the chat; they are here for the
+website's own checks, and you never need to open them.
 
-NEW IN 84 TO 93 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 94 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
-THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
-  EIGHT SQL FILES, each new, each run once, in this order:
+THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, AND
+LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
+  NINE SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
   (build 89), supabase-shopping.sql (build 90), supabase-risk.sql
-  (build 91), supabase-backup.sql (build 92) and supabase-accounts.sql
-  (build 93). About an hour, then Lenco's own setup when its keys are in
-  hand (step M), and the backups' setup (step R). Do these in order.
-  Each one says how you know it is done.
+  (build 91), supabase-backup.sql (build 92), supabase-accounts.sql
+  (build 93) and supabase-limits.sql (build 94). About an hour, then
+  Lenco's own setup when its keys are in hand (step N), the backups'
+  setup (step S), and a week later the security policy (step U). Do
+  these in order. Each one says how you know it is done.
 
   A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. In the
-     browser it is five drags now, grouped differently from before (build
-     92: the netlify folder and the loose files are over GitHub's 100
-     files together).
+     browser it is six drags now (build 94: the tests folder went over
+     GitHub's 100 files in two parts, so it goes in three).
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 48 of 49 files passed, 1 skipped, ... before publishing.
-     (the one skipped needs a database; it runs on GitHub's database job)
+       Checks: node: 52 of 54 files passed, 2 skipped, ... before publishing.
+     (of the two skipped, one needs a database and runs on GitHub's
+     database job; the other compares assets/vendor with npm's own
+     files, which Netlify does not install, and runs on GitHub)
      and further down:
        Scripts: enforced. Only this site, its own inline scripts and
        Lenco's card window may run scripts.
@@ -89,8 +96,10 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
      and tracking number cannot be recorded.
 
   F. RUN supabase-shopping.sql the same way, in the WEBSITE's Supabase.
-     Paste it from the chat. It changes no order, payment, review,
-     policy, setting or key, and is safe to run again.
+     Paste it from the chat: its current copy, the message with build 94
+     (number 2). If you already ran build 92's copy, leave it: step J
+     makes the one change. It changes no order, payment, review, policy,
+     setting or key, and is safe to run again.
      Done when: its result line says
        OK · shopping can be recorded | OK
      Until it is run: email alerts, gift lists and shopping preferences
@@ -120,13 +129,24 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
      page still takes people off the list, staff sign-ins are simply not
      written down, and Sign out everywhere says to run this file.
 
-  J. OPEN https://vaultiqueboutique.com/api/health on your phone.
-     Done when: it says "status":"working" and "build":93.
+  J. RUN supabase-limits.sql the same way, in the WEBSITE's Supabase.
+     Paste it from the chat (the message with build 94, number 1). It
+     changes no order, payment, refund, setting or key, and is safe to
+     run again.
+     Done when: its result line says
+       OK · every open door has a limit | OK · the security policy's reports are kept | OK · what the privacy proof found is closed
+     Until it is run, the website carries on as before: the limits the
+     website's own functions keep already apply, the visit record keeps
+     its limit per browser, and Admin > Settings > Security says to run
+     this file before the policy's reports can be kept.
 
-  K. LOOK AT THE SHOP on your phone: every piece's button says Buy, in
+  K. OPEN https://vaultiqueboutique.com/api/health on your phone.
+     Done when: it says "status":"working" and "build":94.
+
+  L. LOOK AT THE SHOP on your phone: every piece's button says Buy, in
      gold; the cart says Checkout, in gold. Press Buy, fill in the
      details: at the bottom, WhatsApp checkout, green. Until a payment
-     gateway is switched on and ready (step M) that is the only one.
+     gateway is switched on and ready (step N) that is the only one.
      If Settings > Shopping > "Checkout button text" still says Buy on
      WhatsApp, the shop shows Buy anyway; type Buy there and Save if you
      want the box to match.
@@ -135,14 +155,14 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
      Done when: you have seen the gold Buy, the green WhatsApp checkout
      and the delivery instructions box.
 
-  L. LOOK AT YOUR ACCOUNT on your phone, signed in as a customer (the
+  M. LOOK AT YOUR ACCOUNT on your phone, signed in as a customer (the
      person at the top of the shop; not the admin): the navy top saying
      Welcome back, with your orders, wishlist and points, then My
      shopping, My Vault and Security and privacy. Tap My orders, then
      View order on one of them.
      Done when: you have seen the dashboard and an order's own page.
 
-  M. LENCO, WHEN YOUR LENCO KEYS ARE IN HAND (SETUP.md, "Online payment
+  N. LENCO, WHEN YOUR LENCO KEYS ARE IN HAND (SETUP.md, "Online payment
      with Lenco", has every step and Lenco's sandbox numbers and cards).
      1. From Lenco (the dashboard's Lenco Pay section, or support):
         the sandbox API token, sandbox public key and the SANDBOX API
@@ -176,7 +196,7 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
         Trigger deploy, set the mode to Live, Save, and make one small
         real purchase yourself on each network you ticked, and by card.
 
-  N. CUSTOMERS' REQUESTS, WHEN YOU WANT THEM (you may leave this until
+  O. CUSTOMERS' REQUESTS, WHEN YOU WANT THEM (you may leave this until
      the platform has build 512). Admin > Settings > Customer Accounts:
      switch on "Let customers ask to cancel, return or exchange, or
      report a problem", check "Days after delivery to ask for a return
@@ -188,7 +208,7 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
      Done when: signed in as a customer, one of your own orders that is
      not yet prepared shows Cancel this order (a minute after saving).
 
-  O. DELIVERY, ONCE STEP E IS DONE.
+  P. DELIVERY, ONCE STEP E IS DONE.
      1. Admin > Orders: an order for delivery that you have confirmed
         shows "Add courier and tracking". Fill in the courier, the
         tracking number, the courier's tracking page if it has one (an
@@ -209,7 +229,7 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
      Done when: an order you gave a courier and tracking number shows
      them on the customer's order page.
 
-  P. SHOPPING AND THE POLICIES, ONCE STEP F IS DONE.
+  Q. SHOPPING AND THE POLICIES, ONCE STEP F IS DONE.
      1. Admin > Policies: each policy has its number, 1, 2, 3 ..., in the
         order customers see them. Press Add policy: a window opens where
         you are. Type the title, the section and the text, and the number
@@ -231,7 +251,7 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
      5. The alert emails go from your email (Settings > Notifications)
         within half an hour of a piece coming back or its price dropping.
 
-  Q. THE FRAUD CHECK, ONCE STEP G IS DONE. It starts by WATCHING, as
+  R. THE FRAUD CHECK, ONCE STEP G IS DONE. It starts by WATCHING, as
      you decided (D5): every payment, WhatsApp order and refund is scored
      and recorded, and nothing is held or refused.
      1. Admin > Fraud & Risk: what the check is doing (watching, day 1 of
@@ -255,7 +275,7 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
      Done when: Admin > Fraud & Risk shows "The check is watching", and
      the record says Intact.
 
-  R. THE BACKUPS, ON A LAPTOP (about twenty minutes; SETUP.md, "Backups",
+  S. THE BACKUPS, ON A LAPTOP (about twenty minutes; SETUP.md, "Backups",
      has every click). Until this is done there is no copy of the shop
      outside Supabase.
      1. Admin > Settings > Backups > Make my backup key. The private half
@@ -276,7 +296,7 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
      Done when: Admin > Settings > Backups shows a copy that checked out,
      and the next one two hours later.
 
-  S. STAFF ACCOUNTS AND THE NEWSLETTER, ONCE STEP I IS DONE.
+  T. STAFF ACCOUNTS AND THE NEWSLETTER, ONCE STEP I IS DONE.
      1. Settings > Users & Roles: each person's last sign-in shows under
         their name, from their next sign-in on (the device, and where),
         with "Sign out everywhere" beside each member of staff. Anybody
@@ -294,9 +314,75 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
      Done when: the unsubscribe page opens, and after you sign in again
      Users & Roles shows your own last sign-in.
 
-  T. WATCH THE CHECKS ON GITHUB (Actions > Tests).
+  U. THE SECURITY POLICY'S WEEK, HSTS AND THE DEPENDENCY WATCH, ONCE
+     STEP J IS DONE.
+     1. Admin > Settings > Security > "The security policy: the last 7
+        days". It says Watching and counts the days. Look again after a
+        week. If it lists reports, send a picture of the list in the
+        chat.
+     2. When it says "A clean week": Netlify > your site > Site
+        configuration > Environment variables: add CSP_ENFORCE with the
+        value on, then Deploys > Trigger deploy. The deploy log says
+          Security policy: ENFORCED, the whole of it (CSP_ENFORCE)
+        Back, if a customer cannot pay or a page looks wrong: delete
+        CSP_ENFORCE and Trigger deploy again.
+        Lenco not live yet? Enforcing is still fine, but before you
+        switch Lenco's cards on later, delete CSP_ENFORCE first, and
+        enforce again after a clean week with a card payment: Lenco's
+        card window runs inside the shop's page, under its policy.
+     3. HSTS: nothing to set; Netlify normally sends it. To see what
+        arrives, on a laptop with Node 18 or later, in this folder:
+          node tools/live-check.cjs https://vaultiqueboutique.com
+        Section 10 says how long browsers keep to HTTPS (a year or more
+        is right), and whether the domain is ready for the browsers'
+        preload list, which is optional (SETUP.md, "HSTS").
+     4. GitHub > your repository > Settings > Advanced Security (on some
+        accounts it is called Code security): Dependabot alerts, Enable;
+        Dependabot security updates, Enable. Then Settings > General >
+        Pull Requests: leave "Allow auto-merge" unticked.
+        From the next Monday, Dependabot opens a pull request for each
+        newer version (the Pull requests tab). Merge one only once its
+        checks have a green tick. One for supabase-js or Leaflet stays
+        red until the new file is copied into assets/vendor: ask in the
+        chat. (No Dependabot at all? The .github folder did not come
+        along: make .github/dependabot.yml by hand, as HOW-TO-UPLOAD.txt,
+        B, last step, does for tests.yml.)
+     Done when: the Security card says Watching (a week later, A clean
+     week), and GitHub > Settings > Advanced Security shows Dependabot
+     alerts enabled.
+
+  V. WATCH THE CHECKS ON GITHUB (Actions > Tests).
      Done when: the newest Tests run has a green tick. A minute later
-     GitHub > Code > Tags shows website-93 (Actions > Release tag).
+     GitHub > Code > Tags shows website-94 (Actions > Release tag).
+
+  WHAT CHANGED IN 94
+    * A LIMIT ON EVERY OPEN DOOR: the visit record and "here now", the
+      page that waits for a payment, Cancel payment, the price before
+      paying, the places lists, the security policy's reports, Lenco's
+      unsigned calls and the record of a staff sign-in are each limited
+      per connection, far above what a person does. Each scheduled job
+      runs at most once in its gap, however it is called. The notes list
+      every door with its limit (WEBSITE-94-LIMITS.md; SETUP.md, "Every
+      door").
+    * THE SECURITY POLICY'S WEEK, in Admin > Settings > Security: what
+      browsers report, kept seven days, with a verdict. After a clean
+      week, one Netlify setting (CSP_ENFORCE) enforces the whole policy;
+      deleting it goes back.
+    * HSTS MEASURED by the live check (section 10), with the browsers'
+      preload list as your choice (HSTS_PRELOAD).
+    * THE PRIVACY PROOF: every table and function tried as a visitor, two
+      customers, two kinds of staff and the owner. Six faults found and
+      closed: the chat photos could be listed by anybody; refunds and
+      payment histories were readable by any member of staff; a right to
+      empty a table nothing uses; chats deletable without the tick;
+      writing under somebody else's name; published answers hidden from
+      visitors. PRIVACY-PROOF.md.
+    * THE SECURITY REVIEW, item by item: four faults in the code fixed.
+      SECURITY-REVIEW.md.
+    * THE DEPENDENCY WATCH: Dependabot proposes updates every Monday; the
+      checks run on each; nothing merges by itself.
+    * CHANGING A KEY: KEYS.md, the steps for each key. Nothing to do now.
+
 
   WHAT CHANGED IN 93
     * LEAVING THE NEWSLETTER IN ONE PRESS: https://vaultiqueboutique.com/
@@ -337,8 +423,8 @@ THE FRAUD CHECK, BACKUPS, AND STAFF ACCOUNTS AND LEAVING THE LIST.
       made in your own browser. GitHub holds only the public half.
     * KEPT IN YOUR OWN STORAGE ACCOUNT (Backblaze B2, free up to 10 GB):
       every copy for two days, then one a day for thirty days.
-    * OFF UNTIL YOU SWITCH IT ON, after the setup in step R (step Q in
-      build 92).
+    * OFF UNTIL YOU SWITCH IT ON, after the setup in step S (R in build
+      93, Q in 92).
     * RECOVERY.md: what to do in each of the ten cases of your brief, how
       a copy is restored (never over a working shop), and the drill every
       three months.

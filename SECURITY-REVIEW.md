@@ -1,0 +1,322 @@
+# Security review (website build 94)
+
+The brief's §3.3, item by item: what could go wrong, what was checked and
+how, what was found, and what keeps it checked from now on.
+
+**What was reviewed:** the website as it is in this folder: the 36 server
+functions and their 15 shared helpers (`netlify/functions/`), the page scripts (`assets/`), the 44 SQL
+files, the tools, and the GitHub workflows. Read by hand, then tried on this
+computer: the Node and browser checks, and the database checks on a
+stand-in made to behave like Supabase (the same roles and rules).
+2 December 2026.
+
+**What was not tried:** the live services themselves (Supabase, Netlify,
+Lenco, Flutterwave, Amazon SES, Backblaze), the platform's own code, and
+people (a phone call or an email pretending to be Lenco). See "What this
+review does not cover" at the end.
+
+---
+
+## In short
+
+| | Found | Where | Now |
+|---|---|---|---|
+| 1 | A browser's push address was posted to whatever it said, including addresses inside a network: a customer could make the server send requests where they chose (SSRF). | `chat-push.js` | Only Google's, Mozilla's, Apple's and Microsoft's push services, over HTTPS on port 443. Anything else is not sent, and is written to the function log by its host only. |
+| 2 | After a restore, the payment gateways' references were joined into the database's address unencoded: one holding `&`, `#` or `,` could split the query. | `after-restore.js`, `_refund.js` | Each is quoted, escaped and encoded. `_refund.js` dropped a quote inside a reference; it now escapes it. |
+| 3 | The sitemap built the address of its product feed from the request's own headers. | `sitemap.js` | The address is checked to be a plain web address before anything is asked of it. |
+| 4 | Two picture addresses from the product feed went into the page's HTML unescaped (the quick view, and the product's thumbnails). | `assets/app.js` | Escaped, as every other value is. The enforced script policy would already have stopped a script in them. |
+| 5–10 | Six found by the privacy proof (listing chat photos, refunds read by any staff, TRUNCATE, deleting chats without the tick, writing under another's name, published answers hidden). | the database | `supabase-limits.sql`. PRIVACY-PROOF.md. |
+| 11 | The written way to change the platform's door key reset the door's date, which would have marked every open order as coming from before the door. | `supabase-pos-orders.sql` (a comment) | Corrected; KEYS.md, part 4. |
+| 12 | The service key cannot be changed on its own while the website uses Supabase's legacy keys, and Supabase's newer keys would be refused by the way the functions send keys today. | the functions | Written down (KEYS.md, part 3), and proposed for a coming build. |
+
+Each of 1 to 4 is a check in `tests/security-scan.test.cjs`, which fails if
+the fault comes back. 5 to 10 are checked by the privacy proof in
+`tools/db-check.sh`.
+
+---
+
+## The thirteen items
+
+### 1. Injection
+
+*Could go wrong:* a value someone sends becomes part of a command: SQL in
+the database, a filter in a database address, a header in an email, or a
+command on a computer.
+
+*Checked, and how:*
+- **SQL in the database.** About 70 statements in the 44 SQL files build
+  SQL at run time (`execute`). Each was read: values are passed with
+  `using`, names are quoted with `format`'s `%I` and values with `%L`, or a
+  name is taken from the database's own catalogue. None joins a value from
+  a caller into SQL text. Every other statement is ordinary SQL with
+  parameters.
+- **The database's address.** The server functions reach the database
+  through its web interface, with filters in the address. All 213 such
+  requests were read: every value joined in is encoded, a fixed word of the
+  code, or comes from the website's own database. Two were not (finding 2).
+- **Email.** Names and subjects lose any line break before they go into an
+  email's headers (`send-email.js`), so nobody can add a header or a
+  recipient.
+- **Commands.** No server function starts a program. The backup tools start
+  `pg_dump`, `pg_restore` and `psql` with their arguments as a list, never
+  through a shell, and the password through the environment, never on a
+  command line.
+
+*Kept checked by:* `security-scan.test.cjs` (section 1: every database
+request, read again on every run), `backups.test.cjs`.
+
+### 2. Scripts put into pages (XSS)
+
+*Could go wrong:* text from a customer, a product or another site is shown
+as HTML, and runs as script in a customer's or the admin's browser.
+
+*Checked, and how:*
+- Every place a page builds HTML as text was read. Values go through the
+  page's escaping (`esc`, `escapeHtml`) or are set as text. 48 values put
+  inside attributes (`src="…"`, `href="…"`) were each traced: 2 were not
+  escaped (finding 4).
+- **The script policy is enforced** (since build 88): a browser runs only
+  the website's own script files, never a script written into a page or an
+  `onclick=` attribute. So an escaping slip shows as text, not as a running
+  script. The rest of the policy is enforced once the week is clean
+  (`CSP_ENFORCE`, this build).
+- Links: addresses from settings or products are checked to be `https:`,
+  `mailto:` or `tel:`, never `javascript:` (since build 78).
+
+*Kept checked by:* `security-scan.test.cjs` (section 4, and section 3: no
+`eval`), `admin-escaping.browser.cjs` (customer text with HTML in it, shown
+in every admin screen), `safe-links.browser.cjs`, `csp.browser.cjs`.
+
+### 3. Forged requests
+
+*Could go wrong:* another website makes a signed-in person's browser send a
+request to the shop, using that person's sign-in.
+
+*Checked, and how:* nothing on the website signs anybody in with a cookie.
+The functions read none (none of the 51 files mentions a cookie). Every request
+that needs a sign-in carries it in the `Authorization` header, which a
+browser adds only when the website's own script adds it; another site cannot
+make the browser send it. The payment gateways' notices are proved by
+signature (Lenco: a hash of the API token; Flutterwave: the secret hash),
+and the platform's door by its key.
+
+*Kept checked by:* `payments.test.cjs`, `lenco.test.cjs` (a notice without
+the right signature changes nothing), `product-door.test.cjs`,
+`rewards-door.test.cjs`.
+
+### 4. Access control
+
+*Could go wrong:* somebody does or reads what their role does not allow.
+
+*Checked, and how:* **the privacy proof** (PRIVACY-PROOF.md): six people (a
+visitor, two customers, a chat member of staff, an order clerk, the owner)
+each try every way the database's interface allows (read, add, change,
+remove) on all 58 tables, and call all 132 functions open to visitors or
+customers, 528 calls. What each reached is compared with a table reviewed
+line by line. It found six things, all closed by `supabase-limits.sql`. On
+the server, each function that acts for staff asks Supabase who the caller
+is, then checks their role and permissions in the database: refunds need
+the door's key or Orders; *after a restore* needs the owner with two-factor;
+staff accounts need the owner.
+
+*Kept checked by:* the privacy proof (`tools/db-check.sh`, step 8, on every
+push on GitHub), `sql-hidden.test.cjs`, `accounts-admin.browser.cjs`.
+
+### 5. Other customers' records
+
+*Could go wrong:* a customer sees or changes another customer's orders,
+address, gift list or messages, by guessing an id or a reference.
+
+*Checked, and how:* the privacy proof gives Alice everything she could know
+of Bob (his account and order ids, his order's reference, phone, email and
+name) and watches every call: nothing of Bob's came back, nothing of his
+changed, and no row that was not Alice's own changed or disappeared. Given
+Bob's order id, Alice's own functions answer "not found", the same as for an
+order that does not exist. The account functions (`account-portal`,
+`account-delete`) take the person from the sign-in Supabase checks, never
+from what the browser says. Private links (chat, gift list, order progress)
+carry long random parts.
+
+*Kept checked by:* the privacy proof; `account-portal.test.cjs`,
+`portal.browser.cjs`, `account-delete.test.cjs`.
+
+### 6. Getting past sign-in
+
+*Could go wrong:* someone reaches the admin, or a customer's account,
+without the password, or without the second step.
+
+*Checked, and how:* signing in is Supabase's own. The admin asks for the
+authenticator code straight after the password (build 79), and the
+database itself, not only the page, refuses staff work to a sign-in that
+has not passed two-factor wherever two-factor applies (`is_admin`,
+supabase-hardening.sql). The server
+checks a sign-in by asking Supabase, and only then reads what the token
+says (`customerFrom`, `ownerFrom` in `_pay.js`). Wrong passwords on the
+admin's sign-in are counted per account and per connection (build 93: 5 in
+15 minutes for an account, 60 an hour from one connection); asking Supabase
+directly meets Supabase's own limits. The password-reset page gives the
+same answer whether or not an account exists.
+
+*Kept checked by:* `admin-two-factor.browser.cjs`, `admin-session.browser.cjs`,
+`password-reset.browser.cjs`, `account-signup.test.cjs`, `staff-watch.test.cjs`.
+
+### 7. Stolen sessions
+
+*Could go wrong:* someone takes a signed-in person's session (from a lost
+laptop, or a script in the page) and acts as them.
+
+*Checked, and how:* the admin keeps its sign-in apart from the shop's, so a
+customer's session in the same browser never becomes the admin's (build
+80). Every sign-in to a staff account is recorded, and one from a new kind
+of device or a new country is emailed to the owner and the person (build
+93). A session's access token lasts an hour by Supabase's default; Supabase › Authentication ›
+Users › *Sign out* ends all of a person's sessions (RECOVERY.md, case 5).
+Sessions live in the browser's storage, where only the website's own
+scripts can read them; the enforced script policy is what stops a foreign
+script from running there (item 2).
+
+*Kept checked by:* `admin-session.browser.cjs`, `staff-watch.test.cjs`,
+`csp.browser.cjs`.
+
+### 8. Raising one's own rights
+
+*Could go wrong:* a member of staff, or a customer, makes themselves an
+administrator or ticks permissions they were not given.
+
+*Checked, and how:* roles and permissions are changed only through
+`user_set_role` and `user_set_active` (the owner) and `admin-users.js` (the
+owner, checked on the server). The privacy proof calls each as a customer:
+refused. The staff list itself (`admins`) has a rule for reading only, so
+nobody signed in changes a row of it through the database's interface. What
+staff write is stamped with who is really signed in (privacy proof, finding
+5), so nobody can write under another's name.
+
+*Kept checked by:* the privacy proof, `accounts-admin.browser.cjs`.
+
+### 9. Requests to addresses inside a network (SSRF)
+
+*Could go wrong:* the server is made to send a request to an address
+someone chooses, such as a machine inside Netlify's or Supabase's network.
+
+*Checked, and how:* all 42 places where a server function or tool sends a
+request were read, and where each address comes from. Every one goes to the
+website's own Supabase, the platform's, a payment gateway, this site's own
+feed, or a browser push service. Two took part of their address from
+outside: the push address (finding 1) and the sitemap's (finding 3). Both
+are now checked before anything is sent.
+
+*Kept checked by:* `security-scan.test.cjs` (section 2: a new outgoing
+request fails the test until it is reviewed), `chat-push.test.cjs`.
+
+### 10. Uploads
+
+*Could go wrong:* an uploaded file is a script or a page that runs as the
+shop, or fills the storage.
+
+*Checked, and how:*
+- **Customers' chat photos** go only to an address the database opens for
+  that chat (`chat_photo_slot_open`), as images only (JPEG, PNG, WebP, GIF,
+  HEIC, HEIF), 5 MB at most: the bucket itself says so. Not SVG, which can carry
+  script. Since this build nobody but staff can list them (privacy proof,
+  finding 1).
+- **Product pictures and videos** can be uploaded only by staff with
+  Products or Settings ticked.
+- Both buckets are served from Supabase's own address, not the shop's, so a
+  file there cannot read the shop's sign-ins even if a browser opened it as
+  a page.
+
+*Not limited:* the product pictures bucket has no size or type limit of its
+own; only staff can upload to it.
+
+*Kept checked by:* `chat-photos.browser.cjs`, `tests/chat-photos.sql`, the
+privacy proof.
+
+### 11. Abuse of the server's jobs and doors
+
+*Could go wrong:* someone calls a scheduled job's address, or an open door
+(payments, places, reports), over and over, to run up costs, send mail, or
+wear something out.
+
+*Checked, and how:* every door a visitor can knock on now has a limit,
+counted in one table of the database (`rate_events`): the table in
+SETUP.md, "Every door" (the same as in the build's notes,
+WEBSITE-94-LIMITS.md). Each scheduled job refuses to run again
+sooner than its shortest gap (two minutes to an hour), however it is called,
+so calling its address does not multiply its work or its emails. A door
+that refuses says so with "429" and how long to wait.
+
+*Kept checked by:* `limits.test.cjs`, `csp-report.test.cjs`,
+`tests/limits.sql` (in `tools/sql-tests.sh`).
+
+### 12. Secrets
+
+*Could go wrong:* a key ends up where somebody can read it: in a page, in
+the repository, in the database where staff can read it, in a log.
+
+*Checked, and how:*
+- Before every deploy, the build step stops if anything that would be
+  published holds a secret key, a service key or a card field (since build
+  88), and if the platform's secret key is still in Netlify (since build
+  77).
+- All 58 files a browser downloads were searched again for a secret key, a
+  private key or a service key, and no page script reads Netlify's
+  settings.
+- In the database: the email password is in a private row no signed-in
+  person can read, the owner included; the push keys only the owner can
+  read; the door keys are kept only as fingerprints.
+- Logs: the functions' log lines were searched for keys, tokens, passwords
+  and card numbers: none writes one. No card number or security code is
+  ever typed into the website: card details go into Lenco's or
+  Flutterwave's own window.
+- Changing each key: KEYS.md.
+
+*Kept checked by:* `secure-publish.test.cjs`, `security-scan.test.cjs`
+(section 5), `one-key.test.cjs`, `build-site.test.cjs`.
+
+### 13. Dependencies
+
+*Could go wrong:* a library the website uses has a known fault, or a bad
+copy of it is served.
+
+*Checked, and how:*
+- **The server functions use no outside packages**: only Node's own
+  modules. Nothing to update, and nothing to be poisoned.
+- **The two libraries the browser loads** (supabase-js 2.118.0 and Leaflet
+  1.9.4) are served from the website's own folder, at fixed versions.
+  `dependencies.test.cjs` checks each against the sha256 in
+  `assets/vendor/README.txt` in every deploy, and `vendor-npm.test.cjs`
+  checks they are npm's own files, byte for byte (Leaflet less its
+  source-map line).
+- **Dependabot** (`.github/dependabot.yml`) looks every Monday for newer
+  versions of those, of the test tools, and of the GitHub actions, and
+  opens a pull request for each. The Tests workflow runs on it. Nothing
+  merges by itself: `dependencies.test.cjs` fails if a workflow ever turns
+  automatic merging on. A new version is proposed only after it has been
+  out a week.
+- `npm audit` on the test tools: no known faults (2 December 2026).
+
+*Not done:* the GitHub actions are pinned by version (`@v4`), not by the
+exact commit; Dependabot keeps them current.
+
+*Kept checked by:* `dependencies.test.cjs`, `vendor-npm.test.cjs`.
+
+---
+
+## What this review does not cover
+
+- **The live services.** Supabase, Netlify, Lenco, Flutterwave, Amazon SES
+  and Backblaze were not tried by this review. The database checks ran on a
+  stand-in with Supabase's roles and rules; the checks by hand after
+  `supabase-limits.sql` are in PRIVACY-PROOF.md.
+- **The platform's own code.** Only the website's side of its two doors.
+- **An outside test.** Nobody outside tried to break in. A test by an
+  outside firm, against the live site and with written permission, is the
+  next step if one is wanted.
+- **People.** A message pretending to be Lenco, the bank or Netlify is the
+  likeliest way in. Nobody at the shop should ever be asked for a key, a
+  code or a password by phone or message.
+- **Floods.** The limits stop one connection or one door being worn out. A
+  flood from many places at once is for Netlify and Supabase to absorb.
+- **The accounts that hold the keys** (Netlify, GitHub, Supabase, the
+  gateways, AWS, Backblaze, the domain): each needs a strong password and
+  two-factor sign-in. Not checked here.

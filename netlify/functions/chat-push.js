@@ -153,6 +153,24 @@ function topicFor(tag) {
   return crypto.createHash('sha256').update(String(tag || 'chat')).digest('base64url').slice(0, 32);
 }
 
+/* BUILD 94 · where a push may go. A subscription names its browser's push
+   service, and a customer's comes from the customer's own browser, so it
+   could name any address at all, one inside a network included. The
+   server posts only to the push services browsers use, over HTTPS on the
+   usual port: Chrome, Opera, Samsung Internet and the others built on
+   Chromium (Google), Firefox (Mozilla), Safari (Apple) and Edge
+   (Microsoft). A subscription naming anything else is left alone: not
+   posted to, not counted as failing, not deleted. */
+const PUSH_SERVICES = [/(^|\.)fcm\.googleapis\.com$/, /(^|\.)android\.googleapis\.com$/,
+  /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/];
+function pushAllowed(endpoint) {
+  let u;
+  try { u = new URL(String(endpoint || '')); } catch (e) { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
+  const host = u.hostname.toLowerCase();
+  return PUSH_SERVICES.some((re) => re.test(host));
+}
+
 async function pushOne(sub, payload, keys) {
   const body = encrypt(JSON.stringify(payload), sub);
   const res = await fetch(sub.endpoint, {
@@ -185,6 +203,12 @@ async function sendAll(s, serviceKey, table, subs, payload, keys) {
   const dead = [];
   await Promise.all(subs.map(async (sub) => {
     let status = 0;
+    if (!pushAllowed(sub.endpoint)) {
+      let host = '';
+      try { host = new URL(String(sub.endpoint)).host; } catch (e) { host = 'an address that is not one'; }
+      console.log('[chat-push] not sent: ' + String(host).slice(0, 80) + ' is not a browser push service (' + table + ' ' + sub.id + ')');
+      return;
+    }
     try { status = await pushOne(sub, payload, keys); }
     catch (e) { status = 0; }
 
@@ -431,4 +455,4 @@ exports.handler = async function (event) {
 };
 
 /* For the tests. Nothing else reads this. */
-exports._internals = { hkdf, encrypt, vapidHeader, label, b64u, unb64u, topicFor };
+exports._internals = { hkdf, encrypt, vapidHeader, label, b64u, unb64u, topicFor, pushAllowed };

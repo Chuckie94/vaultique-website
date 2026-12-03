@@ -31,6 +31,10 @@ const L = require('./_lenco');
 const LOOK_BEFORE_HOURS = 72;
 const STOP_AFTER_MS = 22000;
 const enc = encodeURIComponent;
+/* BUILD 94 · values from a gateway, inside PostgREST's in.(...): each
+   quoted, its quotes and backslashes escaped, and encoded for the address,
+   so a reference holding & , ) or # stays one value. */
+const quoted = (list) => list.map((v) => '"' + enc(String(v).replace(/[\\"]/g, '\\$&')) + '"').join(',');
 const day = (d) => new Date(d).toISOString().slice(0, 10);
 
 async function hold() {
@@ -48,7 +52,7 @@ async function known(refs) {
   const have = new Set();
   for (let i = 0; i < refs.length; i += 80) {
     const part = refs.slice(i, i + 80);
-    const got = await P.svc('GET', 'payments?select=tx_ref&tx_ref=in.(' + part.map((r) => '"' + String(r).replace(/"/g, '') + '"').join(',') + ')');
+    const got = await P.svc('GET', 'payments?select=tx_ref&tx_ref=in.(' + quoted(part) + ')');
     (got || []).forEach((g) => have.add(g.tx_ref));
   }
   return have;
@@ -131,7 +135,7 @@ async function start(since, by) {
     if (rf.error) report.notes.push('Flutterwave refunds (' + mode + '): ' + rf.error);
     if (rf.out.length) {
       const ids = rf.out.map((x) => String(x.tx_id || x.transaction_id || '')).filter(Boolean);
-      const ours = ids.length ? await P.svc('GET', 'payments?select=tx_ref,provider_tx_id,order_id&provider_tx_id=in.(' + ids.map((i) => '"' + i + '"').join(',') + ')') : [];
+      const ours = ids.length ? await P.svc('GET', 'payments?select=tx_ref,provider_tx_id,order_id&provider_tx_id=in.(' + quoted(ids) + ')') : [];
       const known2 = await P.svc('GET', 'refunds?select=flw_refund_id').catch(() => []);
       const kept = new Set((known2 || []).map((k) => String(k.flw_refund_id || '')));
       rf.out.forEach((x) => {

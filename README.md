@@ -48,7 +48,9 @@ it is called. The same step stops the deploy if `config.js` is missing or still
 holds the example's placeholders, or if Netlify still holds the platform's
 secret key; puts a fingerprint (`?v=…`) on every script and stylesheet address
 in the two pages; and writes the Content Security Policy (report-only for now)
-into `dist/_headers`. Never upload a `dist/` folder.
+into `dist/_headers` (the scripts part enforced since build 88; the whole of
+it once Netlify holds `CSP_ENFORCE` = `on`, build 94). Never upload a `dist/`
+folder.
 
 **The functions** (`netlify/functions/`) are the only code that holds a
 secret. The files starting `_` are shared by the others.
@@ -85,7 +87,8 @@ secret. The files starting `_` are shared by the others.
 | `visit-where`, `places` | Where a visit came from, and the town lists for "Where are you browsing from?" |
 | `site-prune` | Every night: throws away raw analytics nobody will read again |
 | `robots`, `sitemap`, `manifest`, `social-image` | `/robots.txt`, `/sitemap.xml`, the installed app's name, and the picture on a shared link |
-| `csp-report` | Receives the security policy's reports, for the function log |
+| `csp-report` | Receives the security policy's reports, for the function log and, from build 94, kept seven days in the database for Admin > Settings > Security |
+| `_limits.js` | The limits on the website's open doors, in one place (build 94): each door's most from one connection, counted by the database's `throttle()`, and each scheduled job's least gap between two runs. The full table: SETUP.md, "Every door" |
 
 **The website's own Supabase** holds the settings, orders, customers and their
 accounts, chats, reviews, subscribers, analytics and the rewards links. It is
@@ -96,7 +99,8 @@ line's builds 76 to 78): `supabase-pos-orders.sql` (the platform's till),
 by the hardening once more. On a shop already running, only the hardening is
 ever run again. Its rules live in the database itself: a visitor, a customer and each
 member of staff can read and write exactly what their role allows, however
-they ask.
+they ask. Build 94 tried that on every table and function, as six people:
+`PRIVACY-PROOF.md`.
 
 **The platform's till** reaches this website the other way, through a door of
 this website's own (`supabase-pos-orders.sql`, build 80): it finds an order by
@@ -116,6 +120,7 @@ Everything secret is in Netlify's environment variables, read only by the
 functions: the website's service key, the rewards door's key, and the
 Flutterwave keys (SETUP.md has the full list). The email password is in a
 database row only the functions can read. No secret ever reaches a browser.
+Changing each key, step by step: `KEYS.md` (build 94).
 
 ---
 
@@ -132,10 +137,15 @@ netlify.toml               Netlify: the build step, addresses, headers, schedule
 netlify/functions/         the functions (above)
 supabase-*.sql             the website's database: the 28 files and supabase-hardening.sql (SETUP.md)
 tools/                     build-site.cjs (run by Netlify on every deploy), live-check.cjs (checks the
-                           live site from outside), db-check.sh and sql-tests.sh (the database, checked)
+                           live site from outside; hsts.cjs, its HSTS part), db-check.sh and
+                           sql-tests.sh (the database, checked)
 tests/                     the checks (below), with package.json to install what they need
 .github/workflows/         tests.yml: the checks, run by GitHub on every push (build 79)
+.github/dependabot.yml     the dependency watch: weekly proposals, never merged by itself (build 94)
 START-HERE.txt, HOW-TO-UPLOAD.txt, SETUP.md, README.md, LAUNCH.md   the documents
+CHANGELOG.md, RECOVERY.md  what each build changed; what to do in each case of losing something (92)
+KEYS.md, PRIVACY-PROOF.md, SECURITY-REVIEW.md   changing a key; who can see whose details; the
+                           security review, item by item (build 94)
 ```
 
 ---
@@ -341,6 +351,19 @@ node tests/optout.test.cjs               coming off the list: the unsubscribe pa
 node tests/staff-watch.test.cjs          staff sign-ins: the check-in, new devices and countries emailed,
                                          the fifteen-minute watch, wrong passwords counted (build 93)
 node tests/accounts-admin.browser.cjs    Users & Roles, Security, the sign-in page and Subscribers (build 93)
+node tests/limits.test.cjs               every open door's limit: refused past it with how long to wait, open when
+                                         nothing can be counted, Lenco's signed calls never limited, every job's
+                                         gap (build 94)
+node tests/csp-week.browser.cjs          Admin > Settings > Security: the security policy's week, each verdict,
+                                         the steps to enforce it and back (build 94)
+node tests/hsts.test.cjs                 HSTS: its length, and the browsers' preload list, as the live check
+                                         judges them; HSTS_PRELOAD (build 94)
+node tests/dependencies.test.cjs         the libraries the website serves, each by its sha256, at the version
+                                         tests/package.json names; Dependabot, and nothing merging by itself (94)
+node tests/vendor-npm.test.cjs           the served libraries are npm's own files, byte for byte (needs npm ci
+                                         in tests/; build 94)
+node tests/security-scan.test.cjs        the security review's standing checks: escaping, encoding, the sitemap,
+                                         push only to the browsers' push services, no secret in a log (build 94)
 bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Supabase: the 28 files, the
                                          hardening twice, the files made after it (build 80) twice each and the
                                          hardening again, the older files refusing, then tests/hardening.sql,
@@ -356,7 +379,11 @@ bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Su
                                          backup on that whole database:
                                          a copy checked by restoring it, sealed, kept, the first drill, and a
                                          real restore into a new project (tests/backup-cycle.js, build 92;
-                                         one-time setup in tests/supabase-standin/README.txt)
+                                         one-time setup in tests/supabase-standin/README.txt); then the
+                                         privacy proof, six people on every table and function
+                                         (tests/privacy-proof.sql, PRIVACY-PROOF.md), and the limits, the
+                                         security policy's reports and the proof's fixes working
+                                         (tests/limits.sql) (build 94)
 bash tools/sql-tests.sh                  every psql chain above, each on a fresh database (build 79), and the
                                          till's door, the payment history and an order's progress
                                          (tests/order-progress-db.sh) (build 80), the online refunds

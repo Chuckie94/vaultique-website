@@ -8,6 +8,68 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 94 · 1.64.0 · limits, headers and the proof of privacy
+
+- **A limit on every open door**, counted per connection in the database's
+  one counter (`rate_events`, `throttle()`), from one place
+  (`netlify/functions/_limits.js`): the page that waits for a payment (120 a
+  minute), the ways of paying on offer (60 a minute), Cancel payment (20 in
+  ten minutes), Test the keys (20 an hour), the price before paying, the
+  places lists (60 in ten minutes each), where a visit came from, the
+  security policy's reports, Lenco's unsigned calls and the record of a
+  staff sign-in (30 in ten minutes each), and whether the rewards reach the
+  platform (20 in ten minutes). Refused with 429 and `Retry-After` (at most
+  ten minutes); open when nothing can be counted. Lenco's own signed calls
+  are never limited.
+- **The visit record and "here now"** (E-15): 600 page events a minute and
+  60 new visits in ten minutes from one connection (`site_events`,
+  `site_beat()`), on top of the 60 a minute per browser.
+- **Each scheduled job runs at most once in its gap** (two minutes to an
+  hour, under half its schedule), however its address is called.
+- **The security policy's week**: reports kept seven days (`csp_reports`,
+  one line per kind per day, never a `?query`), whether the browser blocked
+  or only reported kept apart, 20 a call and 500 kinds a day at most, and
+  shown in Admin > Settings > Security with a verdict (`csp_week()`): Watching,
+  Not clean yet, Waiting for a card payment (Lenco's cards on offer and no
+  Live card payment through its window that week), A clean week. With no
+  Lenco cards on offer, the card says to go back to watching before they are
+  switched on.
+- **`CSP_ENFORCE` = `on`** (Netlify): the whole policy enforced at the next
+  deploy, in one header; `CSP_SCRIPTS` = `report` still outranks it. The
+  health check says which the next deploy writes.
+- **HSTS**: `tools/hsts.cjs` and the live check's section 10 measure its
+  length and readiness for the browsers' preload list; `HSTS_PRELOAD` =
+  `on` adds the header the list asks for, only when set.
+- **The privacy proof** (`tests/privacy-proof.sql`, `PRIVACY-PROOF.md`):
+  six people, 58 tables, four ways, 132 functions. Fixed in
+  `supabase-limits.sql`: the chat photos listable by anybody; refunds and
+  payment histories readable by any staff (now Orders); TRUNCATE, TRIGGER
+  and REFERENCES on every table, and on tables made later (the default for
+  the `postgres` role); deleting chats without the tick; writing activity,
+  chat replies and notes under another's name, and changing a sent message;
+  published answers hidden from visitors (`pq_admin`, `cs_owner` for
+  signed-in people only). `supabase-online-refund.sql`,
+  `supabase-payment-history.sql` and `supabase-shopping.sql`, run again,
+  keep the new rules.
+- **The security review** (`SECURITY-REVIEW.md`, §3.3): push sent only to
+  the browsers' own push services (`chat-push.js`, SSRF); the gateways'
+  references encoded after a restore (`after-restore.js`, `_refund.js`);
+  the sitemap's feed address checked; two picture addresses escaped
+  (`assets/app.js`). Standing checks: `security-scan.test.cjs`.
+- **Dependency watch** (`.github/dependabot.yml`): weekly proposals for the
+  served libraries, the test tools and the actions, after seven days out;
+  never merged by itself. `tests/package.json` names supabase-js;
+  `assets/vendor/README.txt` has each file's sha256.
+- **`KEYS.md`**: the steps for changing each key. The platform's door key
+  statement in `supabase-pos-orders.sql` corrected (it reset the door's
+  date).
+- Tests: `limits.test.cjs` (50), `limits.sql` (44), `privacy-proof.sql`
+  (29), `csp-week.browser.cjs` (21), `hsts.test.cjs` (39),
+  `dependencies.test.cjs` (25), `security-scan.test.cjs` (15),
+  `vendor-npm.test.cjs` (12); more in `csp-report`, `health`, `build-site`,
+  `chat-push` and `visit-where`. `tools/db-check.sh` steps 8 and 9. 42
+  drills, each caught.
+
 ## Build 93 · 1.63.0 · staff accounts, and leaving the list in one press
 
 - **Coming off the newsletter without signing in**: `/unsubscribe`
