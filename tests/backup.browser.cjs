@@ -10,6 +10,13 @@
    The real admin.html and the real settings page, signed in as the owner.
    Supabase is a stand-in served in place of the library in assets/vendor/:
    it holds the settings below and records every write.
+
+   Build 95: the alerts' settings (the private row 'monitor') are settings
+   and are kept; the monitor's own working records (monitor-state,
+   mail-health, key-check) are not, nor put back from an older file. And
+   the activity log, written as a restore saves each row, names what
+   changed in a private row without its value: the alerts' addresses and
+   the preview key (written in full before build 95) included.
    =========================================================================== */
 const http = require('http');
 const fs = require('fs');
@@ -33,7 +40,11 @@ const DB = {
     { key: 'payments', data: { bankName: 'Example Bank', accountNumber: '0001112223' } },
     { key: 'general', data: { previewKey: 'shop-preview' } },
     { key: 'notifications', data: { smtpUser: 'shop@example.test', smtpPassword: 'pw-in-use-now' } },
-    { key: 'chat_push', data: { vapidPublic: 'P'.repeat(87), vapidPrivate: 'K'.repeat(43), secret: 's3cr3t-in-use' } }
+    { key: 'chat_push', data: { vapidPublic: 'P'.repeat(87), vapidPrivate: 'K'.repeat(43), secret: 's3cr3t-in-use' } },
+    { key: 'monitor', data: { send: true, email: true, phone: true, to: 'alerts@shop.test', summary: true, quietHours: 6 } },
+    { key: 'monitor-state', data: { lastRunAt: '2026-12-03T08:00:00Z', errorsTotal: 41, mailFails: 3, summaryDay: '2026-12-03' } },
+    { key: 'mail-health', data: { lastOkAt: '2026-12-03T07:00:00Z', failsInRow: 0 } },
+    { key: 'key-check', data: { at: '2026-12-03T06:00:00Z', passed: 6, failed: 0, notTried: 0, checks: [] } }
   ]
 };
 
@@ -169,6 +180,10 @@ const server = http.createServer((req, res) => {
        !('smtpPassword' in backup.privateSettings.notifications) && text.indexOf('pw-in-use-now') === -1,
        'nor the email password, though the rest of the email settings are there', JSON.stringify(backup.privateSettings.notifications));
     is(/never in a backup/.test(backup.leftOut || ''), 'and the file says so itself', backup.leftOut);
+    is(backup.privateSettings.monitor && backup.privateSettings.monitor.to === 'alerts@shop.test',
+       'the alerts\' settings are in it (build 95): they are settings', JSON.stringify(backup.privateSettings.monitor));
+    is(!('monitor-state' in backup.privateSettings) && !('mail-health' in backup.privateSettings) && !('key-check' in backup.privateSettings),
+       'the monitor\'s own working records are not (build 95): the server rewrites them every fifteen minutes', Object.keys(backup.privateSettings).join(','));
     await page.waitForFunction(() => /Backup downloaded/.test((document.querySelector('.ask-card') || {}).textContent || ''), null, { timeout: 8000 });
     await press('Close');
     await page.waitForFunction(() => !document.querySelector('.ask-card'), null, { timeout: 5000 }).catch(() => {});
@@ -181,7 +196,12 @@ const server = http.createServer((req, res) => {
         payments: { bankName: 'Example Bank', accountNumber: '0001112223' },
         notifications: { smtpUser: 'old@example.test', smtpPassword: 'an-old-password' },
         chat_push: { vapidPublic: 'O'.repeat(87), vapidPrivate: 'Q'.repeat(43), secret: 'old-shared-secret' },
-        mail_secret: { smtpPassword: 'another-old-password' }
+        mail_secret: { smtpPassword: 'another-old-password' },
+        general: { previewKey: 'old-preview' },
+        monitor: { send: false, email: true, phone: true, to: 'old-alerts@shop.test', summary: true, quietHours: 12 },
+        'monitor-state': { lastRunAt: '2026-01-15T09:45:00Z', errorsTotal: 2, mailFails: 0, summaryDay: '2026-01-15' },
+        'mail-health': { lastFailAt: '2026-01-15T09:00:00Z', failsInRow: 5 },
+        'key-check': { at: '2026-01-15T08:00:00Z', passed: 1, failed: 5, notTried: 0, checks: [] }
       }
     };
     await page.evaluate(() => { window.__writes.length = 0; });
@@ -202,6 +222,23 @@ const server = http.createServer((req, res) => {
     const n = priv.find(w => w.key === 'notifications');
     is(n && n.data.smtpUser === 'old@example.test' && n.data.smtpPassword === 'pw-in-use-now' && JSON.stringify(writes).indexOf('an-old-password') === -1,
        'and the email settings come back with the password that is in use now, not the old one', n && JSON.stringify(n.data));
+    is(priv.some(w => w.key === 'monitor' && w.data.to === 'old-alerts@shop.test') &&
+       !priv.some(w => w.key === 'monitor-state' || w.key === 'mail-health' || w.key === 'key-check'),
+       'the alerts\' settings are put back; the monitor\'s old working records in the file are not, so it cannot compare today with January (build 95)',
+       JSON.stringify(priv.map(w => w.key)));
+    await page.waitForFunction(() => window.__writes.some(w => w.table === 'activity_log' && w.payload && /Infrastructure Health/.test(w.payload.module || '')),
+      null, { timeout: 5000 }).catch(() => {});
+    const log = await page.evaluate(() => window.__writes.filter(w => w.table === 'activity_log').map(w => w.payload));
+    const changesText = JSON.stringify(log.map(l => l.changes));
+    const alertsLine = log.filter(l => l.module === 'Infrastructure Health · Alerts')[0];
+    is(alertsLine && alertsLine.record === 'Private details' && alertsLine.changes.length > 0 &&
+       alertsLine.changes.every(c => c.hidden === true && !('from' in c) && !('to' in c)) && changesText.indexOf('alerts@shop.test') === -1,
+       'the activity log names the alerts\' settings that changed, never the addresses (build 95)', JSON.stringify(alertsLine));
+    is(changesText.indexOf('old-preview') === -1 && changesText.indexOf('shop-preview') === -1 &&
+       log.some(l => (l.changes || []).some(c => c.field === 'previewKey' && c.hidden === true)),
+       'nor the preview key: that it changed, not what it is (before build 95 it was written in full)', changesText.slice(0, 400));
+    is(log.some(l => l.module === 'Settings · General' && (l.changes || []).some(c => c.field === 'businessName' && c.to === 'Vaultique (from the backup)')),
+       'a public setting is still logged with what it became', changesText.slice(0, 400));
     is(errors.length === 0, 'no script errors', errors.slice(0, 2).join(' | '));
   } catch (e) {
     fail('threw: ' + (e && e.stack || e));

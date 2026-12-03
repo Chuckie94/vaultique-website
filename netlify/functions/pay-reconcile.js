@@ -139,7 +139,8 @@ async function run() {
 }
 
 // BUILD 94 · at most once in 5 minutes, however it is reached (_limits.js).
-exports.handler = async function () {
+// BUILD 95 · each run recorded: when, how long, worked or not (_monitor.js).
+exports.handler = require('./_monitor').recorded('pay-reconcile', async function () {
   try {
     if (await require('./_limits').tooSoon('pay-reconcile')) {
       return { statusCode: 200, body: JSON.stringify({ skipped: 'ran less than 5 minutes ago' }) };
@@ -148,5 +149,5 @@ exports.handler = async function () {
   } catch (e) {
     return { statusCode: 500, body: JSON.stringify({ error: String((e && e.message) || e).slice(0, 200) }) };
   }
-};
+});
 exports._internals = { run, LOOK_BACK_HOURS, QUIET_MINUTES, MAX_PER_RUN, MAX_RETRY_PER_RUN };

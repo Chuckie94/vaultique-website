@@ -50,6 +50,13 @@
   var cfg = window.VBP_CONFIG || {};
   var URL_BASE = String(cfg.SUPABASE_URL || '').replace(/\/+$/, '');
   var KEY = String(cfg.SUPABASE_ANON_KEY || '');
+  /* BUILD 95 (D12). Supabase's newer publishable key (sb_publishable_...)
+     is read from the apikey header, and from the address only for the live
+     connection (WebSocket), Supabase says. So with it, nothing here puts
+     the key in an address: the two beacons below step aside and the
+     keepalive request each already has does the work. With the legacy anon
+     key everything goes exactly as before. */
+  var KEY_IN_ADDRESS = !/^sb_publishable_/.test(KEY);
 
   /* Nothing to record to. This is the ordinary state of a shop that has
      not run supabase-analytics.sql, and it is not an error. */
@@ -304,7 +311,7 @@
        used for every send; the beacon is kept only for a browser with no
        fetch at all. */
     if (typeof fetch !== 'function') {
-      if (leaving && navigator.sendBeacon) {
+      if (leaving && navigator.sendBeacon && KEY_IN_ADDRESS) {
         try {
           navigator.sendBeacon(EVENTS_URL + '?apikey=' + encodeURIComponent(KEY),
             new Blob([body], { type: 'application/json' }));
@@ -532,7 +539,7 @@
     if (stopped || !session || goneSaid) return;
     goneSaid = true;
     try {
-      if (navigator.sendBeacon) {
+      if (navigator.sendBeacon && KEY_IN_ADDRESS) {
         navigator.sendBeacon(BYE_URL + '?apikey=' + encodeURIComponent(KEY),
           new Blob([session], { type: 'text/plain' }));
       }

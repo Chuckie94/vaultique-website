@@ -27,8 +27,8 @@
      notes     one line on what changed, shown in the deployment history
    ===================================================================== */
 window.VBP_VERSION = {
-  version: '1.64.0',
-  build: 94,
-  builtAt: '2026-12-03T06:00:00Z',
-  notes: 'Limits, headers and the proof of privacy. A limit on every open door, in the database\'s own counter: the visit record and "here now" (per connection), the payment status page, the places lists, the security policy\'s reports, unsigned calls to Lenco\'s webhook, the staff sign-in guard, and each scheduled job at most once in its gap. The security policy\'s reports kept seven days and shown in Settings > Security, with the week\'s verdict; after a clean week one Netlify setting (CSP_ENFORCE) enforces the whole policy, and deleting it goes back. HSTS checked for length and for the browsers\' preload list (HSTS_PRELOAD, optional). The privacy proof: six people, every table, every way; six findings closed. The security review, item by item (SECURITY-REVIEW.md), four faults mended. Dependabot proposes updates, tested, never merged by itself. KEYS.md: how to change each key. One SQL file: supabase-limits.sql. Holds builds 93 to 84.'
+  version: '1.65.0',
+  build: 95,
+  builtAt: '2026-12-03T15:45:00Z',
+  notes: 'Monitoring and alerts. Every scheduled job records each run. A monitor every fifteen minutes checks the jobs, the payment gateways (asked about once an hour; nobody charged), the platform link, email, the backups, errors and slow database requests, and writes down each problem. Admin > Infrastructure Health shows all of it on one page. A critical problem goes by email and to the owner\'s phone at once, and again after the quiet time (six hours); warnings go in one daily summary from 07:00 Lusaka. Alerts start off. /api/health says whether the monitor is on time, for an outside monitor (UptimeRobot, three monitors). Nothing changes the live shop by itself. D12: Supabase\'s newer keys (publishable, secret) work beside the legacy pair, with Check Supabase\'s keys. D13: Flutterwave\'s notices with the wrong secret hash limited to 30 in 10 minutes per connection. Fixed: the backup workflow GitHub had refused since build 92 (no backup ran), and two Leaflet files that Git on Windows changed on upload (build 94\'s deploy stopped). One SQL file: supabase-monitor.sql. Holds builds 94 to 84. Sent again the same day: a test\'s example key, which stopped the upload at GitHub, replaced; every file now checked for a key in a real one\'s shape.'
 };

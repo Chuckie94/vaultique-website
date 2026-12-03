@@ -1,4 +1,4 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 94
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 95
 ====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
@@ -8,46 +8,70 @@ portal), build 87 (customers' requests), build 88 (Lenco, and one
 checkout for every way of paying), build 89 (delivery), build 90
 (shopping, and the policies entered in a window), build 91 (payments
 and fraud), build 92 (backups and recovery), build 93 (staff accounts,
-and leaving the newsletter in one press) and build 94 (limits on every
-open door, the security policy's week, and the proof of privacy). Upload
-this and you are up to date. Upload 94 only: it holds 93 back to 84.
+and leaving the newsletter in one press), build 94 (limits on every open
+door, the security policy's week, and the proof of privacy) and build 95
+(monitoring and alerts, and Infrastructure Health). Upload this and you
+are up to date. Upload 95 only: it holds 94 back to 84.
 
-IF BUILD 93 IS ALREADY LIVE (https://vaultiqueboutique.com/api/health
-says "build":93) and you ran its eight SQL files, steps B to I are done:
-do A, then J to V. If build 92 is live and you ran its seven, B to H are
-done: do A, then I to V. (The steps from J on moved one letter on in
-build 94: Lenco is now step N, the backups step S, and step U is new.)
+THIS COPY OF 95 WAS SENT AGAIN. If GitHub Desktop stopped the first copy
+with "Push blocked: secret detected", take that commit back first (press
+Ok, not Bypass; then History, right-click the top commit, Undo commit),
+then upload this copy as step A says. GitHub took nothing; the key it
+named was the example one Supabase's own tool prints, not yours.
+
+FIRST, SEE WHICH BUILD IS LIVE: open
+https://vaultiqueboutique.com/api/health. Build 94 most likely never
+went live: GitHub Desktop changed two of its files on the way up, its
+checks failed and Netlify stopped it (WHAT CHANGED IN 95, last part).
+  It says "build":93 and you ran build 93's eight SQL files: steps B to I
+  are done. Do A, then J to Y. If you already ran supabase-limits.sql
+  (step J) while build 93 was live, that is fine: nothing to undo, and
+  step J is done too.
+  It says "build":94 and you ran its nine SQL files: steps B to J are
+  done. Do A, then K to Y.
+(The steps from K on moved one letter on in build 95, and two are new:
+Lenco is now step O, the backups step T, the security policy's week V;
+W, the alerts and the outside monitor, and Y, Supabase's newer keys,
+are new.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
 that way). Steps B to H are in the messages that came with build 92,
 numbered 1 to 7, but for step F: supabase-shopping.sql changed by two
 words in build 94, and its current copy came with build 94 (number 2).
 Step I, supabase-accounts.sql, came with build 93; step J,
-supabase-limits.sql, with build 94 (number 1). Ask in the chat and all
-nine come again in one go. The files of the same names in this folder
-are exactly the latest copies in the chat; they are here for the
-website's own checks, and you never need to open them.
+supabase-limits.sql, with build 94 (number 1); step K,
+supabase-monitor.sql, with build 95. Ask in the chat and all ten come
+again in one go. The files of the same names in this folder are exactly
+the latest copies in the chat; they are here for the website's own
+checks, and you never need to open them.
 
-NEW IN 84 TO 94 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 95 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
-THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, AND
-LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
-  NINE SQL FILES, each new, each run once, in this order:
+THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, LIMITS,
+THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, AND MONITORING
+AND ALERTS.
+  TEN SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
   (build 89), supabase-shopping.sql (build 90), supabase-risk.sql
   (build 91), supabase-backup.sql (build 92), supabase-accounts.sql
-  (build 93) and supabase-limits.sql (build 94). About an hour, then
-  Lenco's own setup when its keys are in hand (step N), the backups'
-  setup (step S), and a week later the security policy (step U). Do
-  these in order. Each one says how you know it is done.
+  (build 93), supabase-limits.sql (build 94) and supabase-monitor.sql
+  (build 95). About an hour, then Lenco's own setup when its keys are in
+  hand (step O), the backups' setup (step T), a week later the security
+  policy (step V), and the alerts and the outside monitor (step W, about
+  twenty minutes). Do these in order. Each one says how you know it is
+  done.
 
-  A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. In the
-     browser it is six drags now (build 94: the tests folder went over
-     GitHub's 100 files in two parts, so it goes in three).
+  A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. With
+     GitHub Desktop, one commit; in the browser, six drags. If GitHub
+     Desktop says "Could not resolve host: github.com" when you push,
+     HOW-TO-UPLOAD.txt, A, says what to do: the commit is kept, push
+     again once the laptop reaches GitHub. If it says "Push blocked:
+     secret detected", press Ok, not Bypass, and take the commit back
+     (HOW-TO-UPLOAD.txt, A): GitHub took nothing.
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 52 of 54 files passed, 2 skipped, ... before publishing.
+       Checks: node: 55 of 57 files passed, 2 skipped, ... before publishing.
      (of the two skipped, one needs a database and runs on GitHub's
      database job; the other compares assets/vendor with npm's own
      files, which Netlify does not install, and runs on GitHub)
@@ -140,13 +164,24 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
      its limit per browser, and Admin > Settings > Security says to run
      this file before the policy's reports can be kept.
 
-  K. OPEN https://vaultiqueboutique.com/api/health on your phone.
-     Done when: it says "status":"working" and "build":94.
+  K. RUN supabase-monitor.sql the same way, in the WEBSITE's Supabase.
+     Paste it from the chat (the message with build 95). It changes no
+     order, payment, refund, setting or key, and is safe to run again.
+     Done when: its result line says
+       OK · the jobs and the alerts can be recorded
+     Until it is run, the website carries on as before: the scheduled
+     jobs simply do not record their runs, and Admin > Infrastructure
+     Health says to run this file.
 
-  L. LOOK AT THE SHOP on your phone: every piece's button says Buy, in
+  L. OPEN https://vaultiqueboutique.com/api/health on your phone.
+     Done when: it says "status":"working" and "build":95. Fifteen
+     minutes after step K it also says "monitor":"on time" ("not set up"
+     until then).
+
+  M. LOOK AT THE SHOP on your phone: every piece's button says Buy, in
      gold; the cart says Checkout, in gold. Press Buy, fill in the
      details: at the bottom, WhatsApp checkout, green. Until a payment
-     gateway is switched on and ready (step N) that is the only one.
+     gateway is switched on and ready (step O) that is the only one.
      If Settings > Shopping > "Checkout button text" still says Buy on
      WhatsApp, the shop shows Buy anyway; type Buy there and Save if you
      want the box to match.
@@ -155,14 +190,14 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
      Done when: you have seen the gold Buy, the green WhatsApp checkout
      and the delivery instructions box.
 
-  M. LOOK AT YOUR ACCOUNT on your phone, signed in as a customer (the
+  N. LOOK AT YOUR ACCOUNT on your phone, signed in as a customer (the
      person at the top of the shop; not the admin): the navy top saying
      Welcome back, with your orders, wishlist and points, then My
      shopping, My Vault and Security and privacy. Tap My orders, then
      View order on one of them.
      Done when: you have seen the dashboard and an order's own page.
 
-  N. LENCO, WHEN YOUR LENCO KEYS ARE IN HAND (SETUP.md, "Online payment
+  O. LENCO, WHEN YOUR LENCO KEYS ARE IN HAND (SETUP.md, "Online payment
      with Lenco", has every step and Lenco's sandbox numbers and cards).
      1. From Lenco (the dashboard's Lenco Pay section, or support):
         the sandbox API token, sandbox public key and the SANDBOX API
@@ -196,7 +231,7 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
         Trigger deploy, set the mode to Live, Save, and make one small
         real purchase yourself on each network you ticked, and by card.
 
-  O. CUSTOMERS' REQUESTS, WHEN YOU WANT THEM (you may leave this until
+  P. CUSTOMERS' REQUESTS, WHEN YOU WANT THEM (you may leave this until
      the platform has build 512). Admin > Settings > Customer Accounts:
      switch on "Let customers ask to cancel, return or exchange, or
      report a problem", check "Days after delivery to ask for a return
@@ -208,7 +243,7 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
      Done when: signed in as a customer, one of your own orders that is
      not yet prepared shows Cancel this order (a minute after saving).
 
-  P. DELIVERY, ONCE STEP E IS DONE.
+  Q. DELIVERY, ONCE STEP E IS DONE.
      1. Admin > Orders: an order for delivery that you have confirmed
         shows "Add courier and tracking". Fill in the courier, the
         tracking number, the courier's tracking page if it has one (an
@@ -229,7 +264,7 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
      Done when: an order you gave a courier and tracking number shows
      them on the customer's order page.
 
-  Q. SHOPPING AND THE POLICIES, ONCE STEP F IS DONE.
+  R. SHOPPING AND THE POLICIES, ONCE STEP F IS DONE.
      1. Admin > Policies: each policy has its number, 1, 2, 3 ..., in the
         order customers see them. Press Add policy: a window opens where
         you are. Type the title, the section and the text, and the number
@@ -251,7 +286,7 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
      5. The alert emails go from your email (Settings > Notifications)
         within half an hour of a piece coming back or its price dropping.
 
-  R. THE FRAUD CHECK, ONCE STEP G IS DONE. It starts by WATCHING, as
+  S. THE FRAUD CHECK, ONCE STEP G IS DONE. It starts by WATCHING, as
      you decided (D5): every payment, WhatsApp order and refund is scored
      and recorded, and nothing is held or refused.
      1. Admin > Fraud & Risk: what the check is doing (watching, day 1 of
@@ -275,7 +310,7 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
      Done when: Admin > Fraud & Risk shows "The check is watching", and
      the record says Intact.
 
-  S. THE BACKUPS, ON A LAPTOP (about twenty minutes; SETUP.md, "Backups",
+  T. THE BACKUPS, ON A LAPTOP (about twenty minutes; SETUP.md, "Backups",
      has every click). Until this is done there is no copy of the shop
      outside Supabase.
      1. Admin > Settings > Backups > Make my backup key. The private half
@@ -296,7 +331,7 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
      Done when: Admin > Settings > Backups shows a copy that checked out,
      and the next one two hours later.
 
-  T. STAFF ACCOUNTS AND THE NEWSLETTER, ONCE STEP I IS DONE.
+  U. STAFF ACCOUNTS AND THE NEWSLETTER, ONCE STEP I IS DONE.
      1. Settings > Users & Roles: each person's last sign-in shows under
         their name, from their next sign-in on (the device, and where),
         with "Sign out everywhere" beside each member of staff. Anybody
@@ -314,7 +349,7 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
      Done when: the unsubscribe page opens, and after you sign in again
      Users & Roles shows your own last sign-in.
 
-  U. THE SECURITY POLICY'S WEEK, HSTS AND THE DEPENDENCY WATCH, ONCE
+  V. THE SECURITY POLICY'S WEEK, HSTS AND THE DEPENDENCY WATCH, ONCE
      STEP J IS DONE.
      1. Admin > Settings > Security > "The security policy: the last 7
         days". It says Watching and counts the days. Look again after a
@@ -343,17 +378,151 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
         From the next Monday, Dependabot opens a pull request for each
         newer version (the Pull requests tab). Merge one only once its
         checks have a green tick. One for supabase-js or Leaflet stays
-        red until the new file is copied into assets/vendor: ask in the
-        chat. (No Dependabot at all? The .github folder did not come
-        along: make .github/dependabot.yml by hand, as HOW-TO-UPLOAD.txt,
-        B, last step, does for tests.yml.)
+        red until the new file is copied into assets/vendor: close it,
+        and ask in the chat (step X says more). (No Dependabot at all?
+        The .github folder did not come along: make
+        .github/dependabot.yml by hand, as HOW-TO-UPLOAD.txt, B, last
+        step, does for tests.yml.)
      Done when: the Security card says Watching (a week later, A clean
      week), and GitHub > Settings > Advanced Security shows Dependabot
      alerts enabled.
 
-  V. WATCH THE CHECKS ON GITHUB (Actions > Tests).
-     Done when: the newest Tests run has a green tick. A minute later
-     GitHub > Code > Tags shows website-94 (Actions > Release tag).
+  W. THE ALERTS AND THE OUTSIDE MONITOR, ONCE STEP K IS DONE (about
+     twenty minutes; SETUP.md, "Monitoring, alerts and the site is
+     down", has every click).
+     1. Admin > Infrastructure Health: the whole of the shop's machinery
+        on one page. At the top, what is wrong now (critical first, then
+        warnings); then the website and its database, the payment
+        gateways, the platform link, email, the eight scheduled jobs,
+        backups, the last seven days' security counts and the slowest
+        database requests. Each job says "Not run yet" until its first
+        run after step K: within half an hour for all but the nightly
+        tidy-up, which first runs at about five past five the next
+        morning (Lusaka). Who else may open it: a role with Settings
+        ticked.
+     2. Alerts start switched off. To switch them on: Settings >
+        Notifications set up, and "Send a test email" working. On your
+        phone, open the admin, Live Chats, press "Notify me here" and
+        allow notifications. Then Infrastructure Health > Alerts: tick
+        "Send alerts" (the emails go to the owner's address unless you
+        enter others, up to five) and Save.
+     3. Press "Send a test alert". It says whether the email and the
+        phone each took it. Check both arrived.
+        From then on: a critical problem comes at once, by email and to
+        your phone, and again every six hours while it lasts (the quiet
+        time, which you can change); warnings come together in one
+        daily summary from seven in the morning, and only when there are
+        any. To stop them: untick "Send alerts", Save.
+     4. The outside monitor, the only thing that can tell you the whole
+        website is down: a free UptimeRobot account (uptimerobot.com),
+        signed up with your email, and three monitors, each every 5
+        minutes:
+          Keyword, https://vaultiqueboutique.com/api/health, keyword
+            "status":"working" (with the quotation marks), alert when it
+            does not exist. Name: Vaultique website.
+          HTTP(s), https://vaultiqueboutique.com/. Name: Vaultique shop.
+          Keyword, https://vaultiqueboutique.com/api/health, keyword
+            "monitor":"on time", alert when it does not exist. Name:
+            Vaultique monitor. (Add this one once step L shows
+            "monitor":"on time".)
+        Alert contact: your email; and UptimeRobot's phone app, signed in
+        with the same account, for the phone.
+     Done when: the test alert arrived by email and on your phone, and
+     UptimeRobot shows its three monitors Up.
+
+  X. WATCH THE CHECKS ON GITHUB (the Actions tab).
+     Done when: the newest Tests run has a green tick, all three of its
+     parts (Node tests, Browser tests and Database). A minute later
+     GitHub > Code > Tags shows website-95 (Actions > Release tag).
+     A red one: open it, then the red part, and send a picture in the
+     chat. The site that was live stays live: Netlify does not publish a
+     build whose checks fail.
+     The Backup workflow no longer shows as invalid (build 95 mended
+     it). Until the backups are set up (step T), each of its runs on the
+     schedule is skipped, shown grey rather than red: that is right.
+     Dependabot's pull requests opened before this upload were checked
+     against build 94's copy, so they show red. On each: open it, and in
+     the comment box at the bottom write
+       @dependabot rebase
+     then Comment. Dependabot brings it up to this build and the checks
+     run again; merge it (Merge pull request, then Confirm) only once
+     they have a green tick, one at a time. The one for
+     @supabase/supabase-js: close it (Close pull request) and leave it to
+     a later build; the website's own copy of supabase-js has to be
+     replaced and tested with it.
+
+  Y. SUPABASE'S NEWER KEYS (D12), ONLY WHEN YOU CHOOSE. Nothing to do
+     now: the website works with the keys it has, as before. Supabase is
+     replacing its legacy keys (the anon and service_role pair) with a
+     publishable key and a secret key, each changed on its own without
+     signing anybody out. From build 95 the website works with either.
+     KEYS.md, part 3, has the nine steps; nothing goes down at any of
+     them, and until the legacy keys are switched off each is undone by
+     putting the setting back.
+     Done when (once you do it): Admin > Infrastructure Health says
+     "Supabase's newer keys", and "Check Supabase's keys" says 6 of 6.
+
+  WHAT CHANGED IN 95
+    * MONITORING: every scheduled job records each run (when, how long,
+      worked or failed, and why). A monitor runs every fifteen minutes:
+      it reads those records and what the website measured (the payment
+      webhooks, email, the backups, errors, the slowest database
+      requests), asks each payment gateway that is switched on about
+      once an hour (about a payment that does not exist, so nobody is
+      charged), and writes down each problem.
+    * INFRASTRUCTURE HEALTH, a new page in the admin: everything above on
+      one page, what is wrong now at the top. The owner, or a role with
+      Settings ticked.
+    * ALERTS, by email and to the owner's phone: a critical problem at
+      once, and again after the quiet time (six hours) while it lasts;
+      warnings in one daily summary from seven in the morning (Lusaka).
+      They start switched off (step W). /api/health says whether the
+      monitor itself is on time, so the outside monitor can tell you if
+      it stops.
+    * NOTHING CHANGES THE LIVE SHOP BY ITSELF: the monitor reads, and
+      writes only its own record. Old records are removed when their time
+      is up (job runs after 14 days, problems put right after 90). No
+      setting, price, product, order or payment is changed by it. Back:
+      untick "Send alerts"; to stop the monitor itself, publish the
+      previous deploy in Netlify.
+    * D12, SUPABASE'S NEWER KEYS: the website works with the publishable
+      and secret keys as well as the legacy pair, sends each the way
+      Supabase asks, and Infrastructure Health shows which is in use,
+      with "Check Supabase's keys". Moving over is your choice, when you
+      like (step Y; KEYS.md, part 3).
+    * D13, FLUTTERWAVE'S WRONG-HASH NOTICES: calls to Flutterwave's
+      webhook with the wrong secret hash are limited to 30 in 10 minutes
+      from one connection; Flutterwave's own notices, with the right
+      hash, are never limited. Nothing else of Flutterwave changed.
+    * EMAILS TO SEVERAL ADDRESSES: the mailer now names each address to
+      the mail server on its own. Before, a real mail server refused an
+      email to two addresses at once, which stopped build 93's sign-in
+      alerts whenever the shop has more than one owner.
+    * THE ACTIVITY LOG no longer writes the preview key or the alerts'
+      addresses, only that they changed.
+    * WHAT GITHUB SHOWED AFTER BUILD 94, MENDED:
+      - The Backup workflow (.github/workflows/backup.yml) named its
+        database container in a place GitHub does not allow, so GitHub
+        called the whole file invalid from build 92 on: no backup ever
+        ran, and each upload showed a failed run. Mended, and a new check
+        (tests/workflows.test.cjs) reads every workflow against GitHub's
+        rules before it goes up.
+      - GitHub Desktop on Windows changed the line endings of two Leaflet
+        files (the map) as it committed them, so they were no longer the
+        files checked: the checks failed on GitHub (vendor-npm,
+        dependencies, deploy-gate), and Netlify's build step stopped, so
+        build 94 was most likely never published. Every file now has
+        plain line endings, and a check names any library file that has
+        not.
+      - Dependabot's four pull requests were red because the website
+        itself was: step X says what to do with each.
+    * SENT AGAIN THE SAME DAY: GitHub's push protection stopped the first
+      upload of build 95, because a test held the example secret key that
+      Supabase's own tool prints for everybody (not yours; GitHub took
+      nothing). The tests' stand-in keys are now made as they run, and a
+      check reads every file for a key in a real one's shape. Nothing of
+      the website itself changed.
+
 
   WHAT CHANGED IN 94
     * A LIMIT ON EVERY OPEN DOOR: the visit record and "here now", the
@@ -423,8 +592,8 @@ LIMITS, THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY.
       made in your own browser. GitHub holds only the public half.
     * KEPT IN YOUR OWN STORAGE ACCOUNT (Backblaze B2, free up to 10 GB):
       every copy for two days, then one a day for thirty days.
-    * OFF UNTIL YOU SWITCH IT ON, after the setup in step S (R in build
-      93, Q in 92).
+    * OFF UNTIL YOU SWITCH IT ON, after the setup in step T (S in build
+      94, R in 93, Q in 92).
     * RECOVERY.md: what to do in each of the ten cases of your brief, how
       a copy is restored (never over a working shop), and the drill every
       three months.

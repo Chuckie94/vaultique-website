@@ -1174,3 +1174,70 @@
   .csp-how summary{cursor:pointer;color:var(--navy)}
   .csp-how ol{margin:8px 0 8px 18px;padding:0}
   .csp-why{font-size:13px;color:var(--muted)}
+
+  /* Infrastructure Health (build 95) */
+  .ih-wrap .card{margin-bottom:14px}
+  .ih-wrap .card h3{margin-bottom:6px}
+  .ih-wrap .card h4{font-size:14px;font-weight:500;color:var(--navy);margin:0 0 6px}
+  .ih-sub{margin:0 0 10px}
+  .ih-verdict{font-size:15px;line-height:1.5;border-radius:8px;padding:10px 12px;margin:0 0 12px;border:1px solid var(--line)}
+  .ih-verdict.ih-ok{background:#eef8f1;border-color:#b9e0c6;color:#16643a}
+  .ih-verdict.ih-warn{background:#fff7e6;border-color:#f1d9a6;color:#7a5200}
+  .ih-verdict.ih-err{background:#fdf0ee;border-color:#f0c4bd;color:#8e2a1f;font-weight:500}
+  .ih-overall .btn{margin-top:12px}
+  .ih-good{color:var(--ok)}
+  .ih-bad{color:var(--err);font-weight:500}
+  .ih-warn{color:#8a5a00}
+  .ih-badge{display:inline-block;font-size:11.5px;letter-spacing:.02em;border-radius:999px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+  .ih-badge.ih-ok{background:#eef8f1;border-color:#b9e0c6;color:#16643a}
+  .ih-badge.ih-crit{background:#fdf0ee;border-color:#f0c4bd;color:#8e2a1f;font-weight:500}
+  .ih-badge.ih-warn{background:#fff7e6;border-color:#f1d9a6;color:#7a5200}
+  .ih-badge.ih-quiet{background:var(--ivory);color:var(--muted)}
+  .ih-alert{border-top:1px solid var(--line);padding:10px 0 10px 12px;border-left:3px solid transparent}
+  .ih-alert:first-of-type{border-top:none}
+  .ih-alert.ih-crit{border-left-color:var(--err)}
+  .ih-alert.ih-warnrow{border-left-color:#d9a640}
+  .ih-alert-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .ih-alert-title{font-size:13.5px;color:var(--navy);font-weight:400}
+  .ih-alert-detail{font-size:13px;color:var(--ink);margin-top:4px;overflow-wrap:anywhere}
+  .ih-alert-meta{font-size:12px;color:var(--muted);margin-top:4px}
+  .ih-gone{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+  .ih-gw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+  .ih-gw{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--ivory)}
+  .ih-gw .bk-facts{grid-template-columns:minmax(96px,auto) 1fr}
+  .ih-gw-head{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+  .ih-table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .ih-table th{text-align:left;font-weight:500;color:var(--muted);border-bottom:1px solid var(--line);padding:6px 8px 6px 0}
+  .ih-table td{border-bottom:1px solid var(--line);padding:6px 8px 6px 0;vertical-align:top}
+  .ih-why{font-size:12px;color:var(--err);overflow-wrap:anywhere}
+  .ih-q{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;overflow-wrap:anywhere;min-width:160px}
+  .ih-slow-row td{color:var(--err)}
+  .ih-form{display:flex;flex-direction:column;gap:10px;font-size:13px;margin-top:6px}
+  /* The alerts' ticks read as sentences, not as the admin's small
+     capital field labels. */
+  .ih-tick,.ih-field{text-transform:none;letter-spacing:normal;font-size:13.5px;color:var(--ink)}
+  .ih-tick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+  .ih-tick input{width:auto;margin:0}
+  .ih-field{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+  .ih-field input[type=text]{flex:1 1 220px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-family:'Jost',sans-serif}
+  .ih-field input[type=number]{width:72px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-family:'Jost',sans-serif}
+  .ih-hint{font-size:12px;color:var(--muted)}
+  .ih-list{margin:6px 0 0 18px;font-size:13px}
+  .ih-list li{margin:3px 0}
+  @media(max-width:560px){
+    .ih-gw-grid{grid-template-columns:1fr}
+    .ih-table th:nth-child(2),.ih-table td:nth-child(2){display:none}
+  }
+
+/* Supabase's keys on Infrastructure Health (build 95, D12) */
+.ih-keys { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line, #e5e0d8); }
+.ih-keys h4 { margin: 0 0 8px; font-size: 15px; }
+.ih-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
+.ih-keycheck > p { font-size: 13.5px; margin: 12px 0 4px; }
+.ih-keycheck .ih-list { list-style: none; padding-left: 0; }
+.ih-keycheck .ih-list li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 4px 0; }
+.ih-mark { display: inline-block; width: 1.2em; font-weight: 700; }
+.ih-keycheck li.ih-ok .ih-mark { color: var(--ok, #2f7d4f); }
+.ih-keycheck li.ih-no .ih-mark { color: var(--err, #b3261e); }
+.ih-keycheck li.ih-skip .ih-mark { color: var(--muted, #6b6b6b); }
+

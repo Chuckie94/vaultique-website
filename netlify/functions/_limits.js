@@ -43,8 +43,11 @@ const DOORS = {
   visit_where:    { max: 30,  window: '10 minutes' },  // where a visit came from
   csp_report:     { max: 30,  window: '10 minutes' },  // the security policy's reports
   lenco_unsigned: { max: 30,  window: '10 minutes' },  // unsigned calls to Lenco's webhook
+  flw_unsigned:   { max: 30,  window: '10 minutes' },  // Flutterwave's webhook, the wrong secret (build 95, D13)
   staff_checkin:  { max: 30,  window: '10 minutes' },  // a staff sign-in written down
   rewards_check:  { max: 20,  window: '10 minutes' },  // can the rewards read the platform?
+  monitor_test:   { max: 5,   window: '1 hour' },      // Send a test alert (build 95; owner or Settings only)
+  supabase_keys:  { max: 6,   window: '1 hour' },      // Check Supabase's keys (build 95, D12; owner or Settings only)
 };
 
 /* And for the whole shop, as a backstop, where a flood from many
@@ -60,6 +63,7 @@ const JOBS = {
   'order-progress': '5 minutes',    // every 15
   'risk-watch':     '5 minutes',    // every 15
   'staff-watch':    '5 minutes',    // every 15
+  'monitor':        '5 minutes',    // every 15 (build 95)
   'product-alerts': '10 minutes',   // every 30
   'site-prune':     '1 hour',       // once a day
 };

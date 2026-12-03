@@ -260,6 +260,7 @@ const REVIEWED_FETCH = {
     "site.url.replace(/\\/+$/, '') + '/auth/v1/admin/users/' + encodeURIComponent(userId)", "site.url.replace(/\\/+$/, '') + '/rest/v1/rpc/' + fnName"],
   'netlify/functions/send-email.js': ["`${url.replace(/\\/+$/, '')}/rest/v1/rpc/${fn}`"],
   'netlify/functions/site-prune.js': ["url + '/rest/v1/rpc/site_prune'"],
+  'netlify/functions/supabase-keys.js': ['siteBase() + path'],                         // the website's Supabase (config.js), at paths fixed in check() (build 95, D12)
   'netlify/functions/sitemap.js': ['`${base}/api/products`'],                            // this site's own feed, its address checked first (build 94)
   'netlify/functions/visit-where.js': ["url + '/rest/v1/site_events?select=id&limit=1&session=eq.' + encodeURIComponent(session) + '&at=gt.' + encodeURIComponent(since)",
     "url + '/rest/v1/site_places?on_conflict=session'"],

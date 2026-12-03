@@ -248,6 +248,9 @@ const L = require(FN('_limits.js'));
     { check: retry(600), what: 'a staff sign-in written down (build 93\'s guard): 30 in ten minutes, then 429, and nothing is written' });
   await door('lenco_unsigned', 'lenco-webhook.js', () => ev('POST', { body: '{"event":"collection.successful","data":{"reference":"x"}}' }),
     { check: retry(600), what: 'unsigned calls to Lenco\'s webhook: 30 in ten minutes, then 429, and not even noted as refused' });
+  /* BUILD 95 (D13): Flutterwave's webhook, the same as Lenco's. */
+  await door('flw_unsigned', 'pay-webhook.js', () => ev('POST', { headers: { 'x-nf-client-connection-ip': ADDR, 'verif-hash': 'not-the-phrase' }, body: '{"event":"charge.completed","data":{"tx_ref":"x"}}' }),
+    { check: retry(600), what: 'calls to Flutterwave\'s webhook with the wrong secret hash (D13): 30 in ten minutes, then 429, and not even noted as refused' });
   await door('csp_report', 'csp-report.js', () => ev('POST', { body: JSON.stringify({ 'csp-report': { 'document-uri': 'https://s/', 'effective-directive': 'img-src', 'blocked-uri': 'https://a.example/p.png' } }) }),
     { status: 204, silent: true, what: 'the security policy\'s reports: 30 in ten minutes, then still 204, and nothing is logged or kept' });
   await door('visit_where', 'visit-where.js', () => ev('POST', { headers: { 'x-nf-client-connection-ip': ADDR, 'x-country': 'ZM' }, body: JSON.stringify({ session: 'abcdef0123456789' }) }),
@@ -261,6 +264,19 @@ const L = require(FN('_limits.js'));
   const signed = await quietly(() => require(FN('lenco-webhook.js')).handler(ev('POST', { headers: { 'x-nf-client-connection-ip': ADDR, 'x-lenco-signature': sig }, body: raw })));
   is(signed.statusCode !== 429 && signed.statusCode !== 401 && !counted().some((c) => c.p_bucket === 'lenco_unsigned'),
      'Lenco\'s own signed calls, even from a connection over the unsigned limit: never counted, never refused', signed.statusCode + ' ' + JSON.stringify(counted()));
+  /* BUILD 95 (D13): Flutterwave's own notices, with the right hash, are never
+     counted; a call with no Flutterwave header at all costs nothing, as before. */
+  fresh();
+  counts.set('flw_unsigned|' + ADDR, 1000);
+  process.env.FLW_WEBHOOK_HASH = 'the-right-phrase-for-the-checks';
+  const flwRight = await quietly(() => require(FN('pay-webhook.js')).handler(ev('POST', { headers: { 'x-nf-client-connection-ip': ADDR, 'verif-hash': 'the-right-phrase-for-the-checks' }, body: '{}' })));
+  delete process.env.FLW_WEBHOOK_HASH;
+  is(flwRight.statusCode === 200 && !counted().some((c) => c.p_bucket === 'flw_unsigned'),
+     'Flutterwave\'s own notices (the right hash), even from a connection over the limit: never counted, never refused', flwRight.statusCode + ' ' + JSON.stringify(counted()));
+  fresh();
+  const flwBare = await quietly(() => require(FN('pay-webhook.js')).handler(ev('POST', { body: '{"data":{"tx_ref":"x"}}' })));
+  is(flwBare.statusCode === 401 && calls.length === 0, 'a call to Flutterwave\'s webhook with no Flutterwave header: refused (401) and, as before, not counted and nothing read or written',
+     flwBare.statusCode + ' ' + JSON.stringify(calls.map((c) => c.method + ' ' + c.url)));
   fresh();
   await quietly(() => require(FN('staff-signin.js')).handler(ev('POST', { body: JSON.stringify({ event: 'failed', email: 'someone@example.com' }) })));
   is(!counted().some((c) => c.p_bucket === 'staff_checkin'), 'a wrong password is not counted as a sign-in (it keeps its own limits, build 93)');

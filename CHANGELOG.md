@@ -8,6 +8,86 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 95 · 1.65.0 · monitoring and alerts
+
+- **Each scheduled job records every run** (`_monitor.js`, `recorded()`):
+  when, how long, worked or failed and why, through `job_note()` into
+  `job_runs` (kept 14 days) and `job_health` (one row a job). The eight:
+  the product pulse, the payment check-up, an order's progress, the fraud
+  check's watch, the staff sign-in watch, product alerts, the nightly
+  tidy-up and the monitor.
+- **The monitor** (`netlify/functions/monitor.js`, every fifteen minutes, at
+  most once in five): reads the jobs' records, the payment webhooks' record,
+  email, the backups, errors and `pg_stat_statements` (`monitor_slow()`,
+  placeholders only), asks each gateway that is switched on about once an
+  hour (a payment that does not exist, so nobody is charged), and keeps each
+  problem in `monitor_alerts` (`monitor_sync()`); problems put right are kept
+  90 days. The rules are in `_monitor.js` (SETUP.md, "What raises an
+  alert").
+- **Alerts**: a critical problem at once, by email and to the owner's phone
+  (web push), and again after the quiet time (six hours unless changed);
+  warnings in one daily summary from 07:00 Lusaka, only when there is
+  something in it (`monitor_sent()`). Off until "Send alerts" is ticked.
+  *Send a test alert* (`monitor-test.js`): the owner, or a role with
+  Settings, 5 an hour per connection.
+- **Admin › Infrastructure Health** (`assets/admin/infra.js`): what is
+  wrong now, the website and its database, the gateways (as each reports
+  itself, and as the website measured), the platform link, email, the jobs,
+  backups and the drill, the last seven days' security counts
+  (`monitor_incidents()`), the slowest requests, and the alerts' settings.
+  The owner, or a role with Settings.
+- **`/api/health`** adds `monitor`: "on time", "late", "not set up" or "not
+  known", for an outside monitor (UptimeRobot, three monitors; SETUP.md,
+  "The site is down").
+- **Nothing changes the live shop by itself**: the monitor reads, and writes
+  only its own record. Back: untick "Send alerts", or publish the previous
+  deploy.
+- **D12, Supabase's newer keys**: the publishable key (in `config.js`) and
+  the secret key (`SUPABASE_SECRET_KEY`, in Netlify and GitHub) work beside
+  the legacy pair; a newer key is sent on `apikey` only; anything else in
+  `SUPABASE_SECRET_KEY` is ignored, and the health check says so; the
+  backups choose the same way. *Check Supabase's keys*
+  (`supabase-keys.js`): six questions to Supabase with the keys in use, the
+  owner or a role with Settings, 6 an hour per connection. KEYS.md, part 3,
+  rewritten: the move in nine steps, nothing going down.
+- **D13**: Flutterwave's webhook (`pay-webhook.js`): the wrong secret hash
+  limited to 30 in 10 minutes per connection (`flw_unsigned`), and past that
+  not even counted; with the right hash, never limited. Nothing else of
+  Flutterwave changed.
+- **The mailer** (`send-email.js`): one `RCPT TO` per address. Several in
+  one, as before, are refused by real mail servers, which stopped build 93's
+  sign-in alerts whenever the shop has more than one owner.
+- **The activity log** no longer writes the preview key (written in full
+  since build 76) or the alerts' addresses, only that they changed. The
+  settings backup leaves out the monitor's working records (`monitor-state`,
+  `mail-health`, `key-check`). RECOVERY.md names `SUPABASE_SECRET_KEY`.
+- **What GitHub showed after build 94**:
+  `.github/workflows/backup.yml` named its container through the `job`
+  context in the job's own settings, which GitHub allows only in steps, so
+  GitHub refused the whole file from build 92 on: no backup ran, and each
+  push showed a failed run. It is set in each step now.
+  `assets/vendor/leaflet-1.9.4/leaflet.css` and `LICENSE.txt` are kept with
+  plain line endings: npm gives them with CR LF, Git on Windows converted
+  them as it committed, so the copies on GitHub no longer matched their
+  sha256, the checks failed there, and Netlify's build step stopped build
+  94. The new hash is in `assets/vendor/README.txt`.
+- **Sent again the same day.** GitHub's push protection stopped the first
+  upload of build 95: `tests/supabase-keys.test.cjs` held the example
+  secret key that Supabase's local tool prints for everybody (not the
+  shop's key, and nothing reached GitHub). The tests' stand-in keys are
+  now put together as they run, and `secure-publish.test.cjs` reads every
+  file an upload carries for a key in a real one's shape (a Supabase
+  secret key or access token, a Flutterwave secret key, a private key).
+  Nothing of the website itself changed.
+- Tests: `monitor.test.cjs` (131), `monitor.sql` (59),
+  `infra-health.browser.cjs` (110), `supabase-keys.test.cjs` (43),
+  `newer-keys.browser.cjs` (6), `workflows.test.cjs` (18: every
+  expression in every workflow against GitHub's rules for where it stands);
+  more in `health`, `limits`, `send-email`, `vendor-npm`, `secure-publish`
+  (no key in a real one's shape in any file) and `dependencies`
+  (no file in `assets/vendor` with Windows line endings). `tools/db-check.sh` step 10.
+  63 drills, each caught.
+
 ## Build 94 · 1.64.0 · limits, headers and the proof of privacy
 
 - **A limit on every open door**, counted per connection in the database's

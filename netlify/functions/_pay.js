@@ -69,7 +69,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
-const { settings, readConfig, rows, previewOk, serviceKey: siteServiceKey } = require('./_seo-data');
+const { settings, readConfig, rows, previewOk, serviceKey: siteServiceKey, keyHeaders } = require('./_seo-data');
 
 const MAX_LINES = 50;
 const MAX_QTY = 99;
@@ -496,11 +496,12 @@ async function svc(method, pathAndQuery, body, prefer) {
   if (!url || !key) throw new Error('The payment service is not set up (SUPABASE_SERVICE_ROLE_KEY).');
   const res = await fetch(url.replace(/\/+$/, '') + '/rest/v1/' + pathAndQuery, {
     method,
-    headers: {
-      apikey: key, Authorization: 'Bearer ' + key,
+    // BUILD 95 (D12): a legacy key on both headers as before; Supabase's
+    // newer secret key on apikey only (_seo-data.js, keyHeaders).
+    headers: Object.assign(keyHeaders(key), {
       'Content-Type': 'application/json', Accept: 'application/json',
       Prefer: prefer || 'return=representation',
-    },
+    }),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();

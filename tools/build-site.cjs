@@ -88,7 +88,8 @@
             service key, Flutterwave's and Lenco's secret keys and webhook
             hash, the platform's keys), and nothing shaped like one (a
             Flutterwave secret key, a Supabase key whose role is
-            service_role). Public keys are public, and may be there.
+            service_role, and from build 95 Supabase's newer secret key,
+            sb_secret_…). Public keys are public, and may be there.
           - no card field: no box for a card number, expiry or security
             code. Cards are typed only into the gateway's own window or page.
         Either found, and the deploy stops, naming the file, never the key.
@@ -214,7 +215,8 @@ const REPORT_TO = '/.netlify/functions/csp-report';
 /* BUILD 88 · step 8: what must never be published. The names of the
    secrets Netlify may hold; their values are looked for in every file. */
 const SECRET_NAMES = ['SUPABASE_SERVICE_ROLE_KEY', 'WEB_SUPABASE_SERVICE_KEY', 'FLW_SECRET_KEY_LIVE', 'FLW_SECRET_KEY_TEST',
-  'LENCO_SECRET_KEY_LIVE', 'LENCO_SECRET_KEY_TEST', 'POS_REWARDS_KEY', 'POS_SUPABASE_KEY', 'VBP_WEB_ORDERS_KEY'];
+  'LENCO_SECRET_KEY_LIVE', 'LENCO_SECRET_KEY_TEST', 'POS_REWARDS_KEY', 'POS_SUPABASE_KEY', 'VBP_WEB_ORDERS_KEY',
+  'SUPABASE_SECRET_KEY'];   // build 95 (D12): Supabase's newer secret key
 /* A phrase the shop chose itself, which could be an ordinary word on a page
    (the shop's own name, say): found, it is named in the log, not a stop. */
 const SECRET_PHRASES = ['FLW_WEBHOOK_HASH'];
@@ -570,6 +572,13 @@ function noSecretsNoCardFields(dir) {
       stop(rel + ' holds what looks like a Flutterwave secret key (FLWSECK...).\n' +
            'Secret keys live in Netlify\'s environment variables and nowhere else. Take it out, change the key\n' +
            'in Flutterwave, and deploy again.');
+    }
+    /* BUILD 95 (D12): Supabase's newer secret key says what it is. */
+    if (/sb_secret_[A-Za-z0-9_-]{8,}/.test(text)) {
+      stop(rel + ' holds a Supabase secret key (sb_secret_...), which opens the whole database.\n' +
+           'Only the publishable key (sb_publishable_...) or the anon key belongs in config.js. Take it out, delete\n' +
+           'that secret key in Supabase (Settings > API Keys) and make a new one, put the new one in Netlify as\n' +
+           'SUPABASE_SECRET_KEY, and deploy again.');
     }
     const jwts = text.match(/eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g) || [];
     if (jwts.some((t) => jwtRole(t) === 'service_role')) {

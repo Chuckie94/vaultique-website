@@ -346,11 +346,17 @@
      one: restoring an older backup that holds them puts back everything
      else and leaves the keys and the password exactly as they are now. */
   var NEVER_KEPT = { chat_push: 1, mail_secret: 1 };
+  /* BUILD 95 · the monitor's own working records, not settings: the
+     server rewrites them every fifteen minutes. An old copy put back
+     would have the monitor compare today's counts with old ones, and
+     raise an alarm about nothing. So they are neither kept nor restored.
+     The alerts' settings (the row 'monitor') are kept, as before. */
+  var SERVER_KEPT = { 'monitor-state': 1, 'mail-health': 1, 'key-check': 1 };
   var LEFT_OUT = 'The email password and the phone-notification keys are never in a backup. ' +
                  'After restoring onto a new project, type the password again in Settings > ' +
                  'Notifications, and open Live Chats as the owner to make new keys.';
   function withoutSecrets(key, data) {
-    if (NEVER_KEPT[key]) return null;
+    if (NEVER_KEPT[key] || SERVER_KEPT[key]) return null;
     if (key === 'notifications' && data && typeof data === 'object') {
       var copy = {}, f;
       for (f in data) {

@@ -185,6 +185,30 @@ const api = http.createServer(async (req, res) => {
     is(r.code === 403, 'with no way to ask about ticks, only the owner may send');
     r = await post('owner-tok', { kind: 'test', to: 'me@shop.test' });
     is(r.body.sent === true && last().auth[1] === 'old-place-pw', 'and the password is read from where it used to be kept');
+
+    /* BUILD 95 · an alert to the owner and others, or a sign-in alert to
+       every owner, names several addresses. SMTP takes them one at a time. */
+    console.log('\nSeveral addresses at once (build 95): one RCPT TO each, as SMTP requires');
+    const SM = require(path.join(__dirname, '..', 'netlify', 'functions', 'send-email'))._internals;
+    const cfg = (to) => ({ smtpHost: '127.0.0.1', smtpPort: port, encryption: 'none', senderEmail: 'shop@shop.test', to, subject: 'Alert', text: 'x' });
+    const rcpt = (m) => m.lines.filter((l) => /^RCPT TO/.test(l)).join(' | ');
+    let n0 = SMTP.seen.length;
+    await SM.sendMail(cfg('owner@shop.test, ops@shop.test; Owner@shop.test'));
+    is(SMTP.seen.length === n0 + 1 && rcpt(last()) === 'RCPT TO:<owner@shop.test> | RCPT TO:<ops@shop.test>'
+       && /^To: owner@shop\.test, ops@shop\.test$/m.test(last().body),
+       'two addresses: one RCPT TO each (the same one twice, once), both in the To line, one email', rcpt(last()));
+    n0 = SMTP.seen.length;
+    await SM.sendMail(cfg('refuse@shop.test, ops@shop.test'));
+    is(SMTP.seen.length === n0 + 1 && rcpt(last()) === 'RCPT TO:<refuse@shop.test> | RCPT TO:<ops@shop.test>',
+       'one of them refused by the mail server: it still goes to the other', rcpt(last()));
+    n0 = SMTP.seen.length;
+    let refusedAll = null;
+    try { await SM.sendMail(cfg('refuse@shop.test')); } catch (e) { refusedAll = e; }
+    is(refusedAll && SM.category(refusedAll) === 'recipient' && SMTP.seen.length === n0,
+       'every one refused: not sent, and said as the address being refused', refusedAll && refusedAll.message);
+    await SM.sendMail(cfg('me@shop.test'));
+    is(rcpt(last()) === 'RCPT TO:<me@shop.test>' && /^To: me@shop\.test$/m.test(last().body), 'one address: exactly as before');
+    is(SM.recipients(Array.from({ length: 14 }, (x, i) => 'p' + i + '@shop.test').join(', ')).length === 10, 'at most ten at once');
   } catch (e) {
     is(false, 'the test itself failed: ' + (e && e.stack || e));
   } finally {

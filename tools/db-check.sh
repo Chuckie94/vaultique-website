@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =====================================================================
-# Vaultique Boutique Point — the database, checked (builds 76 to 94)
+# Vaultique Boutique Point — the database, checked (builds 76 to 95)
 # ---------------------------------------------------------------------
 # For whoever looks after the website, not for the shop. Builds a scratch
 # database the way a real project got here and checks it:
@@ -27,6 +27,8 @@
 #  10. build 94: the limits, the security policy's reports and the privacy
 #      proof's fixes, working (tests/limits.sql), with the same people;
 #      every part is undone at its end
+#  11. build 95: the jobs' record and the monitor's alerts
+#      (tests/monitor.sql), with the same people; undone at its end
 #
 # Needs PostgreSQL 16 (psql, createdb, dropdb) and the pg_net stand-in
 # installed once (tests/supabase-standin/README.txt). Never point it at the
@@ -81,17 +83,17 @@ echo "$out" | grep -q "A test payment is never rung up.*NOT RUN YET" \
 echo "$out" | grep -q "Customer requests.*NOT RUN YET (optional)" \
   || { echo "   the report does not say customers' requests are not run yet"; fail=1; }
 
-echo "3. The files made after the hardening (builds 80, 81, 83, 85, 87, 88, 89, 90, 91, 92, 93 and 94), twice each, then the hardening once more"
+echo "3. The files made after the hardening (builds 80, 81, 83, 85, 87, 88, 89, 90, 91, 92, 93, 94 and 95), twice each, then the hardening once more"
 AFTER="supabase-pos-orders.sql supabase-payment-history.sql supabase-order-progress.sql supabase-online-refund.sql
 supabase-chat-reply-push.sql supabase-test-orders.sql supabase-customer-requests.sql supabase-lenco.sql supabase-delivery.sql
-supabase-shopping.sql supabase-risk.sql supabase-backup.sql supabase-accounts.sql supabase-limits.sql"
+supabase-shopping.sql supabase-risk.sql supabase-backup.sql supabase-accounts.sql supabase-limits.sql supabase-monitor.sql"
 for f in $AFTER; do
   for n in 1 2; do
     out=$(run "$here/$f") || { echo "   FAILED  $f (run $n)"; echo "$out" | grep -E 'ERROR|LINE' | head -3 | sed 's/^/           /'; fail=1; }
   done
 done
 out=$(run "$here/supabase-hardening.sql") || { echo "   FAILED: the hardening after them"; echo "$out" | grep -E 'ERROR|LINE|CONTEXT' | head -4 | sed 's/^/           /'; fail=1; }
-[ $fail -eq 0 ] && echo "   all 14 ran, twice, and the hardening ran after them"
+[ $fail -eq 0 ] && echo "   all 15 ran, twice, and the hardening ran after them"
 # The hardening, run after supabase-delivery.sql, leaves the platform's new
 # door open to its key (build 89: it is on the hardening's own list).
 echo "select case when has_function_privilege('anon', 'public.vbp_pos_order_shipping(text, text, text, text, text, text)', 'execute')
@@ -247,6 +249,13 @@ echo "select case when pg_get_functiondef('public.site_beat(text,text)'::regproc
   || { echo "   a file run after supabase-limits.sql undid one of its rules"; fail=1; }
 run "$here/supabase-limits.sql" >/dev/null || { echo "   FAILED: supabase-limits.sql, run last"; fail=1; }
 
+# supabase-monitor.sql's own check row (build 95) says OK, after the
+# hardening and supabase-limits.sql have both run again over it.
+out95=$(run "$here/supabase-monitor.sql") || fail=1
+echo "$out95" | grep -q "OK · the jobs and the alerts can be recorded" \
+  && echo "   supabase-monitor.sql says: OK · the jobs and the alerts can be recorded" \
+  || { echo "   supabase-monitor.sql does not say OK"; echo "$out95" | tail -4 | sed 's/^/           /'; fail=1; }
+
 echo "4. Each older file again: each must refuse"
 refused=0
 for f in $FILES; do
@@ -306,6 +315,43 @@ summary=$(echo "$out" | grep -E 'checks passed|checks FAILED' | tail -1)
 echo "   ${summary:-no summary: the limits check did not finish}"
 echo "$summary" | grep -q 'checks passed' || fail=1
 echo "$out" | grep -q 'ERROR' && fail=1
+
+# BUILD 95 · The jobs' record and the monitor's alerts (tests/monitor.sql):
+# who may write and read them, a run noted, alerts opened, raised, sent,
+# cleared and kept for their time, the counts and the slowest requests.
+echo "10. The jobs' record and the monitor's alerts (tests/monitor.sql)"
+# Run once more, now that the privacy proof has written rows into its
+# tables: the last check in tests/monitor.sql finds every one still there.
+run "$here/supabase-monitor.sql" >/dev/null || { echo "   FAILED: supabase-monitor.sql, run again over recorded rows"; fail=1; }
+out=$(as "psql -X -d $DB -f -" < "$here/tests/monitor.sql" 2>&1)
+echo "$out" | grep -E '✗|ERROR|got:' | grep -v 'checks FAILED' | sed 's/^/   /'
+summary=$(echo "$out" | grep -E 'checks passed|checks FAILED' | tail -1)
+echo "   ${summary:-no summary: the monitor check did not finish}"
+echo "$summary" | grep -q 'checks passed' || fail=1
+echo "$out" | grep -q 'ERROR' && fail=1
+
+# supabase-monitor.sql refuses the platform's database, a database that is
+# not the website's, and a website the hardening has not reached yet; each
+# time in its own words, making nothing.
+G="${DB}_guard"
+guard() {
+  local name="$1" prep="$2" words="$3" o
+  as "dropdb --if-exists $G" >/dev/null 2>&1
+  as "createdb $G" >/dev/null 2>&1 || { echo "   could not create $G"; fail=1; return; }
+  [ -n "$prep" ] && echo "$prep" | as "psql -X -q -d $G -f -" >/dev/null 2>&1
+  if o=$(as "psql -X -q -1 -v ON_ERROR_STOP=1 -d $G -f -" < "$here/supabase-monitor.sql" 2>&1); then
+    echo "   RAN on $name, and should not have"; fail=1
+  elif echo "$o" | grep -q "$words" \
+       && [ "$(echo "select count(*) from pg_class where relname in ('job_runs','job_health','monitor_alerts');" | as "psql -X -q -t -A -d $G -f -")" = "0" ]; then
+    echo "   supabase-monitor.sql refuses $name, making nothing"
+  else
+    echo "   supabase-monitor.sql on $name: not refused as it should be"; echo "$o" | grep ERROR | head -2 | sed 's/^/           /'; fail=1
+  fi
+}
+guard "the platform's database" "create table public.app_state (id int primary key); create table public.orders (id int); create table public.site_settings (key text);" "the platform's database"
+guard "a database that is not the website's" "" "not the website's database"
+guard "a website before supabase-hardening.sql" "create table public.orders (id int); create table public.site_settings (key text);" "Run supabase-hardening.sql first"
+as "dropdb --if-exists $G" >/dev/null 2>&1
 
 [ $fail -eq 0 ] && echo "ALL GOOD" || echo "SOMETHING FAILED (above)"
 exit $fail

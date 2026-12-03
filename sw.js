@@ -97,8 +97,10 @@ self.addEventListener('notificationclick', (event) => {
         try { await c.focus(); } catch (e) {}
         /* The panel listens for this and moves itself to the right
            conversation without reloading, which would lose a half-typed
-           reply. */
-        try { c.postMessage({ type: 'chat-open', url: target }); } catch (e) {}
+           reply. An alert from the shop's monitor (build 95) is not a
+           chat: the panel opens the page it names, Infrastructure Health. */
+        const kind = target.indexOf('#/chats') !== -1 ? 'chat-open' : 'admin-open';
+        try { c.postMessage({ type: kind, url: target }); } catch (e) {}
         return;
       }
     }

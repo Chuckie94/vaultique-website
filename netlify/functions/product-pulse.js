@@ -42,7 +42,7 @@
 // correct.
 // ---------------------------------------------------------------------------
 
-const { readConfig } = require('./_seo-data');
+const { readConfig, keyHeaders } = require('./_seo-data');
 
 const POS_URL =
   process.env.POS_SUPABASE_URL || 'https://xbrchpxdmptwuvivdiqj.supabase.co';
@@ -126,7 +126,7 @@ async function readPulse(url, key) {
   const res = await fetch(
     `${url}/rest/v1/${PULSE_TABLE}?id=eq.${PULSE_ID}&select=*`,
     {
-      headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' },
+      headers: Object.assign(keyHeaders(key), { Accept: 'application/json' }),   // build 95 (D12): this website's own key
     }
   );
   if (!res.ok) return null;                 // no table yet: treated as "nothing known"
@@ -145,12 +145,10 @@ async function writePulse(url, key, posStamp, previous) {
   }];
   const res = await fetch(`${url}/rest/v1/${PULSE_TABLE}?on_conflict=id`, {
     method: 'POST',
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
+    headers: Object.assign(keyHeaders(key), {   // build 95 (D12): this website's own key
       'Content-Type': 'application/json',
       Prefer: 'resolution=merge-duplicates,return=representation',
-    },
+    }),
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -160,7 +158,8 @@ async function writePulse(url, key, posStamp, previous) {
 }
 
 // BUILD 94 · at most once in 2 minutes, however it is reached (_limits.js).
-exports.handler = async function () {
+// BUILD 95 · each run recorded: when, how long, worked or not (_monitor.js).
+exports.handler = require('./_monitor').recorded('product-pulse', async function () {
   const ok = (msg, extra) => ({
     statusCode: 200,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
@@ -185,7 +184,8 @@ exports.handler = async function () {
     posStamp = await posUpdatedAt();
   } catch (e) {
     console.error('[product-pulse]', e.message);
-    return ok('the platform could not be read this time');
+    // BUILD 95 · a failed run in its record: three in a row is "the link to the platform is broken"
+    return ok('the platform could not be read this time', { fault: 'the platform could not be read: ' + String(e.message || '').slice(0, 120) });
   }
   if (!posStamp) return ok('the platform reported no timestamp');
 
@@ -201,11 +201,11 @@ exports.handler = async function () {
     await writePulse(url, key, posStamp, previous);
   } catch (e) {
     console.error('[product-pulse]', e.message);
-    return ok('the pulse could not be written this time');
+    return ok('the pulse could not be written this time', { fault: 'the pulse could not be written to this website\'s database' });
   }
 
   return ok('pulse sent', {
     posUpdatedAt: posStamp,
     revision: Number((previous && previous.revision) || 0) + 1,
   });
-};
+});

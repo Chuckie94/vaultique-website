@@ -43,6 +43,50 @@ function accountConfig(a) {
   };
 }
 
+/* BUILD 95 · Whether the shop's email works, for the monitor and
+   Admin > Infrastructure Health (private row 'mail-health'): when a send
+   last worked, when one last failed and why, in the words of
+   send-email.js's categories (never the mail server's own reply, which
+   can name an address), and how many in a row have failed. A send that
+   works is written down only when it changes something: after a failure,
+   or once an hour. Never stops an email: if the row cannot be written,
+   nothing else changes. */
+async function noteMail(ok, why) {
+  try {
+    if (!P.serviceKey()) return;
+    const got = await P.svc('GET', 'site_settings_private?key=eq.mail-health&select=data');
+    const d = Object.assign({}, (got && got[0] && got[0].data) || {});
+    const now = new Date().toISOString();
+    if (ok) {
+      const failing = (Number(d.failsInRow) || 0) > 0;
+      if (!failing && d.lastOkAt && Date.now() - Date.parse(d.lastOkAt) < 3600000) return;
+      d.lastOkAt = now;
+      d.failsInRow = 0;
+    } else {
+      d.lastFailAt = now;
+      d.lastError = String(why || 'not sent').slice(0, 200);
+      d.failsInRow = (Number(d.failsInRow) || 0) + 1;
+      d.fails = (Number(d.fails) || 0) + 1;
+    }
+    await P.svc('POST', 'site_settings_private', { key: 'mail-health', data: d, updated_at: now },
+      'resolution=merge-duplicates,return=minimal');
+  } catch (e) { /* the email itself is what matters */ }
+}
+const WHY = {
+  connect: 'the mail server could not be reached',
+  secure: 'a secure connection to the mail server could not be made',
+  greeting: 'the mail server did not accept the connection',
+  login: 'the mail server refused the username or password',
+  sender: 'the mail server refused the sender address',
+  recipient: 'the mail server refused the address it was sent to',
+  message: 'the mail server refused the message',
+  other: 'the mail server did not take it, and gave no reason the website knows',
+};
+function failureWords(e) {
+  const cat = require('./send-email')._internals.category(e);
+  return WHY[cat] || WHY.other;
+}
+
 /* opts (build 93): { listUnsubscribe, listUnsubscribePost } for an email
    that is not about an order (_unsubscribe.js link()). */
 async function shopMail(to, subject, lines, opts) {
@@ -55,11 +99,17 @@ async function shopMail(to, subject, lines, opts) {
     }
     const sendMail = require('./send-email')._internals.sendMail;
     const off = opts && opts.unsubscribe;
-    await sendMail(Object.assign(accountConfig(a), off ? { listUnsubscribe: off.header, listUnsubscribePost: off.post } : {}, {
-      to,
-      subject: String(subject).replace(/\{shop\}/g, a.shop),
-      text: lines.join('\n\n').replace(/\{shop\}/g, a.shop) + '\n\n' + (a.pub.signature || a.shop)
-    }));
+    try {
+      await sendMail(Object.assign(accountConfig(a), off ? { listUnsubscribe: off.header, listUnsubscribePost: off.post } : {}, {
+        to,
+        subject: String(subject).replace(/\{shop\}/g, a.shop),
+        text: lines.join('\n\n').replace(/\{shop\}/g, a.shop) + '\n\n' + (a.pub.signature || a.shop)
+      }));
+    } catch (e) {
+      await noteMail(false, failureWords(e));
+      throw e;
+    }
+    await noteMail(true);
     return true;
   } catch (e) {
     console.error('[mail] not sent:', e && e.message);
@@ -67,4 +117,4 @@ async function shopMail(to, subject, lines, opts) {
   }
 }
 
-module.exports = { shopMail, mailAccount, accountConfig };
+module.exports = { shopMail, mailAccount, accountConfig, noteMail, failureWords };

@@ -78,14 +78,20 @@ const CRITICAL = [
   // evidence for enforcing it). Not vendor-npm (it skips where npm's files
   // are not installed, as in Netlify's deploy step) nor hsts (part of it
   // needs openssl).
-  'limits', 'security-scan', 'dependencies', 'csp-week'
+  'limits', 'security-scan', 'dependencies', 'csp-week',
+  // BUILD 95 · the monitor and its alerts (a silent monitor is the failure
+  // that hides all the others), the page that shows them (Infrastructure
+  // Health), and the keys the website reaches its database with (D12).
+  // And the workflows against GitHub's rules: one it refuses never runs
+  // (the backups, builds 92 to 94).
+  'monitor', 'supabase-keys', 'infra-health', 'workflows'
 ];   // build 86: account-portal and portal, a customer's own records; build 87: customer-requests, which can cancel an order;
      // build 88: Lenco, the checkout and its settings, and what may never be published;
      // build 89: delivery (a customer's instructions, the courier and tracking number, the platform's door) and the invoice;
      // build 90: shopping (the cart, a customer's gift list and alerts) and the alert emails;
      // build 91: the fraud check, which can hold a payment or a refund;
      // build 92: the backup and the check after a restore (it holds refunds);
-     // build 94: see above
+     // build 94, build 95: see above
 const critical = (f) => CRITICAL.indexOf(base(f)) > -1;
 const started = Date.now();
 let failed = 0, checks = 0;

@@ -69,8 +69,19 @@ You will do five short steps. It takes about 10 minutes.
 > 42 supabase-limits.sql           limits per connection, the security
 >                                  policy's reports, the privacy proof's
 >                                  fixes
+>  and one more (build 95):
+> 43 supabase-monitor.sql          the record of each job's runs, and the
+>                                  alerts
 >                                  then supabase-hardening.sql once more
 > ```
+>
+> **Build 95, on a shop already running:** upload, then run
+> `supabase-monitor.sql` once (43 in the list above), pasted from the chat.
+> The hardening is not run again, and nothing is set in Netlify. Then, in
+> the admin, **Infrastructure Health**: alerts start switched off; tick
+> "Send alerts", save, and press "Send a test alert". And set up the outside
+> monitor, the one that can tell you the whole site is down ("Monitoring,
+> alerts and the site is down", below).
 >
 > **Build 94, on a shop already running:** upload, then run
 > `supabase-limits.sql` once (42 in the list above), pasted from the chat.
@@ -168,6 +179,7 @@ You will do five short steps. It takes about 10 minutes.
 > |---|---|---|---|
 > | `SUPABASE_SERVICE_ROLE_KEY` | **yes** | This website's Supabase **service_role** key (secret: Project Settings › API) | every function that writes: orders, payments, staff logins, sign-up, email, rewards, the newsletter, the product pulse, the nightly clean-up |
 > | `WEB_SUPABASE_SERVICE_KEY` | no | The older name for the same key; either one is enough | the same |
+> | `SUPABASE_SECRET_KEY` | only when moving to Supabase's newer keys (KEYS.md, part 3) | Supabase's newer **secret** key (`sb_secret_…`, Settings › API Keys). When it holds one, it is used in place of the two above; anything else in it is ignored, and Infrastructure Health says so (build 95) | the same |
 > | `WEB_SUPABASE_URL`, `WEB_SUPABASE_ANON_KEY` | only if the build log says the functions cannot read `config.js` | This website's Supabase address and public key | every function (`_seo-data.js`); the build step |
 > | `SITE_SUPABASE_URL`, `SITE_SUPABASE_ANON_KEY` | no | Older names for the two above | every function |
 > | `POS_REWARDS_KEY` | for Vaultique Rewards | The platform's rewards door's own key (its `tools/vbp-rewards-door.sql`) | `rewards.js`, `rewards-check.js` |
@@ -622,7 +634,9 @@ Two more steps in the same build, each in `tools/build-site.cjs`:
 `https://YOUR-SITE/api/health` answers anybody with one word: `"working"`
 (this server answers, its service key is set, and the database answered just
 now) or `"not working"`, with the build and whether the deploy checks are on.
-Nothing else. Signed in as an administrator, the admin can be told more:
+From build 95 it adds whether the monitor itself has run in the last 45
+minutes: `"monitor":"on time"`, `"late"`, or `"not set up"` before
+`supabase-monitor.sql` and its first run. Nothing else. Signed in as an administrator, the admin can be told more:
 which SQL files the database has had, every Netlify setting set or not (never
 its value), and whether online payment can really start. The admin shows
 these from build 89; `node tools/live-check.cjs https://YOUR-SITE` reads the
@@ -2114,6 +2128,7 @@ On the **Secrets** tab, *New repository secret*, one by one:
 |---|---|
 | `BACKUP_DB_URL` | Supabase › the website's project › *Connect* › **Session pooler**: the address beginning `postgresql://postgres.`, with `[YOUR-PASSWORD]` replaced by the database password (Project Settings › Database; if nobody has it, *Reset database password* there: the website itself never uses it) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase › Project Settings › API › `service_role` (the same as in Netlify) |
+| `SUPABASE_SECRET_KEY` | only after the move to Supabase's newer keys (KEYS.md, part 3): the same `sb_secret_…` key as in Netlify. When set, the backup uses it in place of the one above |
 | `BACKUP_S3_ENDPOINT` | `https://` and the bucket's Endpoint: `https://s3.eu-central-003.backblazeb2.com` |
 | `BACKUP_S3_REGION` | the region: `eu-central-003` |
 | `BACKUP_S3_BUCKET` | the bucket's name |
@@ -2276,7 +2291,7 @@ all connections together. **New** marks the limits this build adds.
 | **Checking a payment**: the page that waits for it (`pay-status`) | 120 a minute per connection | **new** |
 | **Checking a payment**: Cancel payment | 20 in 10 minutes per connection | **new** |
 | **Checking a payment**: Lenco's notices (`lenco-webhook`) | unsigned calls: 30 in 10 minutes per connection, and past that not even counted; Lenco's own signed calls: never limited | **new** (counted since 88) |
-| **Checking a payment**: Flutterwave's notices (`pay-webhook`) | the hash is checked first; a wrong hash costs one write. Not limited: Flutterwave is left exactly as it is in this phase | unchanged |
+| **Checking a payment**: Flutterwave's notices (`pay-webhook`) | the wrong secret hash: 30 in 10 minutes per connection, and past that not even counted (build 95, D13; until then each cost one write, with no limit); Flutterwave's own notices, with the right hash: never limited. Nothing else of Flutterwave changed | **new** (95) |
 | **Checking a payment**: Test the keys (administrators) | 20 an hour per connection | **new** |
 | **Refunds** (`pay-refund`) | only with the platform's door key; without it, refused before anything is read | already |
 | **Refunds**: the platform's doors into the website | 2,000 reads and 600 writes an hour, and only with the door's key | already |
@@ -2298,6 +2313,9 @@ all connections together. **New** marks the limits this build adds.
 | the payment check-up, order progress, the fraud watch, the staff sign-in watch | at most once in 5 minutes (each runs every 15) | **new** |
 | product alerts | at most once in 10 minutes (every 30) | **new** |
 | the clear-out of old records (`site-prune`) | at most once an hour (once a day) | **new** |
+| the monitor (`monitor`) | at most once in 5 minutes (every 15) | **new** (95) |
+| **Infrastructure Health**: Send a test alert (`monitor-test`) | the owner, or a role with Settings ticked; 5 an hour per connection | **new** (95) |
+| **Infrastructure Health**: Check Supabase's keys (`supabase-keys`) | the owner, or a role with Settings ticked; 6 an hour per connection | **new** (95, D12) |
 | **The admin's own doors** (sending email, users, releasing a held order, after a restore, the health check's details) | an administrator's sign-in, and for some the owner's with two factor; test emails 10 an hour, welcome emails 60 an hour | already |
 | The phone buzz (`chat-push`) | only with the database's own secret | already |
 | The sitemap, robots.txt, the app manifest, the sharing picture | kept by Netlify's cache, nothing written | — |
@@ -2416,6 +2434,168 @@ a pull request for each.
   and the checks to make by hand once it is run.
 - **`SECURITY-REVIEW.md`**: your brief's §3.3, item by item, with the four
   faults found in the code and fixed, and what keeps each checked.
+
+### Monitoring, alerts and the site is down (build 95)
+
+`supabase-monitor.sql` (43 in the list at the top). Nothing to set in
+Netlify. Alerts start switched off: until you switch them on, the monitor
+only watches and writes down what it finds.
+
+#### Infrastructure Health
+
+Admin › **Infrastructure Health** (the owner, or a role with Settings
+ticked) shows on one page whether the shop's machinery works:
+
+- **What is wrong now**: each problem the last check found, critical or a
+  warning, since when, and whether it was sent; below it, what was put right
+  in the last seven days.
+- **The website and its database**: answering or not, how fast the database
+  answered, which SQL files have been run, the checks before each deploy, the
+  security policy; and **Supabase's keys**: which kind the pages and the
+  server use (the legacy pair, or Supabase's newer keys), and **Check
+  Supabase's keys**, six questions to Supabase with the keys in use (D12;
+  KEYS.md, part 3).
+- **Payment gateways**: Lenco and Flutterwave, each shown twice, kept apart:
+  *as the gateway reports it* (its answer when the monitor asks, about once an
+  hour: the same question as "Check the keys with Lenco" in Settings ›
+  Payments, about a payment that does not exist, with the shop's own key, so
+  nobody is charged), and *what the website measured* (the last notice from
+  the gateway, calls refused for a missing or wrong signature, the last error).
+  The payment check-up's last run is under them.
+- **The platform link**: when the product pulse last read the platform, and
+  whether it is failing.
+- **Email**: set up or not, when an email last went, the last failure and why.
+- **Scheduled jobs**: all eight, each with its schedule, its last run, how
+  long it took, and on time, late, failing or not run yet; then the last
+  failed runs and their reasons.
+- **Backups and the drill**: the last copy and whether it checked out, the
+  last drill, and whether one is due.
+- **Security, the last seven days**: counts only (staff sign-ins and those
+  from a new device or place, the fraud check's high scores and holds, refused
+  webhook calls, payment notices not processed, security policy reports). The
+  details stay where they were.
+- **The slowest database requests**: from Supabase's own statistics
+  (`pg_stat_statements`), the kinds of request that take longest on average.
+  The values in them are placeholders (`$1`), never a customer's details. If
+  the statistics are switched off on the project, the page says so.
+- **Alerts**: the settings below, and **Send a test alert**.
+
+#### The monitor
+
+`netlify/functions/monitor.js` runs every fifteen minutes (about 2,900 runs
+a month). Each run:
+
+1. reads what every scheduled job recorded (from this build, each records
+   every run: when, how long, worked or failed, and why);
+2. reads what the website measured: the payment webhooks' record, the email
+   record, the backups' record, the errors;
+3. asks each payment gateway that is switched on, in the mode the shop is in,
+   about once an hour (above);
+4. writes down each problem, marks as put right those that have cleared, and
+   sends what is due (below).
+
+It reads, and writes only its own record. **Nothing updates or changes the
+live shop by itself**: no setting, price, product, order or payment is
+changed by the monitor or by anything in this build. It tells; a person
+decides.
+
+#### What raises an alert
+
+| Problem | Critical | Warning |
+|---|---|---|
+| A scheduled job has not run | 20 minutes late for the product pulse (every 5); 45 for the jobs that run every 15; 90 for product alerts (every 30); 26 hours for the nightly tidy-up | |
+| A scheduled job failed | 3 runs in a row | 1 or 2 |
+| The payment check-up failing | 3 times in a row | 1 or 2 |
+| The platform link broken | the product pulse could not read the platform 3 times in a row | 1 or 2 |
+| Lenco's webhook refusing calls (unsigned or wrongly signed) | 3 or more in an hour, and none signed by Lenco since | fewer, or Lenco's own still arriving |
+| Flutterwave's webhook: the wrong secret hash | in 2 or more quarter-hours of the last hour, and none with the right one since | once |
+| Lenco's notices not processed | 3 or more in an hour | 1 or 2 |
+| A gateway's error | | Lenco answered with an error in the last hour |
+| A gateway, asked | refused the shop's key; not answering two hours running | not answering once; switched on without its key in Netlify |
+| Email failing | 2 in a row (within a day) | 1 in the last hour; alerts by email while email is not set up |
+| Errors climbing | 5 or more in an hour, and three times the usual hour | |
+| A backup failed | the last copy did not check out | |
+| A backup late | no copy for more than five hours | |
+| A drill due | | none in three months |
+| Slow requests | | a kind of request taking a second or more on average |
+
+A **critical** problem is sent at once, by email and to the owner's phone,
+and again after the quiet time (six hours unless you change it) while it
+lasts; a warning that becomes critical is sent at once. **Warnings** are not
+sent one by one: they go in the **daily summary**, an email sent once a day
+from seven in the morning (Lusaka), and only when there is something in it.
+The monitor cannot report its own silence, so the outside monitor (below)
+watches for that.
+
+#### Switching the alerts on
+
+1. Admin › Settings › **Notifications** set up, and "Send a test email"
+   working: the alerts' emails go the same way as the shop's.
+2. For the phone: on the owner's phone, open the admin, **Live Chats**, press
+   **Notify me here** and allow notifications (the same as for new chats).
+3. Admin › **Infrastructure Health** › Alerts: tick **Send alerts**. Emails
+   go to the owner's address unless you enter others (up to five). Press
+   **Save**.
+4. Press **Send a test alert**. It says whether the email and the phone each
+   took it; check both arrived.
+
+To stop them: untick **Send alerts** and save. The monitor goes on watching
+and the page goes on showing what it finds; nothing is sent. To stop the
+monitor itself, publish the previous deploy (Netlify › Deploys, "Publish
+deploy").
+
+#### The site is down: an outside monitor
+
+Nothing inside the website can tell you the whole website is down, so one
+check has to come from outside. A free outside monitor does it. These steps
+are for **UptimeRobot**; any monitor that can look for a word on a page works
+the same way (Better Stack's free plan is another). When you sign up, read
+the free plan's terms: the shop is a business.
+
+1. Sign up at uptimerobot.com with the owner's email.
+2. **New monitor**, type **Keyword**. URL: `https://YOUR-SITE/api/health`.
+   Keyword: `"status":"working"` (with the quotation marks). Alert when the
+   keyword **does not exist**. Interval: 5 minutes. Name: Vaultique website.
+3. **New monitor**, type **HTTP(s)**. URL: `https://YOUR-SITE/` (the shop
+   itself). Interval: 5 minutes. Name: Vaultique shop.
+4. Once the monitor has run (fifteen minutes after `supabase-monitor.sql` and
+   the deploy), one more: type **Keyword**, URL `https://YOUR-SITE/api/health`,
+   keyword `"monitor":"on time"`, alert when it **does not exist**, interval
+   5 minutes. Name: Vaultique monitor. It tells you if the monitor itself
+   stops, which nothing inside can.
+5. Alert contacts: the owner's email. For the phone as well, install
+   UptimeRobot's phone app and sign in with the same account (check what your
+   plan includes).
+
+The first fails when the database does not answer or the service key is
+missing; the second when the shop does not load; the third when the monitor
+has not run for 45 minutes. The health check answers anybody with those few
+words only, and keeps its answer for 30 seconds, so a monitor asking every
+five minutes costs the database almost nothing.
+
+#### What is kept, and for how long
+
+| Record | Kept | Removed by |
+|---|---|---|
+| Each job's runs (`job_runs`, new) | 14 days | the monitor |
+| Problems put right (`monitor_alerts`, new) | 90 days | the monitor |
+| Problems not yet put right | until put right | |
+| Each job's last run (`job_health`, new) | one row for each job | |
+| Visits (`site_events`) | 400 days | the nightly tidy-up |
+| Staff sign-ins | 180 days | the staff sign-in watch |
+| Security policy reports | 7 days | the reports' own count |
+| The counters behind the limits | 2 days | the nightly tidy-up |
+| Orders, payments, refunds, the payment notices' record, the sealed record, the backups' record | always | never removed |
+
+#### What looks after itself, and what does not
+
+- **By itself**: the checks every fifteen minutes; each job's record; the
+  records above removed when their time is up; the backups every two hours
+  once set up; the gateways asked about once an hour; the nightly tidy-up.
+- **Never by itself**: changes to the website's code or its packages
+  (Dependabot proposes, you decide: "Limits, the security policy and the proof
+  of privacy"), settings, prices, payments, refunds, restoring a backup. The
+  drill every three months is yours (RECOVERY.md, "The drill").
 
 ### Settings > Pricing & Tax
 

@@ -422,7 +422,8 @@ async function requestEmails(late, fresh) {
 }
 
 // BUILD 94 · at most once in 5 minutes, however it is reached (_limits.js).
-exports.handler = async function () {
+// BUILD 95 · each run recorded: when, how long, worked or not (_monitor.js).
+exports.handler = require('./_monitor').recorded('order-progress', async function () {
   try {
     if (await require('./_limits').tooSoon('order-progress')) {
       return { statusCode: 200, body: JSON.stringify({ skipped: 'ran less than 5 minutes ago' }) };
@@ -431,7 +432,7 @@ exports.handler = async function () {
   } catch (e) {
     return { statusCode: 500, body: JSON.stringify({ error: String((e && e.message) || e).slice(0, 200) }) };
   }
-};
+});
 /* The shop's way of writing an amount, as the page writes it. */
 async function moneyFn() {
   try {

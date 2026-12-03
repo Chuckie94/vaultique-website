@@ -1,8 +1,10 @@
 # Changing a key
 
 Build 94. The steps for each key the website holds, in the order of the
-brief (§3.5): Lenco's tokens, Flutterwave, the service key, the platform's
-door keys, the email password, and the backups' storage key and backup key.
+brief (§3.5): Lenco's tokens, Flutterwave, the website's Supabase keys, the
+platform's door keys, the email password, and the backups' storage key and
+backup key. Part 3 was rewritten in build 95 (D12): the website now works
+with Supabase's newer keys, which change one at a time.
 
 **Nothing here is to be done now.** Each part is for the day its key has to
 change. The values of keys are never written in this file, or in any file
@@ -44,7 +46,9 @@ in the repository.
 | Lenco's public key | Netlify `LENCO_PUBLIC_KEY_LIVE`; `_TEST` | the same page | Lenco's card window | a payment window opens |
 | Flutterwave's secret keys | Netlify `FLW_SECRET_KEY_LIVE`; `_TEST` | Flutterwave › Settings › API keys | Flutterwave payments starting | *Check the keys with Flutterwave* |
 | Flutterwave's webhook hash | Netlify `FLW_WEBHOOK_HASH`, and Flutterwave › Settings › Webhooks | you | Flutterwave's notices (none is lost) | the next payment confirmed within a minute |
-| The service key | Netlify `SUPABASE_SERVICE_ROLE_KEY`; GitHub secret of the same name | Supabase | see part 3 | the health check |
+| The secret key (after the move to the newer keys) | Netlify `SUPABASE_SECRET_KEY`; GitHub secret of the same name | Supabase › Settings › API Keys | nothing | Admin › Infrastructure Health › *Check Supabase's keys* |
+| The legacy service key (until the move) | Netlify `SUPABASE_SERVICE_ROLE_KEY`; GitHub secret of the same name | Supabase | see part 3: changed only with the anon key | the same |
+| The public key (publishable, or the legacy anon) | `config.js` (`SUPABASE_ANON_KEY`); the platform's setting | Supabase › Settings › API Keys | nothing, if done as part 3 says | the same |
 | The orders door key | the platform's Netlify `VBP_WEB_ORDERS_KEY` (the website's database keeps only its fingerprint) | the SQL in part 4 | the till's Online Orders, refunds started at the till | Online Orders lists the website's orders |
 | The rewards door key | the website's Netlify `POS_REWARDS_KEY` (the platform's database keeps its fingerprint) | the platform's SQL | points in accounts and at checkout | /api/rewards-check |
 | The email password | Admin › Settings › Notifications, and Supabase › Authentication › Emails › SMTP Settings | the mail service (Amazon SES) | emails | *Send a test email*, and a password-reset email |
@@ -130,56 +134,142 @@ paste the phrase into both again.
 
 ---
 
-## 3. The website's service key
+## 3. The website's Supabase keys
 
-**What it is.** The key the website's functions use to read and write the
-database past its row rules: orders, payments, refunds, email. GitHub's
-backups use it too, for the pictures and the record. It is kept in Netlify
-(`SUPABASE_SERVICE_ROLE_KEY`, or the older name `WEB_SUPABASE_SERVICE_KEY`)
-and in GitHub (secret `SUPABASE_SERVICE_ROLE_KEY`). It is never in
-`config.js` or the browser: a deploy stops if it would be published.
+**What they are.** Two keys reach the website's database.
 
-**Why it is not a five-minute change today.** The website uses Supabase's
-*legacy* keys: the public `anon` key in `config.js`, and the secret
-`service_role` key in Netlify. Supabase signs both with one project secret,
-so neither can be replaced on its own; Supabase's documentation says the two
-"must be rotated simultaneously", that active users are signed out, and
-that it means downtime.
+- **The public key**, in `config.js` (the setting named
+  `SUPABASE_ANON_KEY`): every page uses it. It is meant to be seen; the
+  database's row rules decide what it may do. The platform holds it too, to
+  reach the website's door (its notes name the setting).
+- **The secret key**, in Netlify: the website's functions use it to read
+  and write past the row rules (orders, payments, refunds, email), and
+  GitHub's backups use it for the pictures and the record. It is never in
+  `config.js` or the browser: a deploy stops if it would be published.
 
-Supabase's answer is its newer keys (Supabase › Settings › **API Keys**): a
-*publishable* key in place of `anon`, a *secret* key (it starts
-`sb_secret_`) in place of `service_role`, each of which can be made and
-deleted on its own. **Do not put a newer key into Netlify yet.** Supabase's
-documentation says to send them in the `apikey` header only, because
-anything that tries to read one as a JWT fails, and the website's functions
-also send the key as `Authorization: Bearer`. The move to the newer keys is
-proposed for a coming build (PLAN-WEBSITE-ENTERPRISE-UPGRADE-13.md), tested
-against a Supabase project; after it, this part becomes as short as part 1.
+**Two kinds of key.** The website started on Supabase's *legacy* pair: the
+`anon` key (public) and the `service_role` key (secret, Netlify
+`SUPABASE_SERVICE_ROLE_KEY`, or the older name `WEB_SUPABASE_SERVICE_KEY`).
+Supabase signs both with one project secret, so they can only be changed
+together, which signs everybody out and leaves the shop unreachable for
+some minutes. Supabase's *newer* keys (Supabase › Settings › **API Keys**)
+are a **publishable** key (`sb_publishable_…`) in place of `anon` and a
+**secret** key (`sb_secret_…`) in place of `service_role`. Each is made and
+deleted on its own, with nothing going down. Both kinds work at the same
+time until the legacy pair is switched off in Supabase, and switching it
+off can be undone there.
 
-**Until then, if the service key may have been seen:**
-1. Supabase › Authentication › Users: sign out anyone you do not recognise;
-   Admin › Fraud & Risk › the sealed record: what changed, and when
-   (RECOVERY.md, case 5).
-2. Decide with the person who builds the website:
-   - **the move to the newer keys** first (hours of work, then the old
-     pair is switched off in Supabase › Settings › API Keys with nothing
-     going down), or
-   - **the legacy pair changed together**, if Supabase still offers it
-     for this project (Settings › JWT Keys). Then, in this order: put the
-     new `service_role` key into Netlify (`SUPABASE_SERVICE_ROLE_KEY`, no
-     deploy yet) and GitHub (the secret of the same name); put the new
-     `anon` key into `config.js` in the repository (GitHub › config.js ›
-     edit › commit), which starts a deploy with both; give the platform
-     the new public key too, because it reaches the website's door with it
-     (its notes name the setting). Everybody, staff and customers, signs
-     in again. The shop is unreachable from the change until that deploy
-     is published.
-3. Check: `https://YOUR-SITE/.netlify/functions/health`, then
-   `node tools/live-check.cjs https://YOUR-SITE`, then a test order.
+**From build 95 the website works with either kind.** It sends each key the
+way Supabase asks (a newer key on the `apikey` header only; a legacy key
+exactly as before), uses `SUPABASE_SECRET_KEY` in place of the legacy key
+whenever that holds a secret key, and Admin › **Infrastructure Health** ›
+*The website and its database* shows which kind is in use, with **Check
+Supabase's keys**: six questions to Supabase, with the keys in use and the
+way the website sends them (the server's records, staff sign-ins, the file
+store; the pages' settings, signing in, the live connection). It changes
+nothing and never shows a key.
 
-Not tried here: neither route has been run against the shop's Supabase
-project. Both are Supabase's own procedures as its documentation gives
-them.
+### The move to the newer keys (once)
+
+Nothing goes down at any step. Until step 8, each step is undone by putting
+the setting back.
+
+1. Supabase › Settings › **API Keys**. If there is a *Create new API keys*
+   button, press it: it adds a publishable key and a secret key beside the
+   legacy ones, which keep working. Leave the legacy keys as they are.
+2. Netlify › Site configuration › Environment variables › *Add a variable*:
+   `SUPABASE_SECRET_KEY`, the secret key (`sb_secret_…`), copied from
+   Supabase's page straight into Netlify (rule 3). Leave
+   `SUPABASE_SERVICE_ROLE_KEY` where it is. Deploy (rule 4).
+3. Admin › Infrastructure Health › *The website and its database*:
+   *Supabase's keys* says "one of each, while changing over", and the server
+   has "a secret key (sb_secret_…), from SUPABASE_SECRET_KEY". Press
+   **Check Supabase's keys**: 6 of 6.
+4. GitHub › the repository › `config.js` › edit (the pencil): after
+   `SUPABASE_ANON_KEY:`, replace the anon key with the publishable key
+   (`sb_publishable_…`), inside the same quotation marks. The name of the
+   setting stays. Commit; that starts a deploy. If Netlify has
+   `WEB_SUPABASE_ANON_KEY` set (it usually does not), put the publishable
+   key there too before the deploy.
+5. Once it is *Published*: Infrastructure Health says "Supabase's newer
+   keys"; **Check Supabase's keys**: 6 of 6. Then the shop itself, in a
+   private window: open a product, sign in to an account, add to the cart;
+   and in the admin, open Live Chats.
+6. The platform: put the website's publishable key where the platform
+   keeps the website's public key (its notes name the setting), and check
+   the till still lists the website's orders (Online Orders).
+7. GitHub › Settings › Secrets and variables › Actions › *New repository
+   secret*: `SUPABASE_SECRET_KEY`, the same secret key. Actions › **Backup**
+   › *Run workflow*: green.
+8. A week later, with Infrastructure Health showing nothing wrong:
+   Supabase › Settings › API Keys shows when each legacy key was last used.
+   When nothing has used them since step 6, deactivate the legacy keys
+   there (Supabase asks for exactly this check first). Press **Check
+   Supabase's keys** once more: 6 of 6.
+9. Netlify: delete `SUPABASE_SERVICE_ROLE_KEY` (and
+   `WEB_SUPABASE_SERVICE_KEY` if it is there), and the GitHub secret
+   `SUPABASE_SERVICE_ROLE_KEY`; deploy. Write the date in the table at the
+   end.
+
+**If a check is not 6 of 6**, go back (below) and send the person who
+builds the website the words the check gave: they say which question
+Supabase refused, never a key.
+
+**To go back.** Before step 8: put `config.js` back to the anon key, delete
+`SUPABASE_SECRET_KEY` in Netlify, deploy. After step 8: first reactivate
+the legacy keys in Supabase › Settings › API Keys, then the same.
+
+**What the change touches:**
+- Customers and staff stay signed in throughout.
+- Unsubscribe links in emails sent before the change keep working while
+  `SUPABASE_SERVICE_ROLE_KEY` is still in Netlify: they are checked against
+  both keys. After step 9, such a link opens the page that asks for the
+  email address, which stops the emails just the same.
+- A rewards code asked for in the minutes around step 2 may have to be
+  asked for again (a code lasts ten minutes).
+- The limit on new accounts from one connection starts counting afresh at
+  step 2.
+- The database's own calls to the website (the chat's phone
+  notifications) use their own secret, not a Supabase key: unchanged.
+- With the publishable key, the visit counter's goodbye as a page closes
+  goes only by its second way, which carries the key in a header, because
+  Supabase reads the newer keys from a header, not from a web address. If a
+  browser does not finish it as the page closes, the visit leaves
+  Analytics' live count within a minute, as it always has when a goodbye is
+  missed. Visits and orders are counted as before.
+
+### After the move: changing the secret key
+
+When it may have been seen, or once a year. Ten minutes; nothing goes down.
+
+1. Supabase › Settings › API Keys › create a new secret key (name it
+   `website`).
+2. Netlify `SUPABASE_SECRET_KEY`: the new key. Deploy. GitHub secret
+   `SUPABASE_SECRET_KEY`: the new key.
+3. Infrastructure Health › **Check Supabase's keys**: 6 of 6. Actions ›
+   Backup › *Run workflow*: green.
+4. Supabase › API Keys: delete the old secret key. It stops working at
+   once.
+
+The publishable key is public, so it changes only if Supabase asks: a new
+one in `config.js` and the platform's setting, as in steps 4 to 6 above,
+then the old one deleted.
+
+### If the legacy service key may have been seen (before the move)
+
+1. Supabase › Authentication › Users: sign out anyone you do not
+   recognise. Admin › Fraud & Risk › the sealed record: what changed, and
+   when (RECOVERY.md, case 5).
+2. Do the move above in one sitting, steps 1 to 7, and step 8 as soon as
+   step 7 is green, without the week's wait: deactivating the legacy keys
+   ends the one that was seen. Then step 9.
+
+**Tried here, not yet on the shop's project.** Every step above was run
+against a stand-in for Supabase that follows the rules Supabase writes down
+and its own command-line tool follows (`tests/supabase-keys.test.cjs`):
+both kinds of key, the change-over, the legacy keys switched off, the
+unsubscribe links, the deploy stopping a secret key. Steps 3, 5 and 8 are
+there to show it on the real project before anything is switched off.
 
 ---
 
@@ -309,9 +399,10 @@ never does).
 
 ## Other keys, for completeness
 
-- **`config.js`'s key** is the public `anon` key: it is meant to be in the
-  browser, and the database's row rules decide what it may do. It changes
-  only with the service key (part 3).
+- **`config.js`'s key** is the public key (the legacy `anon` key, or after
+  the move the publishable key): it is meant to be in the browser, and the
+  database's row rules decide what it may do. Part 3 says when and how it
+  changes.
 - **The notification keys** for the staff's phones are made by the
   owner's own browser the first time Live Chats opens, and kept in a
   private row (supabase-chat-phase7.sql; supabase-hardening.sql, section
@@ -333,7 +424,10 @@ Write the date (Lusaka) after each change. Never the key.
 | Flutterwave live key | | |
 | Flutterwave test key | | |
 | Flutterwave webhook hash | | |
-| Service key | | |
+| Supabase secret key (`SUPABASE_SECRET_KEY`) | | |
+| Supabase publishable key (`config.js`) | | |
+| Legacy keys deactivated in Supabase | | |
+| Legacy service key (before the move) | | |
 | Orders door key | | |
 | Rewards door key | | |
 | Email password | | |

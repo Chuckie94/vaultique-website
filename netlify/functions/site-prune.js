@@ -27,7 +27,7 @@
    where this shop was before this file existed. It says so in its log
    and does nothing else.
    ===================================================================== */
-const { readConfig, serviceKey } = require('./_seo-data');
+const { readConfig, serviceKey, keyHeaders } = require('./_seo-data');
 
 /* The website's service key, for the same reason as product-pulse.js:
    this is a role rather than a person, so there is no signed-in
@@ -48,7 +48,8 @@ function keepDays() {
 }
 
 // BUILD 94 · at most once an hour, however it is reached (_limits.js).
-exports.handler = async function () {
+// BUILD 95 · each run recorded: when, how long, worked or not (_monitor.js).
+exports.handler = require('./_monitor').recorded('site-prune', async function () {
   const ok = (msg, extra) => ({
     statusCode: 200,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
@@ -66,23 +67,19 @@ exports.handler = async function () {
      can act on from here, and the only cost of doing nothing is a table
      that goes on growing as it already was. */
   if (!url) return ok('no website Supabase configured; nothing to prune');
-  if (!key) return ok('SUPABASE_SERVICE_ROLE_KEY is not set; nothing is being pruned');
+  if (!key) return ok('SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY) is not set; nothing is being pruned');
 
   const days = keepDays();
   let res;
   try {
     res = await fetch(url + '/rest/v1/rpc/site_prune', {
       method: 'POST',
-      headers: {
-        apikey: key,
-        Authorization: 'Bearer ' + key,
-        'Content-Type': 'application/json'
-      },
+      headers: Object.assign(keyHeaders(key), { 'Content-Type': 'application/json' }),   // build 95 (D12)
       body: JSON.stringify({ p_days: days, p_tz: 'UTC' })
     });
   } catch (e) {
     console.error('[site-prune]', e.message);
-    return ok('the database could not be reached this time');
+    return ok('the database could not be reached this time', { fault: 'the database could not be reached' });
   }
 
   if (!res.ok) {
@@ -91,8 +88,9 @@ exports.handler = async function () {
        function, and that is the correct answer rather than a fault:
        there is nothing to prune because nothing is being recorded. */
     console.error('[site-prune] ' + res.status + ' ' + detail.slice(0, 200));
-    return ok('site_prune did not run', { status: res.status });
+    // BUILD 95 · not run because there is nothing to prune (404) is not a failure; anything else is.
+    return ok('site_prune did not run', res.status === 404 ? { status: res.status } : { status: res.status, fault: 'the database answered ' + res.status });
   }
 
   return ok('pruned', { keptDays: days });
-};
+});

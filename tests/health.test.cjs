@@ -16,6 +16,11 @@
      6. build 94: the SQL files of builds 88 to 94 are asked about too, and
         the security policy is said as the next deploy will write it
         (CSP_ENFORCE, with CSP_SCRIPTS = report outranking it).
+     7. build 95: anybody is also told whether the monitor runs on time (one
+        word, from one column of one row), so an outside monitor can watch
+        the job that sends the alerts; an administrator gets each scheduled
+        job, on time, late, failing or not run yet; supabase-monitor.sql is
+        asked about like the other files.
    =========================================================================== */
 'use strict';
 const http = require('http');
@@ -41,6 +46,8 @@ function reset() {
       /* build 94: the files of builds 88 to 94, the last not yet run */
       payment_webhooks: true, product_alerts: true, risk_cases: true, backup_runs: true, staff_signins: true, csp_reports: false },
     rpc: { pos_test_payment: true },
+    /* build 95: supabase-monitor.sql's job_health, null until it is run */
+    jobs: null,
     payments: { onlineEnabled: true, onlineMode: 'live', onlineCard: true, onlineMobile: true,
       /* build 88: Flutterwave takes payments only once switched on in its own
          setting (flwEnabled), as the shop will once its account is approved */
@@ -73,6 +80,14 @@ const server = http.createServer((req, res) => {
     const col = u.searchParams.get('select');
     if (u.searchParams.get('limit') !== '0') return send(400, { message: 'rows were asked for' });
     return STATE.cols[col] ? send(200, []) : send(400, { code: '42703', message: 'column does not exist' });
+  }
+  if (table === 'job_health') {
+    if (!STATE.jobs) return send(404, { code: 'PGRST205', message: 'Could not find the table' });
+    if (u.searchParams.get('limit') === '0') return send(200, []);
+    const only = (u.searchParams.get('job') || '').replace(/^eq\./, '');
+    const rows = STATE.jobs.filter((j) => !only || j.job === only);
+    const sel = u.searchParams.get('select');
+    return send(200, sel === 'last_at' ? rows.map((j) => ({ last_at: j.last_at })) : rows);
   }
   if (table in STATE.tables) {
     if (u.searchParams.get('limit') !== '0') return send(400, { message: 'rows were asked for' });
@@ -114,8 +129,10 @@ const server = http.createServer((req, res) => {
   is(r.code === 200 && r.body && r.body.status === 'working', 'the database answers: "working"', r.raw);
   is(r.body.build === BUILD && r.body.version === VERSION, 'the build and version, from assets/version.js (' + BUILD + ', ' + VERSION + ')', r.raw);
   is(r.body.deployChecks === 'on', 'the deploy checks: on');
-  is(Object.keys(r.body).sort().join(',') === 'at,build,deployChecks,status,version',
-     'nothing else: no settings, no SQL, no payments, no database details', Object.keys(r.body).join(','));
+  is(Object.keys(r.body).sort().join(',') === 'at,build,deployChecks,monitor,status,version',
+     'nothing else: no settings, no SQL, no payments, no database details (build 95 adds one word: the monitor on time or not)',
+     Object.keys(r.body).join(','));
+  is(r.body.monitor === 'not set up', 'the monitor: "not set up" before supabase-monitor.sql', r.body.monitor);
   is(clean(r.raw), 'no value of any setting in it');
   is(/no-store/.test(r.headers['Cache-Control'] || ''), 'never kept by a browser or the network in between');
   is(ASKED.every((a) => a.path !== '/rest/v1/rpc/is_admin'), 'nobody signed in: the database is not even asked who they are');
@@ -169,8 +186,9 @@ const server = http.createServer((req, res) => {
   STATE.tables.csp_reports = true;
   r85 = await call('ADMIN-TOKEN');
   is((r85.body.sql || []).filter((f) => f.file === 'supabase-limits.sql')[0].run === true, 'and once its table is there, run');
-  is((r85.body.sql || []).map((f) => f.build).join(',') === '83,80,80,80,81,83,85,87,88,89,90,91,92,93,94',
-     'every file from build 80 to 94, each with its build', (r85.body.sql || []).map((f) => f.build).join(','));
+  is((r85.body.sql || []).map((f) => f.build).join(',') === '83,80,80,80,81,83,85,87,88,89,90,91,92,93,94,95',
+     'every file from build 80 to 95, each with its build', (r85.body.sql || []).map((f) => f.build).join(','));
+  is((r85.body.sql || []).filter((f) => f.file === 'supabase-monitor.sql')[0].run === false, 'build 95\'s monitor: not run, said as such');
   const FILES = /orders|payment_events|refunds|chat_reply_push|payment_webhooks|product_alerts|risk_cases|backup_runs|staff_signins|csp_reports/;
   is(ASKED.filter((a) => FILES.test(a.path)).every((a) => /limit=0/.test(a.q)),
      'every file is asked about with no rows: nothing is read');
@@ -192,7 +210,43 @@ const server = http.createServer((req, res) => {
   r = await call('ADMIN-TOKEN');
   is(r.body.payments.online === false && r.body.payments.ready === false, 'switched off: not ready');
   is(clean(r.raw), 'no value of any setting in an administrator\'s answer either');
-  is(d.jobs === 'recorded from build 95', 'the scheduled jobs: said to come with build 95 (the monitoring build), not guessed');
+  is(d.jobs && d.jobs.known === false && /supabase-monitor\.sql has not been run/.test(d.jobs.why || ''),
+     'the scheduled jobs, before supabase-monitor.sql: said not to be recorded yet, not guessed', JSON.stringify(d.jobs));
+
+  console.log('\nBuild 95: the jobs, and the monitor\'s own timing');
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+  STATE.jobs = [
+    { job: 'monitor', first_at: ago(600), last_at: ago(4), last_ok_at: ago(4), last_result: 'ok', fails_in_row: 0, runs: 40, fails: 0 },
+    { job: 'pay-reconcile', first_at: ago(600), last_at: ago(8), last_ok_at: ago(38), last_fail_at: ago(8), last_result: 'failed',
+      last_detail: 'database: 503', fails_in_row: 2, runs: 40, fails: 2 },
+    { job: 'product-pulse', first_at: ago(600), last_at: ago(70), last_ok_at: ago(70), last_result: 'ok', fails_in_row: 0, runs: 100, fails: 0 },
+    { job: 'staff-watch', first_at: ago(600), last_at: ago(3), last_ok_at: ago(3), last_result: 'ok', fails_in_row: 0, runs: 40, fails: 0 },
+  ];
+  r = await call('ADMIN-TOKEN');
+  const J = {};
+  ((r.body.jobs && r.body.jobs.list) || []).forEach((j) => { J[j.job] = j; });
+  is(r.body.jobs && r.body.jobs.known === true && Object.keys(J).length === 8, 'every scheduled job listed, the monitor among them (8)',
+     JSON.stringify(r.body.jobs).slice(0, 300));
+  is(J['staff-watch'].state === 'on time' && J.monitor.state === 'on time', 'a job that ran 3 minutes ago: on time');
+  is(J['pay-reconcile'].state === 'failing' && J['pay-reconcile'].failsInRow === 2 && J['pay-reconcile'].lastDetail === 'database: 503',
+     'one whose last two runs failed: failing, with why');
+  is(J['product-pulse'].state === 'late', 'the product pulse (every 5 minutes) last run 70 minutes ago: late');
+  is(J['order-progress'].state === 'late', 'a job never seen in the ten hours since the monitoring began: late');
+  is(J['site-prune'].state === 'not yet', 'the nightly tidy-up, not seen in ten hours: not run yet, not late');
+  r = await call();
+  is(r.body.monitor === 'on time', 'anybody: the monitor ran 4 minutes ago, "on time"', r.body.monitor);
+  is(ASKED.filter((a) => /job_health/.test(a.path)).slice(-1).every((a) => /job=eq\.monitor/.test(a.q) && /select=last_at/.test(a.q)
+     && a.key === 'SENTINEL-SERVICE-KEY-123'), 'read for that word: one column of the monitor\'s one row, with the service key');
+  STATE.jobs[0].last_at = ago(50);
+  r = await call();
+  is(r.body.monitor === 'late', 'and 50 minutes after its last run: "late", for the outside monitor to see', r.body.monitor);
+  r = await call('ADMIN-TOKEN');
+  is((r.body.sql || []).filter((f) => f.file === 'supabase-monitor.sql')[0].run === true, 'supabase-monitor.sql, once its table is there: run');
+  STATE.down = true;
+  r = await call();
+  is(r.body.status === 'not working' && r.body.monitor === 'not known', 'the database down: "not working", and the monitor not known');
+  STATE.down = false;
+  STATE.jobs = null;
 
   console.log('\nBuild 94: the security policy, as the next deploy will write it');
   delete process.env.CSP_ENFORCE;

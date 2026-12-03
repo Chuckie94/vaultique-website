@@ -79,11 +79,8 @@ function tempPassword() {
 
 function svc(site, serviceKey, urlPath, init) {
   return fetch(`${site.url}${urlPath}`, Object.assign({
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': 'application/json'
-    }
+    // BUILD 95 (D12): as Supabase asks for each kind of key (_seo-data.js).
+    headers: Object.assign(seo.keyHeaders(serviceKey), { 'Content-Type': 'application/json' })
   }, init || {}));
 }
 
@@ -179,12 +176,10 @@ exports.handler = async function (event) {
        above, so nothing this makes can promote anybody. */
     const put = await svc(site, serviceKey, '/rest/v1/admins', {
       method: 'POST',
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+      headers: Object.assign(seo.keyHeaders(serviceKey), {
         'Content-Type': 'application/json',
         Prefer: 'return=representation'
-      },
+      }),
       body: JSON.stringify({
         id: user.id, email, role, must_change_password: true
       })

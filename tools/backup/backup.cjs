@@ -62,7 +62,11 @@ function config(env) {
     s3: { endpoint: need('BACKUP_S3_ENDPOINT'), region: need('BACKUP_S3_REGION'), bucket: need('BACKUP_S3_BUCKET'),
           keyId: need('BACKUP_S3_KEY_ID'), secret: need('BACKUP_S3_SECRET') },
     supabaseUrl: String(env.WEB_SUPABASE_URL || env.SUPABASE_URL || '').trim().replace(/\/+$/, ''),
-    serviceKey: String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+    /* BUILD 95 (D12): Supabase's newer secret key (sb_secret_…), when the
+       GitHub secret SUPABASE_SECRET_KEY holds one, in place of the legacy
+       service key; the same rule as the website's functions. */
+    serviceKey: (/^sb_secret_/.test(String(env.SUPABASE_SECRET_KEY || '').trim())
+      ? String(env.SUPABASE_SECRET_KEY).trim() : String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim()),
     scratchUrl: String(env.BACKUP_SCRATCH_URL || 'postgresql://postgres@localhost:5432/postgres').trim(),
     prefix: String(env.BACKUP_PG || '').trim(),
   };
@@ -160,10 +164,15 @@ function toLetGo(ids, ok, now) {
   });
 }
 
+/* BUILD 95 (D12) · As Supabase asks for each kind of key: a legacy key on
+   both headers, as before; a newer key (sb_secret_…) on apikey only. */
+function keyHeaders(key) {
+  return /^sb_(publishable|secret)_/.test(String(key || '')) ? { apikey: key } : { apikey: key, Authorization: 'Bearer ' + key };
+}
+
 /* ---------------------------------------------------------- 5. the pictures */
 async function supa(cfg, method, p, body) {
-  const res = await fetch(cfg.supabaseUrl + p, { method, headers: { apikey: cfg.serviceKey, Authorization: 'Bearer ' + cfg.serviceKey,
-                                                                    'Content-Type': 'application/json' },
+  const res = await fetch(cfg.supabaseUrl + p, { method, headers: Object.assign(keyHeaders(cfg.serviceKey), { 'Content-Type': 'application/json' }),
                                                  body: body === undefined ? undefined : JSON.stringify(body) });
   if (!res.ok) throw new Error('Supabase ' + p.split('?')[0] + ' answered ' + res.status);
   return res;
@@ -214,12 +223,11 @@ async function record(cfg, run) {
   if (!cfg.supabaseUrl || !cfg.serviceKey) return false;
   try {
     const res = await fetch(cfg.supabaseUrl + '/rest/v1/backup_runs', {
-      method: 'POST', headers: { apikey: cfg.serviceKey, Authorization: 'Bearer ' + cfg.serviceKey, 'Content-Type': 'application/json',
-                                 Prefer: 'return=minimal' },
+      method: 'POST', headers: Object.assign(keyHeaders(cfg.serviceKey), { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
       body: JSON.stringify(run) });
     // Half a year of runs is plenty: older lines go.
     await fetch(cfg.supabaseUrl + '/rest/v1/backup_runs?at=lt.' + encodeURIComponent(new Date(Date.now() - 183 * 86400000).toISOString()), {
-      method: 'DELETE', headers: { apikey: cfg.serviceKey, Authorization: 'Bearer ' + cfg.serviceKey, Prefer: 'return=minimal' } }).catch(() => {});
+      method: 'DELETE', headers: Object.assign(keyHeaders(cfg.serviceKey), { Prefer: 'return=minimal' }) }).catch(() => {});
     return res.ok;
   } catch (e) { return false; }
 }

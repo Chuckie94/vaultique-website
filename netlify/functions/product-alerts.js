@@ -167,7 +167,8 @@ async function run() {
 }
 
 // BUILD 94 · at most once in 10 minutes, however it is reached (_limits.js).
-exports.handler = async function () {
+// BUILD 95 · each run recorded: when, how long, worked or not (_monitor.js).
+exports.handler = require('./_monitor').recorded('product-alerts', async function () {
   try {
     if (await require('./_limits').tooSoon('product-alerts')) {
       return { statusCode: 200, body: JSON.stringify({ skipped: 'ran less than 10 minutes ago' }) };
@@ -176,5 +177,5 @@ exports.handler = async function () {
   } catch (e) {
     return { statusCode: 500, body: JSON.stringify({ error: String((e && e.message) || e).slice(0, 200) }) };
   }
-};
+});
 exports._internals = { run, dueNow, compose, alertsOn, MAX_EMAILS, KEEP_DAYS };

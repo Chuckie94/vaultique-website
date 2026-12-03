@@ -7,7 +7,7 @@
    ANYBODY gets one word and the build, nothing else:
 
      { "status": "working", "build": 84, "version": "1.54.0",
-       "deployChecks": "on", "at": "…" }
+       "deployChecks": "on", "monitor": "on time", "at": "…" }
 
      working      this server answers, its service key is set, and the
                   website's database answered just now.
@@ -15,6 +15,12 @@
      deployChecks "paused" while VBP_DEPLOY_GATE is set in Netlify, so a
                   deploy that went out without its checks never passes
                   quietly (tools/build-site.cjs, step 6).
+     monitor      (build 95) whether the monitor itself, the job that
+                  sends the alerts (monitor.js), has run in the last 45
+                  minutes: "on time" or "late", or "not set up" before
+                  supabase-monitor.sql and its first run. A job cannot
+                  report its own silence, so the outside monitor watches
+                  this word (SETUP.md, "The site is down").
 
    AN ADMINISTRATOR (signed in, the admin's token as Authorization:
    Bearer …, checked by the database's own is_admin) also gets:
@@ -32,7 +38,13 @@
      policy       the content security policy: "report-only", "scripts
                   enforced" (build 88's default) or "whole policy enforced"
                   (CSP_ENFORCE, build 94)
-     jobs         when each scheduled job last ran: recorded from build 95
+     jobs         (build 95) each scheduled job: when it last ran and
+                  worked, how many runs in a row have failed, and on time,
+                  late, failing or not run yet (_monitor.js's rules)
+     keys         (build 95, D12) which kind of Supabase key the website
+                  uses, the legacy pair or the newer keys, and the name of
+                  the Netlify setting the secret one comes from. NEVER A
+                  VALUE.
 
    It reads, and writes nothing. The public answer is kept for 30 seconds,
    so a flood of requests costs the database one read every 30 seconds.
@@ -41,7 +53,8 @@
 const fs = require('fs');
 const path = require('path');
 const P = require('./_pay');
-const { readConfig } = require('./_seo-data');
+const M = require('./_monitor');
+const { readConfig, serviceKeyFrom, secretKeySetting, keyKind } = require('./_seo-data');
 
 /* ---- which build this is: assets/version.js, as the admin reads it ---- */
 function versionPaths() {
@@ -93,6 +106,18 @@ async function askDatabase() {
   }
 }
 
+/* ---- the monitor's own timing, in one word (build 95) -------------------- */
+async function monitorWord(db) {
+  if (!db.answered) return 'not known';
+  try {
+    const r = await P.svc('GET', 'job_health?job=eq.monitor&select=last_at');
+    if (!r || !r[0]) return 'not set up';
+    return M.within(r[0].last_at, M.JOBS.monitor.late * 60000, Date.now()) ? 'on time' : 'late';
+  } catch (e) {
+    return /database: (404|400)/.test(String(e && e.message)) ? 'not set up' : 'not known';
+  }
+}
+
 let PUBLIC = null, PUBLIC_AT = 0;
 async function publicAnswer() {
   if (PUBLIC && Date.now() - PUBLIC_AT < 30000) return PUBLIC;
@@ -102,10 +127,24 @@ async function publicAnswer() {
     status: db.answered ? 'working' : 'not working',
     build: v.build, version: v.version,
     deployChecks: deployChecks(),
+    monitor: await monitorWord(db),
     at: new Date().toISOString(),
   };
   PUBLIC_AT = Date.now();
   return { answer: PUBLIC, db };
+}
+
+/* ---- each scheduled job, for an administrator (build 95) ----------------- */
+async function jobsList(db) {
+  if (!db.answered) return { known: false, why: 'the database did not answer' };
+  try {
+    const rows = await P.svc('GET', 'job_health?select=*');
+    return { known: true, list: M.jobStates(rows || [], Date.now()) };
+  } catch (e) {
+    return /database: (404|400)/.test(String(e && e.message))
+      ? { known: false, why: 'supabase-monitor.sql has not been run yet' }
+      : { known: false, why: 'the record of the jobs could not be read just now' };
+  }
 }
 
 /* ---- the SQL files, each by something only it makes -------------------- */
@@ -135,6 +174,8 @@ const LATER = [
     probe: 'staff_signins?select=id&limit=0' },
   { file: 'supabase-limits.sql',           build: 94, what: 'the limits, the security policy\'s reports and the privacy proof\'s fixes',
     probe: 'csp_reports?select=id&limit=0' },
+  { file: 'supabase-monitor.sql',          build: 95, what: 'the record of each job\'s runs, and the alerts',
+    probe: 'job_health?select=job&limit=0' },
 ];
 async function probe(q) {
   try { await P.svc('GET', q); return true; } catch (e) {
@@ -162,7 +203,10 @@ function settingsList() {
   const list = [
     { name: 'config.js (the website\'s Supabase address and public key)', set: !!(cfg.url && cfg.key), for: 'everything', needed: true },
     { name: 'SUPABASE_SERVICE_ROLE_KEY', set: !!P.serviceKey(), for: 'orders, payments, refunds, email', needed: true,
-      also: 'or WEB_SUPABASE_SERVICE_KEY' },
+      also: 'or WEB_SUPABASE_SERVICE_KEY, or Supabase\'s newer SUPABASE_SECRET_KEY' },
+    /* Build 95 (D12): Supabase's newer secret key, used in its place when set. */
+    { name: 'SUPABASE_SECRET_KEY', set: secretKeySetting().set,
+      for: 'Supabase\'s newer secret key (sb_secret_…), used in place of SUPABASE_SERVICE_ROLE_KEY when set (KEYS.md, part 3)' },
     { name: 'FLW_SECRET_KEY_TEST', set: has('FLW_SECRET_KEY_TEST'), for: 'online payment in Test mode' },
     { name: 'FLW_SECRET_KEY_LIVE', set: has('FLW_SECRET_KEY_LIVE'), for: 'online payment in Live mode' },
     { name: 'FLW_WEBHOOK_HASH', set: has('FLW_WEBHOOK_HASH'), for: 'Flutterwave telling the site a payment went through' },
@@ -196,6 +240,30 @@ function scriptsReportOnly() {
 }
 function wholeEnforced() {
   return /^(on|yes|true|1|all|enforce|enforced)$/i.test(String(process.env.CSP_ENFORCE || '').trim());
+}
+
+/* ---- which kind of Supabase key is in use (build 95, D12) -------------- */
+function keysInUse() {
+  const cfg = readConfig() || {};
+  const pub = keyKind(cfg.key);
+  const svcKind = keyKind(P.serviceKey());
+  const held = secretKeySetting();
+  const wrong = [];
+  if (held.set && !held.used) {
+    wrong.push('SUPABASE_SECRET_KEY holds ' + (held.kind === 'publishable' ? 'a publishable key' : 'something that is not a secret key') +
+               ', so it is not used: put the secret key (sb_secret_…) there, or delete it.');
+  }
+  if (svcKind === 'legacy anon' || svcKind === 'publishable') {
+    wrong.push('The service key in Netlify is a public key, so the server cannot do its work: put the secret one there.');
+  }
+  const newer = (k) => k === 'publishable' || k === 'secret';
+  return {
+    public: pub,
+    service: svcKind,
+    serviceFrom: serviceKeyFrom(),
+    pair: newer(pub) && newer(svcKind) ? 'newer' : (!newer(pub) && !newer(svcKind) ? 'legacy' : 'mixed'),
+    wrong,
+  };
 }
 
 async function payments() {
@@ -246,7 +314,8 @@ exports.handler = async function (event) {
        (step 9). CSP_SCRIPTS = report outranks it. As the next deploy will
        write it: a setting changed since the last deploy shows here first. */
     policy: scriptsReportOnly() ? 'report-only' : (wholeEnforced() ? 'whole policy enforced' : 'scripts enforced'),
-    jobs: 'recorded from build 95',      // the monitoring build (renumbered in build 94)
+    jobs: await jobsList(db),            // build 95
+    keys: keysInUse(),                   // build 95 (D12)
   });
 };
 

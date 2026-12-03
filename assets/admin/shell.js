@@ -242,6 +242,9 @@
   function may(what) {
     /* Rewards go with Orders: the points promised are on orders. */
     if (what === 'rewards') what = 'orders';
+    /* Infrastructure Health goes with Settings (build 95): the database
+       lets the same people read it (supabase-monitor.sql). */
+    if (what === 'health') what = 'settings';
     if (iAmOwner) return true;
     if (!perms) return true;         // question never answered: nothing is hidden
     return perms[what] === true;
@@ -796,7 +799,7 @@
   // ---------- navigation ----------
   // Routes are hash based: #/policies, #/settings, #/settings/general.
   // With no hash the admin opens on Products & Photos, as it always has.
-  var TABS = ['dashboard', 'analytics', 'products', 'orders', 'rewards', 'chats', 'reviews', 'subscribers', 'policies', 'settings', 'activity', 'risk'];
+  var TABS = ['dashboard', 'analytics', 'products', 'orders', 'rewards', 'chats', 'reviews', 'subscribers', 'policies', 'settings', 'activity', 'risk', 'health'];
   var pageCtx = null;
   var setIndexBuilt = false;
 
@@ -888,6 +891,7 @@
     if (which === 'rewards') renderPage('rewards', 'tab-rewards');
     if (which === 'activity') renderPage('activity', 'tab-activity');
     if (which === 'risk') renderPage('risk', 'tab-risk');             // build 91
+    if (which === 'health') renderPage('health', 'tab-health');       // build 95
     if (which === 'chats') renderPage('chats', 'tab-chats');
     if (which === 'settings') renderSettings(sub);
   }
@@ -895,6 +899,18 @@
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
     t.addEventListener('click', function () { navigate(t.getAttribute('data-tab'), ''); });
   });
+
+  /* BUILD 95 · An alert from the shop's monitor tapped while this panel is
+     already open: sw.js brings the window forward and names the page to
+     open (Infrastructure Health). Only a tab this person has. */
+  if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e && e.data;
+      if (!d || d.type !== 'admin-open' || !adminReady) return;
+      var m = /#\/([a-z-]+)/.exec(String(d.url || ''));
+      if (m && TABS.indexOf(m[1]) > -1 && may(m[1])) navigate(m[1], '');
+    });
+  }
 
   /* Somebody who only answers chats is shown only that. The tabs are
      removed rather than hidden: a hidden tab is one CSS rule away from

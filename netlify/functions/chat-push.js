@@ -30,7 +30,7 @@
    one of them.
    ===================================================================== */
 const crypto = require('crypto');
-const { readConfig, serviceKey: siteServiceKey } = require('./_seo-data');
+const { readConfig, serviceKey: siteServiceKey, keyHeaders } = require('./_seo-data');
 
 const TTL = 86400;                 // a day. Longer than any shift.
 const RECORD_SIZE = 4096;
@@ -54,11 +54,8 @@ function site() {
 
 function db(cfgUrl, serviceKey, path, init) {
   return fetch(`${cfgUrl}/rest/v1/${path}`, Object.assign({
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': 'application/json'
-    }
+    // BUILD 95 (D12): as Supabase asks for each kind of key (_seo-data.js).
+    headers: Object.assign(keyHeaders(serviceKey), { 'Content-Type': 'application/json' })
   }, init || {}));
 }
 
@@ -453,6 +450,40 @@ exports.handler = async function (event) {
 
   return json(200, await sendAll(s, serviceKey, 'chat_push', subs, payload, keys));
 };
+
+/* BUILD 95 · An alert from the shop's monitor (monitor.js, monitor-test.js),
+   to the owner's own devices: the ones where the owner pressed "Notify me
+   here" in Live Chats. The same keys, the same subscriptions and the
+   same rules as a customer's message; nothing is said about a customer.
+   { sent, dropped } or { sent: 0, why } in words for Infrastructure Health. */
+async function toOwners(payload) {
+  const s = site();
+  const serviceKey = siteServiceKey();
+  if (!s.url || !serviceKey) return { sent: 0, why: 'the website is not set up (no service key)' };
+  try {
+    const keysRes = await db(s.url, serviceKey, 'site_settings_private?key=eq.chat_push&select=data');
+    const keysRows = keysRes.ok ? await keysRes.json() : [];
+    const keys = (keysRows[0] && keysRows[0].data) || null;
+    if (!keys || !keys.vapidPrivate) return { sent: 0, why: 'phone notifications are not set up yet (Live Chats, the button “Notify me here”, on the phone)' };
+    const ownRes = await db(s.url, serviceKey, 'admins?role=eq.owner&select=id');
+    const owners = ownRes.ok ? await ownRes.json() : [];
+    if (!owners.length) return { sent: 0, why: 'no owner is recorded' };
+    const subsRes = await db(s.url, serviceKey, 'chat_push?select=id,endpoint,p256dh,auth,fails' +
+      `&person=in.(${owners.map((o) => encodeURIComponent(o.id)).join(',')})`);
+    const subs = subsRes.ok ? await subsRes.json() : [];
+    if (!subs.length) return { sent: 0, why: 'no device of the owner\'s has allowed notifications (Live Chats, the button “Notify me here”, on the phone)' };
+    const out = await sendAll(s, serviceKey, 'chat_push', subs, {
+      title: String(payload.title || 'Vaultique Boutique').slice(0, 120),
+      body: String(payload.body || '').slice(0, 240),
+      url: payload.url || '/admin.html#/health',
+      tag: payload.tag || 'monitor',
+    }, keys);
+    return out.sent ? out : Object.assign({ why: 'the push service did not take it' }, out);
+  } catch (e) {
+    return { sent: 0, why: 'the push could not be sent just now' };
+  }
+}
+exports.toOwners = toOwners;
 
 /* For the tests. Nothing else reads this. */
 exports._internals = { hkdf, encrypt, vapidHeader, label, b64u, unb64u, topicFor, pushAllowed };

@@ -115,6 +115,14 @@
 [functions."staff-watch"]
   schedule = "*/15 * * * *"
 
+# The monitor (netlify/functions/monitor.js, build 95): whether each job above
+# ran on time and worked, the payment gateways, the platform link, email, the
+# errors, the backups; and the alerts, by email and to the owner's phone, once
+# the owner switches them on (Admin > Infrastructure Health). About 2,900
+# invocations a month; before supabase-monitor.sql has been run, one quick read.
+[functions."monitor"]
+  schedule = "*/15 * * * *"
+
 # Pretty path so the storefront calls /api/products
 [[redirects]]
   from = "/api/products"
@@ -519,6 +527,13 @@
 # fixes. Hidden like the others.
 [[redirects]]
   from = "/supabase-limits.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+
+# Build 95: the record of each job's runs, and the alerts. Hidden like the others.
+[[redirects]]
+  from = "/supabase-monitor.sql"
   to = "/index.html"
   status = 404
   force = true

@@ -8,7 +8,10 @@
 
      1. each library file in assets/vendor/ is the one its README names:
         the sha256 written there. supabase-js runs inside the admin, which
-        holds full access to the database: a changed copy stops the deploy;
+        holds full access to the database: a changed copy stops the deploy.
+        And none has Windows line endings (build 95): Git on Windows changes
+        those as it commits, so GitHub and Netlify would hold another file
+        than the one named, and the deploy would stop (it did, in build 94);
      2. one copy of each library, at the version tests/package.json and its
         lock ask for, and every page that loads one names a file that is
         there. A Dependabot proposal for a newer version stays red here
@@ -93,6 +96,11 @@ for (const f of code) {
 }
 const stale = Object.keys(hashes).filter((k) => files.indexOf(k) < 0);
 is(stale.length === 0, 'every file README.txt names is there', 'named but missing: ' + stale.join(', '));
+const texts = files.filter((f) => !/\.(png|jpe?g|gif|webp|ico|woff2?|ttf|eot)$/i.test(f));
+const crlf = texts.filter((f) => fs.readFileSync(path.join(VENDOR, f)).indexOf(13) > -1);
+is(texts.length >= 5 && crlf.length === 0, 'none of its ' + texts.length + ' text files has Windows line endings, so Git on Windows commits each as it is',
+   'Windows line endings (CR LF) in: ' + crlf.join(', ') + '. Git on Windows (GitHub Desktop) makes them plain as it commits, so GitHub and Netlify ' +
+   'would hold another file and stop the deploy. Make them plain (LF), then write the new sha256 in README.txt.');
 
 console.log('\n2. One copy of each, at the version tests/package.json asks for');
 const pkg = json('tests/package.json') || {};

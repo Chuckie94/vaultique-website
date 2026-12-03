@@ -31,7 +31,7 @@
    ===================================================================== */
 'use strict';
 const P = require('./_pay');
-const { readConfig, settings } = require('./_seo-data');
+const { readConfig, settings, keyHeaders } = require('./_seo-data');
 
 function authBase() {
   const { url } = readConfig();
@@ -64,7 +64,7 @@ async function removeLogin(id) {
   const key = P.serviceKey();
   const res = await fetch(authBase() + '/admin/users/' + encodeURIComponent(id), {
     method: 'DELETE',
-    headers: { apikey: key, Authorization: 'Bearer ' + key, Accept: 'application/json' }
+    headers: Object.assign(keyHeaders(key), { Accept: 'application/json' })   // build 95 (D12)
   });
   // Gone already (a second press, two tabs): that is what was asked for.
   if (res.ok || res.status === 404) return true;

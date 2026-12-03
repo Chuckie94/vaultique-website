@@ -192,6 +192,17 @@ function address(value) {
   return String(value || '').trim().replace(/[\r\n<>]/g, '');
 }
 
+// BUILD 95 · The addresses in a "to" that may name several ("a@x, b@y"),
+// each cleaned as above; the same one twice is one; at most ten.
+function recipients(value) {
+  const out = [];
+  const seen = [];
+  String(value || '').split(/[,;]/).map(address).filter(Boolean).forEach((a) => {
+    if (seen.indexOf(a.toLowerCase()) < 0 && out.length < 10) { seen.push(a.toLowerCase()); out.push(a); }
+  });
+  return out;
+}
+
 function buildMessage(m) {
   const date = new Date().toUTCString();
   const from = m.senderName
@@ -199,7 +210,7 @@ function buildMessage(m) {
     : address(m.senderEmail);
   const lines = [
     `From: ${from}`,
-    `To: ${address(m.to)}`,
+    `To: ${recipients(m.to).join(', ')}`,
     `Subject: ${header(m.subject)}`,
     `Date: ${date}`,
     'MIME-Version: 1.0',
@@ -269,8 +280,20 @@ async function sendMail(cfg) {
     await send(`MAIL FROM:<${address(cfg.senderEmail)}>`);
     await expect([250], 'The sender address', 'sender');
 
-    await send(`RCPT TO:<${address(cfg.to)}>`);
-    await expect([250, 251], 'The recipient address', 'recipient');
+    // BUILD 95 · Several addresses (an alert to the owner and others, a
+    // sign-in alert to every owner) are told to the server one at a time,
+    // as SMTP requires: one RCPT TO each. Before, the whole list went in
+    // one, which a real mail server refuses, so nobody got the email. It
+    // goes to those the server accepts, and fails only if it accepts none.
+    const rcpts = recipients(cfg.to);
+    if (!rcpts.length) throw tagged(new Error('There is no address to send it to.'), 'recipient');
+    let accepted = 0, refusedFirst = null;
+    for (const r of rcpts) {
+      await send(`RCPT TO:<${r}>`);
+      try { await expect([250, 251], 'The recipient address', 'recipient'); accepted++; }
+      catch (e) { if (e.category !== 'recipient') throw e; refusedFirst = refusedFirst || e; }
+    }
+    if (!accepted) throw refusedFirst;
 
     await send('DATA');
     await expect([354], 'DATA', 'message');
@@ -315,10 +338,12 @@ async function sendStored(to, subject, text, extra) {
   try {
     await module.exports._internals.sendMail(Object.assign(M.accountConfig(a), extra || {},
       { to, subject, text: text + '\n\n' + (a.pub.signature || a.shop) }));
+    await M.noteMail(true);          // build 95: Infrastructure Health's email line
     return json(200, { sent: true });
   } catch (e) {
     const cat = category(e);
     console.error('[send-email] not sent (' + cat + '):', e && e.message);
+    await M.noteMail(false, M.failureWords(e));
     return json(200, { sent: false, reason: cat, error: SAYS[cat] });
   }
 }
@@ -423,4 +448,4 @@ exports.handler = async function (event) {
 
 // Exported for the tests, which drive the whole conversation against a
 // stand-in server rather than a real mailbox.
-module.exports._internals = { buildMessage, sendMail, header, replies, category, SAYS };
+module.exports._internals = { buildMessage, sendMail, header, replies, category, SAYS, recipients };

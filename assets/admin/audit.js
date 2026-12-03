@@ -30,9 +30,13 @@
   /* Settings categories whose values are private, and the individual
      fields elsewhere that are secret in their own right. Anything named
      here is recorded as "changed" with no before and no after. */
-  var PRIVATE_KEYS = ['payments', 'notifications', 'risk'];   // build 91: the fraud check's thresholds
+  var PRIVATE_KEYS = ['payments', 'notifications', 'risk',   // build 91: the fraud check's thresholds
+                      'monitor'];                             // build 95: who the alerts go to (Infrastructure Health)
+  /* BUILD 95 · previewKey: the maintenance-mode preview key (build 76),
+     kept with the private settings but, until now, written to the log in
+     full when it changed: its name matched none of the words below. */
   var SECRET_FIELDS = ['smtpPassword', 'password', 'secret', 'token', 'apiKey',
-                       'bankAccountNumber', 'bankBranchCode', 'mobileAccounts'];
+                       'bankAccountNumber', 'bankBranchCode', 'mobileAccounts', 'previewKey'];
 
   /* How each settings row is named where a person reads it. */
   var MODULES = {
@@ -52,7 +56,8 @@
     security: 'Settings · Security',
     roles: 'Settings · Users & Roles',
     system: 'Settings · System & Maintenance',
-    risk: 'Settings · Fraud & Risk'
+    risk: 'Settings · Fraud & Risk',
+    monitor: 'Infrastructure Health · Alerts'
   };
 
   function moduleFor(key) { return MODULES[key] || ('Settings · ' + key); }

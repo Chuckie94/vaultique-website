@@ -294,6 +294,11 @@ select 'script-src-elem', 'https://other.example/x.js', '/', 'privacy-proof' whe
 insert into public.chat_canned (title, body)
 select 'Privacy proof', 'A reply kept for the proof.' where not exists (select 1 from public.chat_canned);
 insert into public.backup_runs (kind, ok, checked) select 'copy', true, true where not exists (select 1 from public.backup_runs);
+-- Build 95: the jobs' record and the monitor's findings (supabase-monitor.sql).
+select public.job_note('pay-reconcile', 'ok', 'checked 0', 120) where not exists (select 1 from public.job_runs);
+insert into public.monitor_alerts (key, level, title, detail)
+select 'privacy-proof', 'warning', 'A finding kept for the proof', 'The shop''s own.'
+ where not exists (select 1 from public.monitor_alerts where key = 'privacy-proof' and resolved_at is null);
 insert into public.product_meta (sku) values ('BAG-001') on conflict do nothing;
 insert into public.site_content (id, data) select 1, '{}'::jsonb where not exists (select 1 from public.site_content);
 select public.audit_anchor() where not exists (select 1 from public.audit_anchors);
@@ -781,7 +786,7 @@ select pg_temp.pp_check(count(*) = 0, 'no function lets a visitor or Alice chang
 -- (O) are compared as reached or not, since earlier checks add their own.
 create temp table pp_expected (name text, who text, r text, a text, c text, d text);
 -- Reviewed for build 94, line by line (PRIVACY-PROOF.md says why each is
--- as it is). The letters: A Alice's rows, B Bob's, S the staff's, O others;
+-- as it is); build 95 added job_health, job_runs and monitor_alerts. The letters: A Alice's rows, B Bob's, S the staff's, O others;
 -- a capital for every row of that kind, a small letter for some, - none.
 --   table                       person     read     add      change   remove
 insert into pg_temp.pp_expected values
@@ -899,6 +904,26 @@ insert into pg_temp.pp_expected values
   ('gift_lists',              'chat',    '-',     '-',     '-',     '-'),
   ('gift_lists',              'clerk',   '-',     '-',     '-',     '-'),
   ('gift_lists',              'owner',   '-',     '-',     '-',     '-'),
+  -- Build 95 (supabase-monitor.sql): the owner, or a role with Settings
+  -- ticked, reads them; only the server writes them.
+  ('job_health',              'visitor', '-',     '-',     '-',     '-'),
+  ('job_health',              'A',       '-',     '-',     '-',     '-'),
+  ('job_health',              'B',       '-',     '-',     '-',     '-'),
+  ('job_health',              'chat',    '-',     '-',     '-',     '-'),
+  ('job_health',              'clerk',   '-',     '-',     '-',     '-'),
+  ('job_health',              'owner',   'O',     '-',     '-',     '-'),
+  ('job_runs',                'visitor', '-',     '-',     '-',     '-'),
+  ('job_runs',                'A',       '-',     '-',     '-',     '-'),
+  ('job_runs',                'B',       '-',     '-',     '-',     '-'),
+  ('job_runs',                'chat',    '-',     '-',     '-',     '-'),
+  ('job_runs',                'clerk',   '-',     '-',     '-',     '-'),
+  ('job_runs',                'owner',   'O',     '-',     '-',     '-'),
+  ('monitor_alerts',          'visitor', '-',     '-',     '-',     '-'),
+  ('monitor_alerts',          'A',       '-',     '-',     '-',     '-'),
+  ('monitor_alerts',          'B',       '-',     '-',     '-',     '-'),
+  ('monitor_alerts',          'chat',    '-',     '-',     '-',     '-'),
+  ('monitor_alerts',          'clerk',   '-',     '-',     '-',     '-'),
+  ('monitor_alerts',          'owner',   'O',     '-',     '-',     '-'),
   ('order_items',             'visitor', '-',     '-',     '-',     '-'),
   ('order_items',             'A',       'A',     '-',     '-',     '-'),
   ('order_items',             'B',       'B',     '-',     '-',     '-'),

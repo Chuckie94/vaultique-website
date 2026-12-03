@@ -112,6 +112,27 @@ try {
   is(r.code === 0 && /has the words of FLW_WEBHOOK_HASH in it/.test(r.out),
      'a webhook phrase that is also words on the page: named in the log, never a stop', r.out.split('\n').filter((l) => /FLW_WEBHOOK_HASH/.test(l)).join(' | '));
 
+  /* Build 95 (D12): Supabase's newer keys. The secret one says what it is
+     (sb_secret_...), so it is stopped by its shape wherever it turns up;
+     the value Netlify holds is stopped by name; the publishable one is
+     what config.js is meant to hold. */
+  console.log('\nDrills: Supabase\'s newer keys (build 95, D12)');
+  const NEW_SECRET = ['sb', 'secret', 'StandInMadeUpForTests1', 'NotAKey1'].join('_');   // made up, put together here (see the end)
+  freshSite();
+  fs.writeFileSync(path.join(SITE, 'config.js'), config(NEW_SECRET));
+  r = build({ SUPABASE_SECRET_KEY: '' });
+  is(r.code !== 0 && /config\.js holds a Supabase secret key \(sb_secret_\.\.\.\)/.test(r.out) && r.out.indexOf(NEW_SECRET) < 0,
+     'the newer secret key pasted into config.js: stopped by its shape, even with Netlify not holding it, and never printed', r.out.slice(-600));
+  freshSite();
+  fs.writeFileSync(path.join(SITE, 'assets', 'svc.js'), "var k = '" + NEW_SECRET + "';\n");
+  r = build({ SUPABASE_SECRET_KEY: NEW_SECRET });
+  is(r.code !== 0 && /SUPABASE_SECRET_KEY/.test(r.out) && /assets\/svc\.js/.test(r.out) && r.out.indexOf(NEW_SECRET) < 0,
+     'the value Netlify holds as SUPABASE_SECRET_KEY, in a page script: stopped, naming the setting and the file, never the key', r.out.slice(-600));
+  freshSite();
+  fs.writeFileSync(path.join(SITE, 'config.js'), config('sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'));
+  r = build({ SUPABASE_SECRET_KEY: NEW_SECRET });
+  is(r.code === 0, 'the publishable key (sb_publishable_...) in config.js, with the secret one in Netlify: the build goes ahead', r.out.slice(-600));
+
   console.log('\nDrills: a card field on the website');
   freshSite();
   fs.writeFileSync(path.join(SITE, 'index.html'), fs.readFileSync(path.join(SITE, 'index.html'), 'utf8')
@@ -128,6 +149,55 @@ try {
   is(r.code === 0, 'and the website as it is has none: Lenco\'s window takes the card, never this site');
 } finally {
   fs.rmSync(TMP, { recursive: true, force: true });
+}
+
+/* BUILD 95, SENT AGAIN: NOTHING IN THE FOLDER IN THE SHAPE OF A REAL KEY.
+   The first upload of build 95 was stopped by GitHub's push protection:
+   tests/supabase-keys.test.cjs held the example secret key that Supabase's
+   local tool prints for everybody. Not the shop's key, but in a real key's
+   shape, and neither GitHub nor anyone reading the folder can tell the
+   difference. The tests' stand-in keys are now put together as they run;
+   this reads every file an upload carries (not npm's own, not the built
+   copy) for the shapes of the keys this website deals in. */
+console.log('\nNothing in the folder in the shape of a real key (build 95, sent again)');
+const SHAPES = [
+  ['a Supabase secret key (sb_secret_...)', /sb_secret_[A-Za-z0-9_-]{31}(?![A-Za-z0-9_-])/],
+  ['a Supabase access token (sbp_...)', /sbp_[0-9a-f]{40}(?![0-9a-f])/],
+  ['a Flutterwave secret key (FLWSECK...)', /FLWSECK(?:_TEST)?-[0-9a-fA-F]{32}-X/],
+  ['a private key', /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s*[A-Za-z0-9+/=\s]{60,}-----END/],
+];
+const shapesIn = (text) => SHAPES.filter(([, re]) => re.test(text)).map(([name]) => name);
+const NOT_CARRIED = new Set(['node_modules', 'dist', '.git']);
+function filesOf(dir, out) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (NOT_CARRIED.has(e.name)) continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) filesOf(p, out);
+    else if (e.isFile()) out.push(p);
+  }
+  return out;
+}
+const found = [];
+let read = 0;
+for (const f of filesOf(ROOT, [])) {
+  read++;
+  const hit = shapesIn(fs.readFileSync(f).toString('latin1'));
+  if (hit.length) found.push(path.relative(ROOT, f).split(path.sep).join('/') + ': ' + hit.join(', '));
+}
+is(read > 300 && found.length === 0,
+   'no file an upload carries (' + read + ' read) holds a key in a real one\'s shape: a Supabase secret key or access token, a Flutterwave secret key, a private key',
+   found.join('\n'));
+// Each shape is found: in text made up here, put together as the test runs,
+// so that this file holds none either.
+const part = (...p) => p.join('');
+const SAMPLES = [
+  ['a Supabase secret key (sb_secret_...)', part('sb_', 'secret_', 'AbCdEfGhIjKlMnOpQrStUv', '_', 'WxYz0123')],
+  ['a Supabase access token (sbp_...)', part('sbp_', '0123456789abcdef', '0123456789abcdef', '01234567')],
+  ['a Flutterwave secret key (FLWSECK...)', part('FLWSECK', '_TEST-', '0123456789abcdef', '0123456789abcdef', '-X')],
+  ['a private key', part('-----BEGIN ', 'PRIVATE KEY-----\n', 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASC'.repeat(3), '\n-----END ', 'PRIVATE KEY-----')],
+];
+for (const [name, text] of SAMPLES) {
+  is(shapesIn('var x = "' + text + '";').indexOf(name) > -1, 'and it finds ' + name + ', one made up here');
 }
 
 console.log(failures ? '\n  ✗ ' + failures + ' of ' + checks + ' checks FAILED'

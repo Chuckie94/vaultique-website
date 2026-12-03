@@ -247,8 +247,9 @@ async function checkPayments() {
   const r = await json('/.netlify/functions/pay-status?check=1');
   if (!r.body) { note('pay-status did not answer (' + (r.status || r.error) + ')'); return; }
   const b = r.body;
-  if (b.service) ok('SUPABASE_SERVICE_ROLE_KEY is set');
-  else fail('SUPABASE_SERVICE_ROLE_KEY is not set: online payment, staff logins, phone notifications and sign-up email all need it');
+  if (b.service) ok('the database\'s service key is set (SUPABASE_SERVICE_ROLE_KEY, or Supabase\'s newer SUPABASE_SECRET_KEY)');
+  else fail('SUPABASE_SERVICE_ROLE_KEY is not set: online payment, staff logins, phone notifications and sign-up email all need it ' +
+            '(or SUPABASE_SECRET_KEY, Supabase\'s newer secret key: KEYS.md, part 3)');
   if (b.formats === false) fail('assets/formats.js is not in the function bundle (netlify.toml included_files)');
   note('Flutterwave: test key ' + (b.test ? 'set' : 'not set') + ', live key ' + (b.live ? 'set' : 'not set') +
        ', webhook hash ' + (b.hash ? 'set' : 'not set') + '. Only matters if online payment is on.');

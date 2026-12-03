@@ -268,4 +268,5 @@ async function failed(event, emailRaw) {
 }
 
 module.exports = { deviceOf, networkOf, claimsOf, record, checkIn, failed, staffById, staffByEmail, owners,
-                   KEEP_DAYS, FAILS_ALLOWED, WAIT_SECONDS };
+                   KEEP_DAYS, FAILS_ALLOWED, WAIT_SECONDS,
+                   zone, whenIn };   // build 95: the monitor writes its times the same way

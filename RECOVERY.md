@@ -80,11 +80,17 @@ Used by cases 1, 2, 3 and 10 below.
 5. **Point the website at the new project**: Netlify › Site configuration ›
    Environment variables: `WEB_SUPABASE_URL`, `WEB_SUPABASE_ANON_KEY`,
    `SUPABASE_SERVICE_ROLE_KEY` (the new project's); and `config.js` in the
-   repository (its address and anon key). In Supabase › Authentication ›
-   URL Configuration, the site's address as before. Then Netlify › Deploys
-   › Trigger deploy. Update GitHub's `BACKUP_DB_URL`,
-   `SUPABASE_SERVICE_ROLE_KEY` and `WEB_SUPABASE_URL` too, so the copies go
-   on from the new project.
+   repository (its address and public key: the anon key, or the publishable
+   key if the shop had moved to Supabase's newer keys). If
+   `SUPABASE_SECRET_KEY` is set (build 95, KEYS.md part 3), put the new
+   project's secret key in it, or delete it: while it holds the old
+   project's, the website keeps using that one and nothing on the server
+   works. In Supabase › Authentication › URL Configuration, the site's
+   address as before. Then Netlify › Deploys › Trigger deploy. Update
+   GitHub's `BACKUP_DB_URL`, `SUPABASE_SERVICE_ROLE_KEY` and
+   `WEB_SUPABASE_URL` too (and `SUPABASE_SECRET_KEY`, the same way), so the
+   copies go on from the new project. Admin › Infrastructure Health ›
+   *Check Supabase's keys* then says whether each key works.
 6. **The check after a restore**: Admin › Settings › Backups › *After a
    restore*: the time the copy was made (its name, in UTC), then *Check the
    gateways now*. Refunds are held from that moment. You get an email:
@@ -273,6 +279,7 @@ never missing from it.
 | `WEB_SUPABASE_ANON_KEY` | its public (anon) key, the same place |
 | `SUPABASE_SERVICE_ROLE_KEY` | its service key, the same place (secret) |
 | `WEB_SUPABASE_SERVICE_KEY` | an older name for the service key, read if the one above is missing |
+| `SUPABASE_SECRET_KEY` | only after moving to Supabase's newer keys: the secret key (`sb_secret_…`, Supabase › Settings › API Keys), used in place of the two above (secret; build 95, KEYS.md part 3) |
 | `SITE_SUPABASE_URL`, `SITE_SUPABASE_ANON_KEY` | older names for the first two, read if those are missing |
 | `POS_SUPABASE_URL` | the platform's Supabase address |
 | `POS_PUBLIC_KEY` | the platform's door key for the website (never its secret key) |
@@ -301,6 +308,7 @@ never missing from it.
 | `WEB_SUPABASE_URL` | variable | the website's Supabase address |
 | `BACKUP_DB_URL` | secret | the database's *Session pooler* address, with its password |
 | `SUPABASE_SERVICE_ROLE_KEY` | secret | the website's service key (for the pictures and the record) |
+| `SUPABASE_SECRET_KEY` | secret | only after moving to Supabase's newer keys: the secret key, used in place of the one above (build 95) |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET` | secrets | the storage account's address, region and bucket |
 | `BACKUP_S3_KEY_ID`, `BACKUP_S3_SECRET` | secrets | the storage account's key for that bucket |
 | `BACKUP_PRIVATE_KEY` | secret | **only during a drill**, then deleted |

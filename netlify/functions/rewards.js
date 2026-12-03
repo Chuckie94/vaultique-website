@@ -39,7 +39,7 @@
 const crypto = require('crypto');
 const P = require('./_pay');
 const R = require('./_rewards');
-const { readConfig, settings } = require('./_seo-data');
+const { readConfig, settings, keyHeaders } = require('./_seo-data');
 
 const CODE_MINUTES = 10;
 const MAX_TRIES = 5;
@@ -150,7 +150,7 @@ async function accountEmail(userId) {
   if (!site.url || !key) return '';
   try {
     const res = await fetch(site.url.replace(/\/+$/, '') + '/auth/v1/admin/users/' + encodeURIComponent(userId), {
-      headers: { apikey: key, Authorization: 'Bearer ' + key }
+      headers: keyHeaders(key)   // build 95 (D12)
     });
     if (!res.ok) return '';
     const u = await res.json();

@@ -42,7 +42,7 @@
    write a place of its own. A visitor who picks nothing is recorded
    exactly as before.
    ===================================================================== */
-const { readConfig, serviceKey } = require('./_seo-data');
+const { readConfig, serviceKey, keyHeaders } = require('./_seo-data');
 const { readGeo } = require('./_geo');
 const LIM = require('./_limits');
 
@@ -78,10 +78,9 @@ exports.handler = async function (event) {
   if (!url || !key) return quiet();
   if (await LIM.over(event, 'visit_where')) return quiet();
 
-  const headers = {
-    apikey: key, Authorization: 'Bearer ' + key,
+  const headers = Object.assign(keyHeaders(key), {   // build 95 (D12)
     'Content-Type': 'application/json', Accept: 'application/json',
-  };
+  });
   try {
     // Only a visit the website has actually recorded, in the last six hours.
     const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();

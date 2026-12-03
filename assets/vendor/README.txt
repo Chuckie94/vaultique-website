@@ -16,15 +16,22 @@ changes them, and they come from this website and nowhere else.
   leaflet-1.9.4/  (leaflet.js, leaflet.css, images/)
       Leaflet 1.9.4 from npm, folder dist/; only the source-map line was
       removed from leaflet.js. BSD-2-Clause: leaflet-1.9.4/LICENSE.txt
+      leaflet.css and LICENSE.txt with plain line endings (build 95): npm's
+      have Windows ones (CR LF), which Git on Windows (GitHub Desktop)
+      turns into plain ones as it commits, so the copy on GitHub was not
+      the one named here and the deploy stopped (build 94). Nothing else
+      in them differs from npm's.
       leaflet.js  sha256 dc71f8a6880bc3ca1bd9fa8dc5f1af48c702dc510b0a78240a07c5feed7ce935
-      leaflet.css sha256 a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6
+      leaflet.css sha256 337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303
 
 To upgrade one: put the new file beside the old with its version in the
 name, change the one place each is named (admin.html, assets/app.js,
 assets/chat.js, assets/admin/analytics.js), and delete the old file.
 Since build 94 also: write the new file's sha256 above, and put the same
 version in tests/package.json (npm install in tests/, which updates its
-package-lock.json too).
+package-lock.json too). Since build 95: a file npm gives with Windows line
+endings (CR LF) is kept with plain ones (LF), before its sha256 is taken;
+tests/dependencies.test.cjs names any that still has them.
 
 WHO NOTICES A NEW VERSION (build 94)
 tests/package.json names both libraries at the versions served here, so

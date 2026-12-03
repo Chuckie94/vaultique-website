@@ -1,5 +1,8 @@
 # Security review (website build 94)
 
+*Brought up to date in build 95: row 12 of the table below, and rows 13
+and 14, found on GitHub after build 94; items 11 and 13.*
+
 The brief's §3.3, item by item: what could go wrong, what was checked and
 how, what was found, and what keeps it checked from now on.
 
@@ -27,7 +30,10 @@ review does not cover" at the end.
 | 4 | Two picture addresses from the product feed went into the page's HTML unescaped (the quick view, and the product's thumbnails). | `assets/app.js` | Escaped, as every other value is. The enforced script policy would already have stopped a script in them. |
 | 5–10 | Six found by the privacy proof (listing chat photos, refunds read by any staff, TRUNCATE, deleting chats without the tick, writing under another's name, published answers hidden). | the database | `supabase-limits.sql`. PRIVACY-PROOF.md. |
 | 11 | The written way to change the platform's door key reset the door's date, which would have marked every open order as coming from before the door. | `supabase-pos-orders.sql` (a comment) | Corrected; KEYS.md, part 4. |
-| 12 | The service key cannot be changed on its own while the website uses Supabase's legacy keys, and Supabase's newer keys would be refused by the way the functions send keys today. | the functions | Written down (KEYS.md, part 3), and proposed for a coming build. |
+| 12 | The service key cannot be changed on its own while the website uses Supabase's legacy keys, and Supabase's newer keys would be refused by the way the functions send keys today. | the functions | Written down (KEYS.md, part 3) in build 94. **Build 95 (D12):** the functions send each kind of key as Supabase asks and use `SUPABASE_SECRET_KEY` when it holds a secret key; Infrastructure Health checks the keys with Supabase; KEYS.md part 3 now moves the shop to the newer keys with nothing going down (`tests/supabase-keys.test.cjs`). |
+| 13 | The backup workflow named its database container through the `job` context in the job's own settings, which GitHub allows only in steps, so GitHub refused the whole file from build 92 on: no backup ran (found on GitHub after build 94). | `.github/workflows/backup.yml` | Build 95: set in each step. `tests/workflows.test.cjs` reads every expression in every workflow against GitHub's rules for where it stands. |
+| 14 | Two of Leaflet's files come from npm with Windows line endings; Git on Windows converted them as it committed build 94, so the served copies no longer matched their sha256, the checks failed and the deploy stopped (found on GitHub after build 94). | `assets/vendor/leaflet-1.9.4/` | Build 95: kept with plain line endings, the new sha256 in `assets/vendor/README.txt`; `dependencies.test.cjs` names any file in `assets/vendor` with Windows line endings. |
+| 15 | Build 95's first upload was stopped by GitHub's push protection: a test held the example secret key Supabase's local tool prints for everybody (not the shop's key; GitHub took nothing). A key in a real one's shape has no place in the folder, whoever's it is. | `tests/supabase-keys.test.cjs`, `tests/secure-publish.test.cjs` | Build 95, sent again: the tests' stand-in keys are put together as they run; `secure-publish.test.cjs` reads every file an upload carries for a Supabase secret key or access token, a Flutterwave secret key or a private key, in a real one's shape. |
 
 Each of 1 to 4 is a check in `tests/security-scan.test.cjs`, which fails if
 the fault comes back. 5 to 10 are checked by the privacy proof in
@@ -245,8 +251,16 @@ sooner than its shortest gap (two minutes to an hour), however it is called,
 so calling its address does not multiply its work or its emails. A door
 that refuses says so with "429" and how long to wait.
 
+Build 95 adds four: the monitor itself (at most once in five minutes),
+*Send a test alert* (5 an hour per connection), *Check Supabase's keys* (6
+an hour), and calls to Flutterwave's webhook with the wrong secret hash (30
+in ten minutes per connection, D13; Flutterwave's own notices are never
+limited). The monitor reads, and writes only its own record: nothing it
+does changes the shop.
+
 *Kept checked by:* `limits.test.cjs`, `csp-report.test.cjs`,
-`tests/limits.sql` (in `tools/sql-tests.sh`).
+`tests/limits.sql` (in `tools/sql-tests.sh`); from build 95 also
+`monitor.test.cjs` and `supabase-keys.test.cjs`.
 
 ### 12. Secrets
 
@@ -270,7 +284,8 @@ the repository, in the database where staff can read it, in a log.
   Flutterwave's own window.
 - Changing each key: KEYS.md.
 
-*Kept checked by:* `secure-publish.test.cjs`, `security-scan.test.cjs`
+*Kept checked by:* `secure-publish.test.cjs` (since build 95, also every file
+an upload carries, for a key in a real one's shape), `security-scan.test.cjs`
 (section 5), `one-key.test.cjs`, `build-site.test.cjs`.
 
 ### 13. Dependencies
@@ -295,10 +310,19 @@ copy of it is served.
   out a week.
 - `npm audit` on the test tools: no known faults (2 December 2026).
 
+- **Build 95:** a served file must reach GitHub exactly as checked. Two of
+  Leaflet's files, kept as npm gives them, had Windows line endings, and Git
+  on Windows converted them on the way up (row 14). They are kept with plain
+  line endings now, `dependencies.test.cjs` names any file in
+  `assets/vendor` that has Windows ones, and `vendor-npm.test.cjs` compares
+  them with npm's allowing for nothing else. The workflows themselves are read against
+  GitHub's rules (`workflows.test.cjs`, row 13).
+
 *Not done:* the GitHub actions are pinned by version (`@v4`), not by the
 exact commit; Dependabot keeps them current.
 
-*Kept checked by:* `dependencies.test.cjs`, `vendor-npm.test.cjs`.
+*Kept checked by:* `dependencies.test.cjs`, `vendor-npm.test.cjs`, and from
+build 95 `workflows.test.cjs`.
 
 ---
 

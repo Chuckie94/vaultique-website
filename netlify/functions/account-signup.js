@@ -39,7 +39,7 @@
 'use strict';
 const crypto = require('crypto');
 const P = require('./_pay');
-const { readConfig, settings, originFrom } = require('./_seo-data');
+const { readConfig, settings, originFrom, keyHeaders } = require('./_seo-data');
 const { shopMail } = require('./_mail');
 
 const PER_ADDRESS = 3;     // links an hour to one address
@@ -59,7 +59,7 @@ async function admin(method, path, body) {
   const key = P.serviceKey();
   const res = await fetch(authBase() + path, {
     method,
-    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: Object.assign(keyHeaders(key), { 'Content-Type': 'application/json', Accept: 'application/json' }),   // build 95 (D12)
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   const b = await res.json().catch(() => ({}));

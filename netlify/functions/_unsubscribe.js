@@ -19,10 +19,17 @@
    email read a year later must still be able to stop the next one. If
    the service key is ever changed, old links stop proving themselves and
    the page asks for the address instead, which works just as well.
+
+   BUILD 95 (D12): a link is checked against every database secret Netlify
+   holds (_seo-data.js, serviceKeys), so while the legacy service key is
+   still there beside Supabase's newer secret key (SUPABASE_SECRET_KEY),
+   links sent before the change still prove themselves. New links are
+   signed with the key in use.
    ===================================================================== */
 'use strict';
 const crypto = require('crypto');
 const P = require('./_pay');
+const { serviceKeys } = require('./_seo-data');
 
 const KINDS = { n: 'newsletter', a: 'alerts' };
 const b64u = (s) => Buffer.from(String(s), 'utf8').toString('base64url');
@@ -50,8 +57,17 @@ function token(kind, subject, serviceKey) {
   return kind + '.' + b64u(s) + '.' + sig(key, kind, s);
 }
 
-/* What a token stops, or null when it does not prove itself. */
+/* What a token stops, or null when it does not prove itself. Asked with a
+   key, that key alone; otherwise each one Netlify holds (build 95). */
 function read(tok, serviceKey) {
+  if (serviceKey !== undefined) return readWith(tok, serviceKey);
+  for (const k of serviceKeys()) {
+    const got = readWith(tok, k);
+    if (got) return got;
+  }
+  return null;
+}
+function readWith(tok, serviceKey) {
   const m = /^([na])\.([A-Za-z0-9_-]{2,400})\.([A-Za-z0-9_-]{32})$/.exec(String(tok || '').trim());
   if (!m) return null;
   const key = keyOf(serviceKey);

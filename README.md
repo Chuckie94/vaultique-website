@@ -64,7 +64,7 @@ secret. The files starting `_` are shared by the others.
 | `_lenco.js` | Lenco, the primary gateway (build 88): mobile money requests, a payment's status, the signature on Lenco's webhooks, the card window's public settings; built from Lenco's API reference v2.0 |
 | `lenco-webhook` | Lenco's notices (build 88): signed, or refused; then Lenco is asked; each signed notice kept |
 | `_cardroute.js` | Which gateway takes a card (build 88, ready, routing nothing yet): by the customer's choice, **Pay with Zambian card** (Lenco) or **Pay with international card** (DPO, once a later build connects it; the two buttons from build 89); never a card detail typed on the website |
-| `pay-webhook` | Flutterwave's notices, as before (Flutterwave is off until switched on, build 88) |
+| `pay-webhook` | Flutterwave's notices, as before (Flutterwave is off until switched on, build 88); from build 95 (D13), calls with the wrong secret hash are limited to 30 in ten minutes per connection, Flutterwave's own never |
 | `pay-reconcile` | Every fifteen minutes (build 80): asks the gateway about any payment the site has not heard back about (Lenco's too from build 88) |
 | `product-alerts` | Every thirty minutes (build 90): emails a customer once when a piece they asked about is back in stock or cheaper than when they asked, at the shop's own price |
 | `_risk.js` | The fraud check (build 91): scores a payment before it starts and when it is paid, a WhatsApp order and a refund, from records the site already keeps; watches first (D5), and acting holds High and refuses Critical |
@@ -89,6 +89,10 @@ secret. The files starting `_` are shared by the others.
 | `robots`, `sitemap`, `manifest`, `social-image` | `/robots.txt`, `/sitemap.xml`, the installed app's name, and the picture on a shared link |
 | `csp-report` | Receives the security policy's reports, for the function log and, from build 94, kept seven days in the database for Admin > Settings > Security |
 | `_limits.js` | The limits on the website's open doors, in one place (build 94): each door's most from one connection, counted by the database's `throttle()`, and each scheduled job's least gap between two runs. The full table: SETUP.md, "Every door" |
+| `monitor` | Every fifteen minutes (build 95): reads each job's record, the payment webhooks, email, the backups, errors and the slowest database requests, asks each gateway that is switched on about once an hour, writes down each problem, and sends the alerts (email, the owner's phone, the daily summary). It changes nothing in the shop |
+| `_monitor.js` | The monitor's rules in one place (build 95), and `recorded()`, through which every scheduled job writes down each run |
+| `monitor-test` | Infrastructure Health's *Send a test alert* (build 95) |
+| `supabase-keys` | Infrastructure Health's *Check Supabase's keys*: six questions to Supabase with the keys in use, never showing one (build 95, D12) |
 
 **The website's own Supabase** holds the settings, orders, customers and their
 accounts, chats, reviews, subscribers, analytics and the rewards links. It is
@@ -115,10 +119,12 @@ platform's secret key is not used by anything, and Netlify will not publish
 the website while it is set (below, "The platform's doors").
 
 **Keys, and where each one lives.** `config.js` holds this website's Supabase
-address and its public (anon) key, which every visitor's browser reads anyway.
+address and its public key (the legacy anon key, or from build 95 Supabase's
+newer publishable key), which every visitor's browser reads anyway.
 Everything secret is in Netlify's environment variables, read only by the
-functions: the website's service key, the rewards door's key, and the
-Flutterwave keys (SETUP.md has the full list). The email password is in a
+functions: the website's service key (or, from build 95, Supabase's newer
+secret key, `SUPABASE_SECRET_KEY`), the rewards door's key, and the
+Flutterwave and Lenco keys (SETUP.md has the full list). The email password is in a
 database row only the functions can read. No secret ever reaches a browser.
 Changing each key, step by step: `KEYS.md` (build 94).
 
@@ -140,7 +146,8 @@ tools/                     build-site.cjs (run by Netlify on every deploy), live
                            live site from outside; hsts.cjs, its HSTS part), db-check.sh and
                            sql-tests.sh (the database, checked)
 tests/                     the checks (below), with package.json to install what they need
-.github/workflows/         tests.yml: the checks, run by GitHub on every push (build 79)
+.github/workflows/         tests.yml: the checks, run by GitHub on every push (build 79); release-tag.yml:
+                           a tag for each build that passes them (84); backup.yml: the backups (92)
 .github/dependabot.yml     the dependency watch: weekly proposals, never merged by itself (build 94)
 START-HERE.txt, HOW-TO-UPLOAD.txt, SETUP.md, README.md, LAUNCH.md   the documents
 CHANGELOG.md, RECOVERY.md  what each build changed; what to do in each case of losing something (92)
@@ -319,7 +326,8 @@ node tests/lenco-checkout.browser.cjs    the unified checkout, in the owner's wo
 node tests/lenco-admin.browser.cjs       Settings > Payments: a switch for each gateway, what Lenco has
                                          activated, Lenco's readiness, the payment activity (build 88)
 node tests/secure-publish.test.cjs       a deploy stops if a secret key or a card field would be published;
-                                         the scripts part of the policy enforced (build 88)
+                                         the scripts part of the policy enforced (build 88); no file an
+                                         upload carries holds a key in a real one's shape (build 95)
 node tests/delivery.browser.cjs          delivery: the instructions box at checkout and in the WhatsApp
                                          message; changed on the customer's order until it is on its way;
                                          the courier, tracking number, Track your delivery and updates on
@@ -364,6 +372,15 @@ node tests/vendor-npm.test.cjs           the served libraries are npm's own file
                                          in tests/; build 94)
 node tests/security-scan.test.cjs        the security review's standing checks: escaping, encoding, the sitemap,
                                          push only to the browsers' push services, no secret in a log (build 94)
+node tests/monitor.test.cjs              the monitor: each rule, critical or warning, the quiet time, the daily
+                                         summary, each job's record, the test alert, email to several addresses
+                                         and the owner's phone (build 95)
+node tests/infra-health.browser.cjs      Admin > Infrastructure Health, and who may open it (build 95)
+node tests/supabase-keys.test.cjs        Supabase's newer keys: each sent the way Supabase asks, the secret key
+                                         used only when it is one, Check Supabase's keys (build 95, D12)
+node tests/newer-keys.browser.cjs        the pages with Supabase's newer publishable key (build 95, D12)
+node tests/workflows.test.cjs            every expression in every GitHub workflow against GitHub's rules for
+                                         where it stands (build 95)
 bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Supabase: the 28 files, the
                                          hardening twice, the files made after it (build 80) twice each and the
                                          hardening again, the older files refusing, then tests/hardening.sql,
@@ -383,7 +400,8 @@ bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Su
                                          privacy proof, six people on every table and function
                                          (tests/privacy-proof.sql, PRIVACY-PROOF.md), and the limits, the
                                          security policy's reports and the proof's fixes working
-                                         (tests/limits.sql) (build 94)
+                                         (tests/limits.sql) (build 94); and the jobs' record and the
+                                         monitor's alerts (tests/monitor.sql) (build 95)
 bash tools/sql-tests.sh                  every psql chain above, each on a fresh database (build 79), and the
                                          till's door, the payment history and an order's progress
                                          (tests/order-progress-db.sh) (build 80), the online refunds

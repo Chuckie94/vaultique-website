@@ -13,8 +13,16 @@
 // Webhooks, "webhook for refunds", the same address). A refund notice is
 // never believed on its own either: the refunds it may be about are asked
 // about at once (_refund.js), and nothing else is done with it.
+//
+// BUILD 95 (D13) · A notice with a Flutterwave header but the wrong secret is
+// limited like Lenco's unsigned calls since build 94: 30 in 10 minutes from
+// one connection (_limits.js, flw_unsigned). Under the limit it is written
+// down as before; over it, it is refused at once (429) and nothing is
+// written. A notice with the right secret is never counted, and nothing
+// else here changed.
 const P = require('./_pay');
 const R = require('./_refund');
+const LIM = require('./_limits');
 
 exports.handler = async function (event) {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: '' };
@@ -26,7 +34,10 @@ exports.handler = async function (event) {
     // Something that looks like Flutterwave, with the wrong secret, is
     // worth knowing about: it is how a hash typed differently in the two
     // places shows up. Settings > Payments says so.
-    if (h['verif-hash'] || h['flutterwave-signature']) await P.noteWebhook('refused').catch(() => {});
+    if (h['verif-hash'] || h['flutterwave-signature']) {
+      if (await LIM.over(event, 'flw_unsigned')) return { statusCode: 429, headers: { 'Retry-After': '600' }, body: '' };
+      await P.noteWebhook('refused').catch(() => {});
+    }
     return { statusCode: 401, body: '' };
   }
   await P.noteWebhook('received').catch(() => {});

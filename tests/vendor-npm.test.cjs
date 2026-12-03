@@ -8,7 +8,9 @@
      - supabase-js: dist/umd/supabase.js, byte for byte, and its licence;
      - Leaflet: dist/leaflet.js with only its last line, the source-map
        address, taken off; its stylesheet, pictures and licence byte for
-       byte; nothing else in its folder.
+       byte, but for line endings (build 95: npm's stylesheet and licence
+       have Windows ones, CR LF, which the copies keep plain, because Git
+       on Windows changes them as it commits); nothing else in its folder.
    tests/dependencies.test.cjs checks the same copies against the sha256
    in assets/vendor/README.txt everywhere, Netlify's deploy step included,
    which never installs tests/node_modules: there this file says it was
@@ -30,6 +32,9 @@ const VENDOR = path.join(ROOT, 'assets', 'vendor');
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const bytes = (p) => { try { return fs.readFileSync(p); } catch (e) { return null; } };
 const same = (a, b) => !!a && !!b && a.equals(b);
+/* A text file with its Windows line endings (CR LF) made plain (LF): the
+   only difference allowed between a copy and npm's stylesheet or licence. */
+const plain = (b) => (b ? Buffer.from(b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : b);
 
 if (!fs.existsSync(NM)) {
   console.log('  (skipped: npm\'s own files are not installed here (npm ci in tests/), so the copies in assets/vendor/ were not compared with them)');
@@ -76,12 +81,12 @@ if (lf) {
     const mine = bytes(path.join(dir, 'leaflet.js'));
     is(same(mine, Buffer.from(off, 'utf8')), 'leaflet.js is npm\'s dist/leaflet.js less that line',
        'the copy is ' + (mine ? sha(mine) : '(missing)') + ', npm\'s less the line is ' + sha(Buffer.from(off, 'utf8')));
-    is(same(bytes(path.join(dir, 'leaflet.css')), bytes(path.join(dist, 'leaflet.css'))), 'leaflet.css is npm\'s, byte for byte');
+    is(same(plain(bytes(path.join(dir, 'leaflet.css'))), plain(bytes(path.join(dist, 'leaflet.css')))), 'leaflet.css is npm\'s, byte for byte but for its line endings');
     const pics = fs.readdirSync(path.join(dist, 'images')).sort();
     const minePics = fs.existsSync(path.join(dir, 'images')) ? fs.readdirSync(path.join(dir, 'images')).sort() : [];
     is(JSON.stringify(pics) === JSON.stringify(minePics) && pics.every((p) => same(bytes(path.join(dir, 'images', p)), bytes(path.join(dist, 'images', p)))),
        'its ' + pics.length + ' pictures are npm\'s, byte for byte, and no others', 'npm: ' + pics.join(', ') + '\ncopy: ' + minePics.join(', '));
-    is(same(bytes(path.join(dir, 'LICENSE.txt')), bytes(path.join(NM, 'leaflet', 'LICENSE'))), 'its licence is the one npm gives');
+    is(same(plain(bytes(path.join(dir, 'LICENSE.txt'))), plain(bytes(path.join(NM, 'leaflet', 'LICENSE')))), 'its licence is the one npm gives, but for its line endings');
     const extra = fs.readdirSync(dir).filter((f) => ['leaflet.js', 'leaflet.css', 'LICENSE.txt', 'images'].indexOf(f) < 0);
     is(extra.length === 0, 'nothing else is in its folder', extra.join(', '));
   }

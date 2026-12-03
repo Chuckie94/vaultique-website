@@ -131,7 +131,8 @@ async function restoreInto(fromDir, dbUrl, prefix) {
 async function picturesInto(fromDir, url, serviceKey) {
   const list = JSON.parse(fs.readFileSync(path.join(fromDir, 'pictures.json')).toString());
   const base = String(url).replace(/\/+$/, '');
-  const h = { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey };
+  // BUILD 95 (D12): a newer secret key (sb_secret_…) on apikey only, as Supabase asks.
+  const h = /^sb_(publishable|secret)_/.test(String(serviceKey || '')) ? { apikey: serviceKey } : { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey };
   let put = 0;
   for (const p of list) {
     const i = p.id.indexOf('/');
