@@ -10,7 +10,7 @@
     "check:live": "node ../tools/live-check.cjs"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "2.118.0",
+    "@supabase/supabase-js": "2.119.2",
     "leaflet": "1.9.4",
     "playwright": "1.63.0"
   },
