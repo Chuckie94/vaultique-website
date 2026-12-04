@@ -264,6 +264,12 @@ const server = http.createServer(async (req, res) => {
     r = await ask('new-jwt', { action: 'newsletter-set', on: true });
     is(r.code === 200 && r.body.state === 'on' && DB.subscribers.some((x) => x.email === 'new.person@mail.test' && !x.unsubscribed_at),
        'a new address: on the list at once, as the newsletter form does', J(r));
+    /* BUILD 97 · and sent the welcome email, as from the newsletter form;
+       the emails are counted afresh after it, so the check on the link
+       below is as it was. */
+    is(MAILS.length === 1 && MAILS[0].to === 'new.person@mail.test' && MAILS[0].subject === 'Welcome to the list',
+       'build 97: and is sent the welcome email at once, as from the newsletter form', J(MAILS.map((x) => [x.to, x.subject])));
+    MAILS = [];
     r = await ask('mwila-jwt', { action: 'newsletter-set', on: true });
     const mwila = DB.subscribers.find((x) => x.email === 'mwila@mail.test');
     is(r.code === 200 && r.body.state === 'confirm' && !!mwila.unsubscribed_at,

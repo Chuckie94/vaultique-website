@@ -45,6 +45,7 @@
     offerAtSignup: false,
     signupLabel: 'Email me new arrivals and private offers',
 
+    welcomeOnJoin: true,                        // build 97: sent by itself when somebody joins
     welcomeSubject: 'Welcome to the list',
     welcomeEmail: 'Thank you for joining us.\n\n' +
                   'You will hear from us when new pieces arrive and when we hold ' +
@@ -111,11 +112,20 @@
           },
           {
             title: 'The welcome email',
-            note: 'Sent from the Subscribers tab, one person at a time, so nobody is ' +
-                  'written to by accident. The email account it goes out from — the ' +
+            note: 'Sent by itself to each new address, a few seconds after it joins: from the ' +
+                  'band on the homepage, the tick box on the account sign-up form, or the ' +
+                  'customer\'s account page. The Subscribers tab shows whether it went, and ' +
+                  'sends it to one person at a time. The email account it goes out from — the ' +
                   'sender name, the address and the signature — is set once in ' +
                   'Settings > Notifications and used by everything the shop sends.',
             fields: [
+              { type: 'toggle', name: 'welcomeOnJoin', label: 'Send it by itself when somebody joins',
+                hint: 'Off means nobody is sent it unless you send it from the Subscribers tab. ' +
+                      'One that could not go (the mail server could not be reached, or email ' +
+                      'was not set up yet) is tried again by itself about every half hour: three ' +
+                      'tries in all, within two days of joining. At most 30 an hour go by ' +
+                      'themselves, so a rush of sign-ups ' +
+                      'cannot use up what your email account may send in a day.' },
               { type: 'text', name: 'welcomeSubject', label: 'Subject', maxLength: 120 },
               { type: 'textarea', name: 'welcomeEmail', label: 'The message', rows: 8,
                 maxLength: 1500,

@@ -40,6 +40,7 @@ const SETTINGS = {
 };
 const DB = { orders: [], order_items: [], payments: [] };
 const FLW = { verify: {} };
+const SENT = [];          // build 97: what the page sends to place-order and pay-start
 let seq = 0;
 
 const read = req => new Promise(r => { let d = ''; req.on('data', c => d += c); req.on('end', () => r(d)); });
@@ -69,6 +70,7 @@ const server = http.createServer(async (req, res) => {
 
   if (p.startsWith('/.netlify/functions/pay-') || p === '/.netlify/functions/place-order') {
     const name = p.split('/').pop();
+    if (name === 'place-order' || name === 'pay-start') { try { SENT.push({ name, body: JSON.parse(body || '{}') }); } catch (e) { /* not JSON */ } }
     const r = await FN[name]({ httpMethod: req.method, body, headers: req.headers,
                                queryStringParameters: Object.fromEntries(u.searchParams) });
     res.writeHead(r.statusCode, r.headers || {}); return res.end(r.body || '');
@@ -132,6 +134,7 @@ const server = http.createServer(async (req, res) => {
     FLW_WEBHOOK_HASH: 'h', FLW_API_BASE: base + '/flw', URL: base,
   });
   const F = path.join(ROOT, 'netlify', 'functions');
+  const STANDARD = require(path.join(F, '_agreement')).STANDARD;
   require(path.join(F, 'send-email'))._internals.sendMail = async () => {};
   FN = {
     'pay-quote': require(path.join(F, 'pay-quote')).handler,
@@ -269,6 +272,37 @@ const server = http.createServer(async (req, res) => {
       const sent = await page.evaluate(() => window.__opened);
       is(sent.length === 1 && /Privacy%20consent%3A%20given/.test(sent[0]), 'ticked, the order goes, saying consent was given',
          JSON.stringify(sent).slice(0, 300));
+      /* BUILD 97 · and the order itself keeps it (netlify/functions/_agreement.js). */
+      await until(() => SENT.some(x => x.name === 'place-order') && DB.orders.some(o => o.agreed_at));
+      const asked = (SENT.filter(x => x.name === 'place-order').pop() || {}).body || {};
+      const kept = DB.orders.filter(o => o.agreed_at).pop() || {};
+      is(asked.agreement && asked.agreement.given === true && typeof asked.agreement.ms === 'number' && asked.agreement.ms >= 0,
+         'build 97: the order says the box was ticked, and how long before it was sent', JSON.stringify(asked.agreement));
+      is(!/I confirm that the information|consentText/.test(JSON.stringify(asked)) && Object.keys(asked.agreement || {}).sort().join() === 'given,ms',
+         'but not the words, nor anything else: the website keeps the shop\'s own, so no page can put other words on the record', JSON.stringify(asked).slice(0, 300));
+      is(kept.agreed_text === STANDARD && Date.parse(kept.agreed_at) - Date.parse(kept.agreed_click_at) === asked.agreement.ms,
+         'and the order keeps when it arrived, when the box was ticked, and the words shown', JSON.stringify([kept.agreed_at, kept.agreed_click_at, kept.agreed_text]));
+      await ctx.close();
+    }
+
+    console.log('\nBuild 97 · the moment of ticking is the last tick');
+    {
+      const { ctx, page } = await open();
+      page.__leaveConsent = true;
+      await checkout(page);
+      await page.fill('#od_name', 'Chanda');
+      await page.fill('#od_phone', '0977123456');
+      await page.check('#od_consent');
+      await page.waitForTimeout(1500);           // a gap to measure, not a wait for something to happen
+      await page.uncheck('#od_consent');
+      await page.check('#od_consent');
+      await page.waitForTimeout(1200);
+      const n = SENT.length;
+      await page.click('#odGo');
+      await until(() => SENT.length > n);
+      const a = ((SENT[SENT.length - 1] || {}).body || {}).agreement || {};
+      is(a.given === true && a.ms >= 1100 && a.ms < 2600,
+         'ticked, unticked and ticked again: the time kept is that of the last tick (about 1.2 seconds before sending, not 2.7)', JSON.stringify(a));
       await ctx.close();
     }
     {
@@ -367,6 +401,12 @@ const server = http.createServer(async (req, res) => {
       is(/^VB-ABCD\d-[a-f0-9]{10}$/.test(tx), 'the customer is sent to Flutterwave\'s page with the order\'s reference', tx);
       const o = DB.orders[DB.orders.length - 1];
       is(o.total === 1380 && o.payment_status === 'awaiting', 'the order is in the Orders tab, awaiting payment');
+      const payAsk = (SENT.filter(x => x.name === 'pay-start').pop() || {}).body || {};
+      is(payAsk.agreement && payAsk.agreement.given === true && typeof payAsk.agreement.ms === 'number' &&
+         Object.keys(payAsk.agreement).sort().join() === 'given,ms' &&
+         !/I confirm that the information/.test(JSON.stringify(payAsk)) && o.agreed_text === STANDARD && o.agreed_at,
+         'build 97: paying online, the order keeps the agreement too, with the website\'s words, not the page\'s',
+         JSON.stringify([payAsk.agreement, o.agreed_at, o.agreed_text && o.agreed_text.slice(0, 40)]));
 
       console.log('\nComing back, paid');
       FLW.verify[tx] = { id: 900, tx_ref: tx, status: 'successful', amount: 1380, currency: 'ZMW', payment_type: 'card' };

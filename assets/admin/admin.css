@@ -356,6 +356,12 @@
   .sub-addr{font-size:13.5px;word-break:break-all}
   .sub-acts{display:flex;gap:8px;flex-wrap:wrap;flex:none}
   .sub-row.is-off .sub-addr{color:var(--muted);text-decoration:line-through}
+  /* build 97: whether the welcome email went */
+  .sub-welcome{font-size:12px;color:var(--muted)}
+  .sub-welcome.is-warn{color:var(--gold-d)}
+  /* build 97: the checkout agreement on an order */
+  .ord-agree summary{cursor:pointer;overflow-wrap:anywhere}
+  .ord-agree-words{margin:4px 0 0 14px;overflow-wrap:anywhere}
 
   /* Activity log. Each entry reads as a sentence first - what happened,
      where, to what - with the detail under it and the when, who and

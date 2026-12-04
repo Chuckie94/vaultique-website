@@ -1,4 +1,4 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 96
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 97
 ====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
@@ -10,63 +10,74 @@ checkout for every way of paying), build 89 (delivery), build 90
 and fraud), build 92 (backups and recovery), build 93 (staff accounts,
 and leaving the newsletter in one press), build 94 (limits on every open
 door, the security policy's week, and the proof of privacy), build 95
-(monitoring and alerts, and Infrastructure Health) and build 96 (scale,
+(monitoring and alerts, and Infrastructure Health), build 96 (scale,
 measured: the product list under load, photos at the size the shop
-shows them, busy days). Upload this and you are up to date. Upload 96
-only: it holds 95 back to 84.
+shows them, busy days) and build 97 (the welcome email sent by itself
+to each new subscriber, and the checkout agreement kept on each order).
+Upload this and you are up to date. Upload 97 only: it holds 96 back
+to 84.
 
 IF GITHUB DESKTOP STILL HOLDS A COMMIT OF BUILD 95'S FIRST COPY that was
 never pushed (the one stopped with "Push blocked: secret detected"),
 take it back first (History, right-click the top commit, Undo commit),
 then upload this as step A says: GitHub reads every commit waiting to
-go up, so that one would stop this upload too. Build 96 holds the copy
-of 95 sent again, which has no such key.
+go up, so that one would stop this upload too. Build 97, like 96,
+holds the copy of 95 sent again, which has no such key.
 
 FIRST, SEE WHICH BUILD IS LIVE: open
 https://vaultiqueboutique.com/api/health.
+  It says "build":96 and you ran its ten SQL files: steps B to K are
+  done. Do A, K2, L, X and Z2, and any of M to Y not done yet. If you
+  did step Z with build 96, do its part 1 again after this upload (every
+  upload brings back netlify.toml's placeholder; the deploy log says
+  so); its parts 2 to 4 stay done. If you did not, do all of step Z.
   It says "build":95 and you ran its ten SQL files: steps B to K are
-  done. Do A, L, X and Z, and any of M to Y not done yet.
+  done. Do A, K2, L, X, Z and Z2, and any of M to Y not done yet.
   It says "build":94 and you ran its nine SQL files: steps B to J are
-  done. Do A, then K to Z.
+  done. Do A, then K to Z2.
   It says "build":93 and you ran build 93's eight SQL files: steps B to I
-  are done. Do A, then J to Z. If you already ran supabase-limits.sql
+  are done. Do A, then J to Z2. If you already ran supabase-limits.sql
   (step J) while build 93 was live, that is fine: nothing to undo, and
   step J is done too. (Build 94 most likely never went live: GitHub
   Desktop changed two of its files on the way up, its checks failed and
   Netlify stopped it; WHAT CHANGED IN 95, last part.)
-(Build 96 adds step Z, photos at the size the shop shows them and busy
-days, and moves no other letter. Step X changed: Dependabot's pull
-request for supabase-js is done by this build.)
+(Build 97 adds two steps and moves no letter: K2, its one SQL file,
+after K; and Z2, trying the welcome email and the checkout agreement,
+about five minutes, after Z. Build 96 added step Z.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
-that way). BUILD 96 HAS NONE: the ten files are build 95's, unchanged.
+that way). BUILD 97 HAS ONE, supabase-agreement.sql (step K2), in the
+message that came with it; the other ten are build 95's, unchanged.
 Steps B to H are in the messages that came with build 92,
 numbered 1 to 7, but for step F: supabase-shopping.sql changed by two
 words in build 94, and its current copy came with build 94 (number 2).
 Step I, supabase-accounts.sql, came with build 93; step J,
 supabase-limits.sql, with build 94 (number 1); step K,
-supabase-monitor.sql, with build 95. Ask in the chat and all ten come
-again in one go. The files of the same names in this folder are exactly
-the latest copies in the chat; they are here for the website's own
-checks, and you never need to open them.
+supabase-monitor.sql, with build 95; step K2, supabase-agreement.sql,
+with build 97. Ask in the chat and all eleven come again in one go.
+The files of the same names in this folder are exactly the latest
+copies in the chat; they are here for the website's own checks, and
+you never need to open them.
 
-NEW IN 84 TO 96 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 97 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
 THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, LIMITS,
 THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, MONITORING AND
-ALERTS, AND SCALE.
-  TEN SQL FILES, each new, each run once, in this order:
+ALERTS, SCALE, AND THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT.
+  ELEVEN SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
   (build 89), supabase-shopping.sql (build 90), supabase-risk.sql
   (build 91), supabase-backup.sql (build 92), supabase-accounts.sql
-  (build 93), supabase-limits.sql (build 94) and supabase-monitor.sql
-  (build 95). About an hour, then Lenco's own setup when its keys are in
-  hand (step O), the backups' setup (step T), a week later the security
-  policy (step V), the alerts and the outside monitor (step W, about
-  twenty minutes), and photos at the size the shop shows them and busy
-  days (step Z, about fifteen minutes). Do these in order. Each one says
-  how you know it is done.
+  (build 93), supabase-limits.sql (build 94), supabase-monitor.sql
+  (build 95) and supabase-agreement.sql (build 97). About an hour, then
+  Lenco's own setup when its keys are in hand (step O), the backups'
+  setup (step T), a week later the security policy (step V), the alerts
+  and the outside monitor (step W, about twenty minutes), photos at the
+  size the shop shows them and busy days (step Z, about fifteen
+  minutes), and trying the welcome email and the checkout agreement
+  (step Z2, about five minutes). Do these in order. Each one says how
+  you know it is done.
 
   A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. With
      GitHub Desktop, one commit; in the browser, six drags. If GitHub
@@ -77,7 +88,7 @@ ALERTS, AND SCALE.
      (HOW-TO-UPLOAD.txt, A): GitHub took nothing.
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 57 of 59 files passed, 2 skipped, ... before publishing.
+       Checks: node: 59 of 61 files passed, 2 skipped, ... before publishing.
      (of the two skipped, one needs a database and runs on GitHub's
      database job; the other compares assets/vendor with npm's own
      files, which Netlify does not install, and runs on GitHub)
@@ -92,8 +103,8 @@ ALERTS, AND SCALE.
      until step Z, 1, puts that line right; and
        Not published: assets/vendor/supabase-js-2.118.0.js, an older
        copy of a library left in the repository by an earlier upload.
-     which is build 95's copy of the library this build replaces (step
-     Z, 4, says how to delete it).
+     which is build 95's copy of the library build 96 replaced (step Z,
+     4, says how to delete it; once it is deleted, the line is gone).
      If it says BUILD STOPPED instead: nothing was published, the site
      that was live is still live. Send the lines above BUILD STOPPED in
      the chat. SETUP.md, section 6, says what each stop means.
@@ -188,8 +199,21 @@ ALERTS, AND SCALE.
      jobs simply do not record their runs, and Admin > Infrastructure
      Health says to run this file.
 
+  K2. RUN supabase-agreement.sql the same way, in the WEBSITE's
+     Supabase. Paste it from the chat (the message with build 97). It
+     adds places to keep the checkout agreement on each order and the
+     welcome email's tries on each subscriber; it changes no order,
+     payment, refund, subscriber, setting or key, and is safe to run
+     again.
+     Done when: its result line says
+       OK · the checkout agreement and the welcome email can be recorded
+     Until it is run, the website carries on as before: orders go
+     through and the welcome email goes out, but the agreement is not
+     kept on the order and the welcome's tries are not written down, so
+     Admin > Orders and Admin > Subscribers say nothing about them.
+
   L. OPEN https://vaultiqueboutique.com/api/health on your phone.
-     Done when: it says "status":"working" and "build":96. Fifteen
+     Done when: it says "status":"working" and "build":97. Fifteen
      minutes after step K it also says "monitor":"on time" ("not set up"
      until then).
 
@@ -448,7 +472,7 @@ ALERTS, AND SCALE.
   X. WATCH THE CHECKS ON GITHUB (the Actions tab).
      Done when: the newest Tests run has a green tick, all three of its
      parts (Node tests, Browser tests and Database). A minute later
-     GitHub > Code > Tags shows website-96 (Actions > Release tag).
+     GitHub > Code > Tags shows website-97 (Actions > Release tag).
      A red one: open it, then the red part, and send a picture in the
      chat. The site that was live stays live: Netlify does not publish a
      build whose checks fail.
@@ -459,8 +483,8 @@ ALERTS, AND SCALE.
      when started by hand (Run workflow), on GitHub's own computer
      against stand-ins, never the live shop; you need not run it.
      Dependabot's pull requests:
-       The one for @supabase/supabase-js is done by this build, which
-       brings the website's own copy to 2.120.0, newer than the 2.119.2
+       The one for @supabase/supabase-js was done by build 96, which
+       brought the website's own copy to 2.120.0, newer than the 2.119.2
        Dependabot proposed. If it is still open, close it (Close pull
        request).
        Any other that shows red because it was checked against an older
@@ -469,7 +493,7 @@ ALERTS, AND SCALE.
        then Comment. The checks run again; merge it (Merge pull request,
        then Confirm) only once they have a green tick, one at a time.
      If you merged Dependabot's pull requests for the GitHub actions or
-     Playwright after build 95: this upload puts those lines back as
+     Playwright after build 95 or 96: this upload puts those lines back as
      build 95 had them (in the workflows in .github, and in
      tests/package.json), because an upload replaces whole files.
      Nothing breaks: the checks run as they did with build 95, and
@@ -534,6 +558,70 @@ ALERTS, AND SCALE.
      Done when: the deploy log says the [images] line names your
      Supabase, an opened photo's address begins /.netlify/images, and
      Busy days says 300.
+
+  Z2. THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT (about five minutes,
+     on your phone, once step K2 is done).
+     1. Admin > Settings > Newsletter, The welcome email: "Send it by
+        itself when somebody joins" is on as delivered. Leave it on; or
+        switch it off and Save, and the welcome goes only when you press
+        Send welcome in Admin > Subscribers, as before.
+     2. On the shop's homepage, join the newsletter with an email
+        address of your own that is not on the list yet. The welcome
+        email arrives within a minute or two (look in spam too). In
+        Admin > Subscribers, that address says "welcome sent" and when.
+        If it says "welcome not sent" instead, it says why; most often
+        the email settings in Settings > Notifications need a look. One
+        that could not reach the mail server is tried again by itself.
+     3. Put a piece in the cart and check out by WhatsApp, ticking the
+        agreement box (you need not send the WhatsApp message). In
+        Admin > Orders, that order says
+          Agreed at checkout: ticked ...; order received ... (Lusaka
+          time); IP address ...
+        Tap it to see the words agreed to. Then set the order to
+        Cancelled.
+     4. Your privacy policy (Admin > Policies): add a sentence saying
+        that when a customer ticks the agreement at checkout, the shop
+        keeps the time, the IP address and the words with the order, as
+        its record of what was agreed. WEBSITE-97-WELCOME-AND-AGREEMENT.md,
+        section 4.7, has a sentence you can use.
+     5. Only if you want: people who joined before this build were never
+        sent the welcome, and are not sent it by themselves now. Admin >
+        Subscribers, Send welcome beside each one you choose.
+     Done when: the welcome email arrived, Admin > Subscribers says
+     "welcome sent", and the test order shows the agreement.
+
+  WHAT CHANGED IN 97
+    * THE WELCOME EMAIL NOW GOES BY ITSELF. Until this build it went only
+      when Send welcome was pressed in Admin > Subscribers, which is why
+      new subscribers were not getting it. Now each new address is sent
+      it within a few seconds of joining: from the homepage, the tick
+      when opening an account, or the customer's account page. Each try
+      is recorded on the subscriber, and Admin > Subscribers shows it:
+      sent and when, or not sent and why. One that could not go is tried
+      again by itself about every half hour, three tries in all, within
+      two days. At most 30 an hour go by themselves. Settings >
+      Newsletter switches it off; it is on as delivered.
+    * SEND WELCOME, in Admin > Subscribers, answers in words within
+      eight seconds, and asks first before sending to somebody who has
+      had it already. A mail server that took the email but dropped the
+      line before saying goodbye no longer counts as a failure.
+    * THE CHECKOUT AGREEMENT ON EACH ORDER (WhatsApp, the cart, paid
+      online): when the box was ticked, when the order arrived, the IP
+      address it came from, and the words agreed to, which are the
+      shop's own words at that moment. The times come from the website's
+      clock, never the customer's phone. The website writes it once; the
+      database refuses any change to it afterwards, an administrator's
+      included. Admin > Orders shows it in Lusaka time, and a customer's
+      Download my personal data includes it.
+    * PAYGATE: left as it is, as you said. Lenco and Flutterwave already
+      check every notice on the server and ask the gateway before an
+      order counts as paid. DPO, when it is built, keeps PayGate's own
+      rules: a checksum on every request and reply, the notify address
+      called server to server, and a status query before an order counts
+      as paid.
+    * One SQL file, supabase-agreement.sql (step K2). The payments' own
+      checks (Flutterwave, Lenco) did not change; an order paid online
+      keeps the agreement like any other.
 
   WHAT CHANGED IN 96
     * MEASURED FIRST, NEVER ON THE LIVE SHOP: a load test of the

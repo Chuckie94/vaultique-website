@@ -220,7 +220,9 @@
               { type: 'textarea', name: 'consentText', label: 'What customers agree to before ordering',
                 maxLength: 600, required: true,
                 hint: 'Always asked: no order goes on WhatsApp, from the cart or paid online until the ' +
-                      'customer ticks this. The order message says they agreed. The words "Privacy ' +
+                      'customer ticks this. The order message says they agreed, and each order keeps ' +
+                      'when the box was ticked, the IP address the order came from and these words, ' +
+                      'as they were at that moment (Admin > Orders). The words "Privacy ' +
                       'Policy" become a link to your privacy policy.' }
             ]
           }

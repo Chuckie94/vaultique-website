@@ -84,7 +84,10 @@ const CRITICAL = [
   // Health), and the keys the website reaches its database with (D12).
   // And the workflows against GitHub's rules: one it refuses never runs
   // (the backups, builds 92 to 94).
-  'monitor', 'supabase-keys', 'infra-health', 'workflows'
+  'monitor', 'supabase-keys', 'infra-health', 'workflows',
+  // BUILD 97 · the checkout agreement kept on each order: when the box was
+  // ticked, the IP address and the words (the shop's record of consent).
+  'agreement'
 ];   // build 86: account-portal and portal, a customer's own records; build 87: customer-requests, which can cancel an order;
      // build 88: Lenco, the checkout and its settings, and what may never be published;
      // build 89: delivery (a customer's instructions, the courier and tracking number, the platform's door) and the invoice;

@@ -93,6 +93,14 @@ const RECEIPT = { shop: { name: 'Vaultique Boutique', address: 'Cairo Road, Lusa
   lines: [{ sku: 'LD-9', name: 'Linen Dress', qty: 1, unit: 1400, total: 1400 }], delivery: 130, total: 1530,
   amountPaid: 1530, payments: [{ method: 'Cash', amount: 1530 }], footer: 'Thank you for shopping with us.' };
 let ORDERS, CALLS, PLACED;
+/* BUILD 97 · an order with the checkout agreement on it. The words carry
+   markup, to see that Admin > Orders shows them as words. */
+const AGREED_AT = new Date(Date.now() - 3000 * 60000).toISOString();
+const CLICK_AT = new Date(Date.parse(AGREED_AT) - 20000).toISOString();
+const AGREED_TEXT = 'I agree <img src=x onerror="window.__agreeXss=1"> to the shop\'s terms.';
+/* Lusaka is two hours ahead of UTC all year: its clock time, worked out
+   here without the browser's help. */
+const lusakaClock = (t) => { const d = new Date(Date.parse(t) + 2 * 3600000); return d.toISOString().slice(11, 19); };
 function seed() {
   const o = (x) => Object.assign({ currency: 'ZMW', customer_id: buyer, name: 'Test Buyer', phone: '0977000001', email: 'buyer@example.com',
     address: 'Plot 9, Lusaka', pos_receipt: null, pos_receipt_no: null, pos_invoice_no: null, pos_completed_at: null, pos_sale_id: null,
@@ -107,6 +115,8 @@ function seed() {
         pos_sale_id: 'S-2', pos_receipt_no: 'RCT-0002', pos_invoice_no: 'INV-0099', pos_receipt: RECEIPT, pos_completed_at: at(2900),
         paid_at: at(2950), dispatched_at: at(1440), auto_deliver_at: ahead(6 * D), progress_token: TOKEN,
         delivery_instructions: 'Green gate, ask for Mary', instructions_at: at(3000),
+        // build 97: the checkout agreement, as the website keeps it (supabase-agreement.sql)
+        agreed_at: AGREED_AT, agreed_click_at: CLICK_AT, agreed_ip: '203.0.113.9', agreed_text: AGREED_TEXT,
         ship_courier: 'Yango', ship_tracking: 'YG-55091', ship_tracking_url: 'https://yango.example/t/YG-55091',
         ship_updates: [{ at: at(1400), text: 'Handed to Yango in Lusaka' }, { at: at(300), text: 'With the rider in Kabulonga' }] }),
     o({ id: 'o-bad', ref: 'VB-BADL1', status: 'dispatched', total: 600, fulfilment: 'delivery', created_at: at(2000),
@@ -409,6 +419,21 @@ const PHONE = { width: 390, height: 844 };
     let ac = await card();
     is(ac && /Delivery instructions: Green gate, ask for Mary/.test(ac.text) && /Courier and tracking: Yango, tracking YG-55091/.test(ac.ship),
        'the instructions, and the courier and tracking number', J(ac));
+    const ag = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('#ordList .card')];
+      const c = cards.find(x => /VB-ONWY1/.test(x.innerText)), older = cards.find(x => /VB-OPEN1/.test(x.innerText));
+      const d = c && c.querySelector('details.ord-agree');
+      const shut = d ? getComputedStyle(d.querySelector('.ord-agree-words')).display === 'none' || !d.open : null;
+      if (d) d.open = true;
+      return { sum: d ? d.querySelector('summary').textContent : '', words: d ? d.querySelector('.ord-agree-words').textContent : '',
+               shut, img: !!(d && d.querySelector('img')), xss: !!window.__agreeXss, older: !!(older && older.querySelector('.ord-agree')) };
+    });
+    is(/^Agreed at checkout: ticked .*; order received .* \(Lusaka time\); IP address 203\.0\.113\.9$/.test(ag.sum) &&
+       ag.sum.indexOf(lusakaClock(CLICK_AT)) > -1 && ag.sum.indexOf(lusakaClock(AGREED_AT)) > ag.sum.indexOf(lusakaClock(CLICK_AT)),
+       'build 97: the checkout agreement on the order: when the box was ticked, when the order arrived, in Lusaka time, and the IP address',
+       ag.sum + ' | ' + lusakaClock(CLICK_AT) + ' ' + lusakaClock(AGREED_AT));
+    is(ag.shut && ag.words === AGREED_TEXT && !ag.img && !ag.xss, 'the words agreed to, opened beneath it when wanted, shown as words and never run as markup', J(ag));
+    is(!ag.older, 'an order from before supabase-agreement.sql says nothing about it');
     await page.evaluate(() => {
       const c = [...document.querySelectorAll('#ordList .card')].find(x => /VB-ONWY1/.test(x.innerText));
       c.querySelector('.ord-ship-edit').click();

@@ -27,8 +27,8 @@
      notes     one line on what changed, shown in the deployment history
    ===================================================================== */
 window.VBP_VERSION = {
-  version: '1.66.0',
-  build: 96,
-  builtAt: '2026-12-03T20:30:00Z',
-  notes: 'Scale, measured. A load test of the website\'s own code (tests/load, on a stand-in; never the live shop, Supabase, Lenco or Flutterwave): browsing by 1,000, 5,000 and 10,000 visitors at once, 500 checkouts as far as the payment page, 100 orders at the same moment. Fixed from its numbers: the product list now lets Netlify\'s cache answer (a pulse\'s time, one address a minute for opening the shop, made-up parameters ignored), so at 10,000 visitors the platform is read 21 times in 20 seconds instead of 1,303 to 1,971; 300 requests in 10 minutes per connection past the cache; no error or closed-shop answer is kept by Netlify. Behind settings, off until switched on: photos at the size the shop shows them (Netlify\'s image service, after one line in netlify.toml), the second photo only when pointed at, and Analytics counting every 15 seconds past a number of visitors (Settings > General > Busy days). Supabase\'s library brought up to 2.120.0; the older copy an upload leaves in the repository is passed over by the deploy\'s checks and not published. The real limits of the Free plans, measured, in WEBSITE-96-SCALE.md. No SQL.'
+  version: '1.67.0',
+  build: 97,
+  builtAt: '2026-12-04T08:49:00Z',
+  notes: 'The welcome email, and the checkout agreement. The welcome email is now sent by itself to each new subscriber (the homepage, the tick when opening an account, the account page) within 5.5 seconds; each try is recorded on the subscriber and shown in Admin > Subscribers, and one that could not go is tried again by the product-alerts job (three tries in all, within two days); at most 30 an hour go by themselves; Settings > Newsletter switches it off. Send welcome answers in words within eight seconds and asks before sending again; a goodbye the mail server dropped after taking the email no longer counts as a failure. Each order (WhatsApp, the cart, paid online) keeps the checkout agreement, written once by the website: when the box was ticked (worked out on the website\'s clock), when the order arrived, the IP address and the shop\'s words at that moment; shown in Admin > Orders in Lusaka time, and in the customer\'s data download. PayGate left as it is. One SQL file, supabase-agreement.sql.'
 };

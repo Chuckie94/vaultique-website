@@ -1149,10 +1149,25 @@
     /* The tick-box beside a new account. p_rejoin is deliberately NOT
        set: opening an account is not asking to undo an unsubscribe, and
        the row that records that wish is there precisely so no form on
-       the site can quietly walk over it. */
+       the site can quietly walk over it.
+
+       BUILD 97 · Joined through the website's newsletter function, the
+       same way as the band on the homepage and the account page, so a new
+       address is sent the welcome email. An address that left the list is
+       not put back: a link goes to that inbox, as from the band. Without
+       the function (no service key in Netlify, or a failure there), the
+       old way, which sends nothing. keepalive: the page may move on before
+       the answer comes back. */
     ACCT.hooks.subscribe = function (email) {
       if (!WEB || !email) return Promise.resolve();
-      return webRpc('subscribe_email', { p_email: email }).catch(function () {});
+      var oldWay = function () { return webRpc('subscribe_email', { p_email: email }).catch(function () {}); };
+      return fetch('/.netlify/functions/newsletter', {
+        method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email })
+      }).then(function (r) {
+        if (r.ok || r.status === 400 || r.status === 429) return;   // joined, or told no: nothing more to do
+        return oldWay();
+      }, oldWay).catch(function () {});
     };
     /* Recording an order (build 76): the website's place-order function
        prices it from the catalogue and writes it, so the Orders tab holds
@@ -1735,6 +1750,25 @@
      those words becomes a link to the privacy policy, opened in a new tab
      so the half-filled order is still there when they come back. */
   var consentNow = false;
+  /* BUILD 97 · when the box was ticked, on the page's steady clock
+     (performance.now), so the order can say how long before sending it was
+     ticked. The website works out the time from its own clock
+     (netlify/functions/_agreement.js): a phone set to the wrong time
+     changes nothing. 0: not known (the box was ticked before the page could
+     see it, or not at all). */
+  var consentAt = 0;
+  function steadyNow() {
+    try { if (window.performance && typeof performance.now === 'function') return performance.now(); } catch (e) {}
+    return Date.now();
+  }
+  /* What goes with the order: that the box was ticked, and how long ago.
+     The words are not sent: the website keeps the shop's own, as set at
+     that moment, so no request can put other words on the record. */
+  function agreementNow() {
+    var box = $('#od_consent');
+    if (!consentNow && !(box && box.checked)) return null;
+    return { given: true, ms: consentAt ? Math.max(0, Math.round(steadyNow() - consentAt)) : null };
+  }
   /* ALWAYS ASKED. There is no switch to turn it off: no order of any kind
      goes anywhere without it. Only the wording is the shop's to change,
      and wording left empty falls back to the standard words rather than
@@ -2010,6 +2044,7 @@
     var cBox = $('#od_consent', body);
     if (cBox) cBox.addEventListener('change', function () {
       consentNow = cBox.checked;
+      consentAt = cBox.checked ? steadyNow() : 0;     // build 97: the moment it was ticked
       if (cBox.checked) {
         cBox.parentNode.classList.remove('is-wrong');
         var m = $('#odMsg');
@@ -2163,6 +2198,7 @@
           name: d.name, phone: d.phone, email: d.email,
           address: d.address, notes: d.notes, instructions: d.instructions,
           fulfilment: d.how,
+          agreement: agreementNow(),          // build 97: the ticked box, kept on the order
           /* Which pieces and how many. The prices and the total are the
              server's to work out (build 76), from the same catalogue. */
           items: order.lines.map(function (l) {
@@ -2259,6 +2295,7 @@
 
   function closeOrderForm() {
     consentNow = false;
+    consentAt = 0;
     var m = $('#orderModal');
     if (m) m.classList.remove('open');
     document.body.style.overflow = '';
@@ -2487,7 +2524,8 @@
     var ask = {
       items: payItems(order), fulfilment: d.how, town: d.town || '', preview: previewKey() || null,
       buyer: { name: d.name, phone: d.phone, email: d.email, address: d.address, notes: d.notes, instructions: d.instructions },
-      expect: expect
+      expect: expect,
+      agreement: agreementNow()               // build 97: the ticked box, kept on the order
     };
     if (method) ask.method = method;           // build 88: the way of paying chosen
     payCall('pay-start', ask).then(function (r) {
@@ -2742,7 +2780,8 @@
     var ask = {
       items: payItems(order), fulfilment: d.how, town: d.town || '', preview: previewKey() || null,
       buyer: { name: d.name, phone: d.phone, email: d.email, address: d.address, notes: d.notes, instructions: d.instructions },
-      expect: q.total, method: c.key, attempt: key
+      expect: q.total, method: c.key, attempt: key,
+      agreement: agreementNow()               // build 97: the ticked box, kept on the order
     };
     if (c.key === 'mobile') { ask.network = c.network; ask.momo = c.momo; }
     if (c.key === 'card' && c.issuer) ask.cardIssuer = c.issuer;    // Zambian or international, never a card detail
@@ -7074,16 +7113,26 @@
 
   function initNewsletter() {
     var form = $('#nlForm'); if (!form) return;
+    var nlBusy = false;
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (NEWSLETTER.enabled === false) return;   // not running a list
+      if (nlBusy) return;                         // build 97: one join at a time
       var email = $('#nlEmail').value.trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('#nlEmail').focus(); return; }
+      /* BUILD 97 · the welcome email goes before the answer comes back
+         (a few seconds at most), so the button says it is working. */
+      var nlBtn = $('#nlBtn');
+      var nlLabel = nlBtn ? nlBtn.textContent : '';
+      var settle = function () { nlBusy = false; if (nlBtn) { nlBtn.disabled = false; nlBtn.textContent = nlLabel; } };
+      nlBusy = true;
+      if (nlBtn) { nlBtn.disabled = true; nlBtn.textContent = 'One moment…'; }
       /* An address already on the list comes back as a conflict. That is
          still a success as far as the person is concerned, and saying so
          also avoids telling a stranger who is on the list. */
       var err = $('#nlError');
       var done = function () {
+        settle();
         if (err) { err.textContent = ''; err.classList.remove('show'); }
         form.classList.add('hide');
         $('#nlSuccess').classList.add('show');
@@ -7102,6 +7151,7 @@
          the function joins the old way, and without the function at all
          (no service key in Netlify) the form does. */
       var failed = function (msg) {
+        settle();
         if (!err) return;
         err.textContent = msg || 'That did not go through. Please check your connection and try again.';
         err.classList.add('show');

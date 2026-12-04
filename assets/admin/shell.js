@@ -2265,6 +2265,42 @@
       }, function () {});
   }
 
+  /* BUILD 97 · the checkout agreement, kept on the order by the website
+     (netlify/functions/_agreement.js, supabase-agreement.sql) and changed by
+     nobody after: when the box was ticked, when the order reached the
+     website, the IP address it came from, and the words agreed to. In
+     Lusaka time, whoever is looking. Nothing for orders from before it. */
+  function lusakaTime(t) {
+    try {
+      return new Date(t).toLocaleString('en-GB', { timeZone: 'Africa/Lusaka', day: 'numeric', month: 'short',
+        year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    } catch (e) { return String(t || ''); }
+  }
+  function agreementSays(o) {
+    if (!o || !o.agreed_at) return '';
+    return (o.agreed_click_at ? 'ticked ' + lusakaTime(o.agreed_click_at) + '; ' : '') +
+      'order received ' + lusakaTime(o.agreed_at) + ' (Lusaka time)' +
+      (o.agreed_ip ? '; IP address ' + o.agreed_ip : '; IP address not known');
+  }
+  function agreementFor(o) {
+    var says = agreementSays(o);
+    if (!says) return null;
+    var box = document.createElement('details');
+    box.className = 'hint ord-agree';
+    box.style.marginTop = '4px';
+    var sum = document.createElement('summary');
+    var b = document.createElement('b');
+    b.textContent = 'Agreed at checkout: ';
+    sum.appendChild(b);
+    sum.appendChild(document.createTextNode(says));
+    box.appendChild(sum);
+    var words = document.createElement('div');
+    words.className = 'ord-agree-words';
+    words.textContent = o.agreed_text || '';
+    box.appendChild(words);
+    return box;
+  }
+
   function orderRow(o) {
     var d = document.createElement('div');
     d.className = 'card';
@@ -2344,6 +2380,8 @@
       e.innerHTML = '<b>' + pair[0] + ':</b> ' + escapeHtml(pair[1]);
       d.appendChild(e);
     });
+    var agreed = agreementFor(o);          // build 97
+    if (agreed) d.appendChild(agreed);
 
     var row = document.createElement('div');
     row.className = 'row';
@@ -2546,8 +2584,45 @@
                   account: 'in their account', admin: 'taken off by the shop' };
   function subVia(x) { return (x && SUB_VIA[x.unsubscribed_via]) ? ' · ' + SUB_VIA[x.unsubscribed_via] : ''; }
 
+  /* BUILD 97 · whether the welcome email went, from the record the website
+     keeps on each row (netlify/functions/_welcome.js, supabase-agreement.sql).
+     Nothing is said for those who joined before that record, or on a
+     database without it. The reasons are send-email.js's categories. */
+  var WELCOME_WHY = {
+    'not-set-up': 'email was not set up (Settings > Notifications)',
+    connect: 'the mail server could not be reached',
+    secure: 'a secure connection to the mail server could not be made',
+    greeting: 'the mail server turned the connection away',
+    login: 'the mail server refused the username or password',
+    sender: 'the mail server refused the sender address',
+    recipient: 'the mail server refused this address',
+    message: 'the mail server refused the message',
+    other: 'the mail server did not take it',
+    slow: 'the mail server was too slow to answer',
+    busy: 'many people joined in the same hour'
+  };
+  var WELCOME_AGAIN = { connect: 1, slow: 1, greeting: 1, other: 1, 'not-set-up': 1, busy: 1 };
+  var subNews = {};        // Settings > Newsletter, for whether it is tried again by itself
+  function welcomeSays(x) {
+    if (!x || !subActive(x)) return '';
+    if (x.welcomed_at) return 'welcome sent ' + shortDate(x.welcomed_at);
+    if (!x.welcome_error) return '';
+    if (x.welcome_error === 'unconfirmed') {
+      return 'welcome may have arrived ' + shortDate(x.welcome_tried_at) + ': the mail server did not confirm it in time';
+    }
+    var joined = Date.parse(x.created_at);
+    var again = WELCOME_AGAIN[x.welcome_error] && (Number(x.welcome_tries) || 0) < 3 &&
+                isFinite(joined) && Date.now() - joined < 48 * 3600000 &&
+                subNews.enabled !== false && subNews.welcomeOnJoin !== false;
+    return 'welcome not sent ' + shortDate(x.welcome_tried_at) + ': ' +
+           (WELCOME_WHY[x.welcome_error] || WELCOME_WHY.other) + (again ? '; it is tried again by itself' : '');
+  }
+
   function loadSubscribers() {
     var host = $('subList'); host.innerHTML = '<p class="count">Loading…</p>';
+    try {
+      window.VBP_ADMIN.store.load('newsletter').then(function (n) { subNews = n || {}; }, function () {});
+    } catch (e) { /* the record is shown all the same */ }
     sb.from('subscribers').select('*').order('created_at', { ascending: false }).then(function (r) {
       if (r.error) { host.innerHTML = '<p class="count">Error: ' + escapeHtml(r.error.message) + '</p>'; return; }
       subRows = r.data || [];
@@ -2602,6 +2677,13 @@
       ? 'joined ' + shortDate(x.created_at)
       : 'left ' + shortDate(x.unsubscribed_at) + subVia(x);
     who.appendChild(when);
+    var wsays = welcomeSays(x);
+    if (wsays) {
+      var wline = document.createElement('span');
+      wline.className = 'sub-welcome' + (x.welcomed_at ? '' : ' is-warn');
+      wline.textContent = wsays;
+      who.appendChild(wline);
+    }
     row.appendChild(who);
 
     var acts = document.createElement('div');
@@ -2610,8 +2692,8 @@
     if (subActive(x)) {
       var welcome = document.createElement('button');
       welcome.className = 'btn btn-out btn-sm';
-      welcome.textContent = 'Send welcome';
-      welcome.addEventListener('click', function () { sendWelcome(x.email, welcome); });
+      welcome.textContent = x.welcomed_at ? 'Send welcome again' : 'Send welcome';
+      welcome.addEventListener('click', function () { sendWelcome(x, welcome); });
       acts.appendChild(welcome);
 
       var off = document.createElement('button');
@@ -2690,7 +2772,21 @@
 
   /* One person at a time, using the email account set up in Settings >
      Notifications and the wording in Settings > Newsletter. */
-  function sendWelcome(email, btn) {
+  function sendWelcome(x, btn) {
+    /* BUILD 97 · sent already (by itself when they joined, or from here):
+       asked first, so nobody is sent it twice by a slip. */
+    if (x.welcomed_at && !btn.dataset.again) {
+      ask(x.email + ' was sent the welcome email on ' + shortDate(x.welcomed_at) + '. Send it again?',
+          { title: 'Send it again?', okText: 'Send it again' })
+        .then(function (yes) {
+          if (!yes) return;
+          btn.dataset.again = '1';
+          sendWelcome(x, btn);
+          delete btn.dataset.again;
+        });
+      return;
+    }
+    var email = x.email;
     btn.disabled = true;
     var was = btn.textContent;
     btn.textContent = 'Sending…';
@@ -2713,6 +2809,14 @@
       return res.json().catch(function () { throw new Error('The sender did not answer properly.'); });
     }).then(function (out) {
       reset();
+      /* BUILD 97 · the row shows what the website recorded. */
+      if (out.recorded) {
+        x.welcome_tried_at = out.sent ? out.welcomedAt : out.triedAt;
+        if (out.sent) { x.welcomed_at = out.welcomedAt; x.welcome_error = null; }
+        else if (out.reason) x.welcome_error = out.reason;
+        if (out.reason !== 'not-set-up') x.welcome_tries = (Number(x.welcome_tries) || 0) + 1;
+        drawSubscribers();
+      }
       if (out.sent) { tell('Sent to ' + email + '.', { title: 'Welcome sent' }); return; }
       tell(out.error || 'It did not send.', { title: 'That did not send' });
     }).catch(function (e) {

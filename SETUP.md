@@ -72,8 +72,19 @@ You will do five short steps. It takes about 10 minutes.
 >  and one more (build 95):
 > 43 supabase-monitor.sql          the record of each job's runs, and the
 >                                  alerts
+>  and one more (build 97):
+> 44 supabase-agreement.sql        the checkout agreement on each order, and
+>                                  the welcome email's record
 >                                  then supabase-hardening.sql once more
 > ```
+>
+> **Build 97, on a shop already running:** upload, then run
+> `supabase-agreement.sql` once (44 in the list above), pasted from the chat.
+> The hardening is not run again, and nothing is set in Netlify. The welcome
+> email goes by itself from the moment the upload is live (Settings ›
+> Newsletter switches it off); the record of each try, and the checkout
+> agreement on each order, are kept once the file is run. Then try both
+> (START-HERE.txt, step Z2).
 >
 > **Build 95, on a shop already running:** upload, then run
 > `supabase-monitor.sql` once (43 in the list above), pasted from the chat.
@@ -802,7 +813,10 @@ What customers see on a product and what they can do with it.
   until the customer ticks the box. The box holds your wording; the words
   "Privacy Policy" in it link to your privacy policy, and if the wording is ever
   left empty the standard words are used. The WhatsApp order message ends with
-  *Privacy consent: given*.
+  *Privacy consent: given*. From build 97 each order also keeps the agreement
+  itself ("The welcome email and the checkout agreement", below): when the box
+  was ticked, when the order arrived, the IP address and these words as they
+  were at that moment. Admin › Orders shows it.
 - **Photos swipe by themselves.** Off unless you switch it on. Pieces with more
   than one photo move through them on their own, in the shop, on the homepage
   and on the piece's own page, at the pace you set (**Seconds on each photo**,
@@ -1758,7 +1772,8 @@ goes back to the dashboard.
 - **The password**: the one in use is asked for first.
 - **The newsletter**: yes or no, for the account's own address. An address
   that left the list is sent a link and is back on it only once the link is
-  followed, as with the newsletter form.
+  followed, as with the newsletter form. A new address is sent the welcome
+  email at once (build 97), as from the newsletter form.
 - **Download my personal data**: one file (JSON) of everything the website
   holds about the customer, and their points as the platform has them then.
   Never card numbers: the website has none.
@@ -2308,6 +2323,7 @@ all connections together. **New** marks the limits this build adds.
 | **Chat**: photos | 10 an hour per conversation; 300 an hour for the shop | already |
 | **Reviews** | 3 an hour per connection; 30 an hour for the shop; only buyers (90) | already |
 | **The newsletter** | joining: 5 an hour per connection, 100 an hour for the shop; leaving on /unsubscribe: 20 an hour per connection (93) | already |
+| **The newsletter**: the welcome email sent by itself on joining | 30 an hour for the shop (`welcome_auto`); past that it waits for the product-alerts job; Send welcome in Subscribers is counted apart (60 an hour) | **new** (97) |
 | **A customer's account** | the newsletter switch 20 an hour, a copy of their data 10 an hour, per customer; requests (cancel, return) 10 an hour; delivery instructions 20 an hour; stock alerts 30 an hour | already |
 | **The visit record** (Admin › Analytics) | 600 page events a minute per connection; 60 a minute per browser | **new** per connection (E-15) |
 | **"Here now"** | 60 new visits in 10 minutes per connection; the 61st is simply not counted | **new** (E-15) |
@@ -2661,6 +2677,49 @@ only.
 to 1,150 first visits a month from phones as delivered, about 4,000 to
 9,800 with both photo settings on and the `[images]` line in.
 WEBSITE-96-SCALE.md, section 7, has the arithmetic and the paid plans.
+
+### The welcome email and the checkout agreement (build 97)
+
+`supabase-agreement.sql` (44 in the list at the top) keeps both records.
+Nothing to set in Netlify. Before it is run the website works as after, but
+keeps neither record.
+
+**The welcome email** goes by itself to each new subscriber within 5.5
+seconds of joining ("The welcome email", under Settings > Newsletter, has the
+rules). Each subscriber's row keeps when it was accepted by the mail server
+(`welcomed_at`), when it was last tried (`welcome_tried_at`), why the last try
+did not go, in the website's own words (`welcome_error`), and how many tries
+reached a mail server (`welcome_tries`). Only the website's server writes
+them. The product-alerts job, every 30 minutes, tries again up to ten a run.
+
+**The checkout agreement.** No order goes on WhatsApp, from the cart or paid
+online until the customer ticks the box (Settings > Shopping). Each order then
+keeps:
+
+- `agreed_at`: when the order reached the website, on the website's clock;
+- `agreed_click_at`: when the box was last ticked. The page sends only how
+  long before sending that was, measured on the device's steady clock, and
+  the website takes it from its own time, so a phone set to the wrong time
+  changes nothing. Left empty when the page could not say, or said more than
+  a day;
+- `agreed_ip`: the IP address Netlify saw for the connection, which the
+  browser cannot set. A mobile network often puts many customers behind one
+  address, and a VPN shows its own: an address identifies a connection, not a
+  person;
+- `agreed_text`: the words agreed to, read by the website from Settings >
+  Shopping at that moment (or the standard words); never words sent by the
+  page.
+
+The website writes it once, the moment the order is recorded and before any
+payment request goes out; a failure to write it never stops an order. The
+database then refuses any change to it, an administrator's included; only the
+database's owner, in the SQL Editor, could still change it. Deleting an order
+deletes its agreement. Admin > Orders shows it on each order, in Lusaka time;
+the customer's Download my personal data includes it. None of it is sent to
+Lenco or Flutterwave.
+
+Your privacy policy should say this is kept: WEBSITE-97-WELCOME-AND-AGREEMENT.md,
+section 4.7, has a suggested sentence.
 
 ### Settings > Pricing & Tax
 
@@ -3298,7 +3357,8 @@ you could not reach it. This section hands them back.
 - **When somebody joins** — what they see the moment they sign up, and the small
   print underneath the box. Leave the small print empty and the line disappears
   rather than sitting there blank.
-- **The welcome email** — the subject, the message, and the footer under it.
+- **The welcome email** — whether it goes by itself when somebody joins (build
+  97; on as delivered), the subject, the message, and the footer under it.
 - **Leaving the list** — the words you send somebody you have taken off.
 - **The footer** says how to leave. It starts with the website's unsubscribe
   page (build 93: "Staff accounts and leaving the list", above); Email all
@@ -3324,15 +3384,33 @@ account, set once.
 
 #### The welcome email
 
-Sent from the **Subscribers** tab, one person at a time, using the wording on
-this page. Nobody is written to by accident, and there is no way to empty your
-whole list into a spam folder with one click.
+From build 97 it is **sent by itself** to each new address, a few seconds after
+it joins: from the band on the homepage, the tick box on the sign-up form, or
+the customer's account page. Only an address that has just joined is written
+to, once; there is still no way to empty your whole list into a spam folder
+with one click. Switch **Send it by itself when somebody joins** off and it
+goes only from the **Subscribers** tab, one person at a time, as before build
+97. Either way it uses the wording on this page.
+
+One that could not go is tried again by itself about every half hour, three
+tries in all, within two days of joining: when the mail server could not be
+reached or was too slow, when email was not set up yet, or when the hour's 30
+were used up. One that needs a setting changed (the password refused, the
+sender or the address refused) waits for you, and Subscribers says which. One
+the mail server took but did not confirm *may have arrived*, and is never sent
+again by itself, so nobody gets it twice.
 
 The message goes out as: your welcome text, then your signature from
 Notifications, then the footer. Any part you leave empty is simply left out.
 
 ### The Subscribers tab
 
+- **The welcome email** (build 97), under each address: *welcome sent* and
+  when; *welcome not sent* and why, with *it is tried again by itself* when it
+  will be; or *welcome may have arrived*. Nothing is shown for people who
+  joined before `supabase-agreement.sql` was run. **Send welcome** sends it to
+  that one person, and answers within eight seconds; for somebody who has it
+  already the button says **Send welcome again** and asks first.
 - **Search** narrows the list as you type.
 - **Export as CSV** saves a file of everyone still subscribed, which opens in
   Excel or Google Sheets.
@@ -3369,7 +3447,11 @@ list they report as spam, and that damage lands on your email address, not
 theirs.
 
 Joining happens after the account is made and never blocks it — if the list
-write fails for any reason, they still get their account.
+write fails for any reason, they still get their account. From build 97 the
+tick joins through the website, as the homepage band does: a new address is
+sent the welcome email, and an address that left the list is sent a link
+instead of being put back. Without the service key in Netlify, both join the
+old way, as before, and no email goes.
 
 ### Settings > Notifications
 

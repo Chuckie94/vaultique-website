@@ -67,10 +67,10 @@ B. THE BROWSER  (six drags, because GitHub takes 100 files at a time)
   Drag 1 — at the top of your repository, three FOLDERS together:
            assets   images   tools                          (89 files)
   Drag 2 — at the top of your repository: the netlify FOLDER and the
-           .github FOLDER if you can see it                  (61 files)
+           .github FOLDER if you can see it                  (63 files)
   Drag 3 — at the top of your repository: every loose file at the top
-           level, the 60 files beside the folders            (60 files)
-  Drags 4, 5 and 6 — the tests folder, in three parts (180 files in all):
+           level, the 61 files beside the folders            (61 files)
+  Drags 4, 5 and 6 — the tests folder, in three parts (183 files in all):
            First open your repository on GitHub and click the tests
            folder, so the page shows tests at the top. Then:
      Drag 4 — Add file > Upload files, and drag in, from inside your
@@ -78,12 +78,12 @@ B. THE BROWSER  (six drags, because GitHub takes 100 files at a time)
            .browser.cjs (61 files). Typing browser.cjs into the
            folder's search box shows just those. Commit changes.
      Drag 5 — still inside tests on GitHub: Add file > Upload files,
-           and drag in every file whose name ends in .test.cjs (53
+           and drag in every file whose name ends in .test.cjs (55
            files). Typing test.cjs into the search box shows just
            those. Commit changes.
      Drag 6 — still inside tests on GitHub: Add file > Upload files,
            and drag in everything else inside your tests folder, the
-           supabase-standin and load folders among it (66 files).
+           supabase-standin and load folders among it (67 files).
            Commit changes.
 
   (Until build 79 the tests folder went in one drag. Build 80 brought
@@ -149,6 +149,17 @@ Netlify rebuilds on its own, usually within a minute or two. Then follow
 the steps at the top of START-HERE.txt: uploading runs no SQL, and it never
 deletes a file. When a build takes a file away, START-HERE names it, and it
 has to be deleted from your repository by hand.
+
+BUILD 97: UPLOAD FIRST, SQL SECOND, as for the others. Then run
+supabase-agreement.sql (START-HERE.txt, step K2), pasted from the chat.
+Until it is run the website carries on as before: orders go through and
+the welcome email goes out, but the checkout agreement is not kept on the
+order and the welcome's tries are not written down. Nothing to set in
+Netlify. The upload adds two files to the netlify folder, one loose file
+at the top (supabase-agreement.sql) and three to tests; the drags' counts
+above are this build's. It replaces netlify.toml, as every upload does,
+so if you wrote the [images] line after build 96, write it again (below,
+THE [images] LINE; the deploy log says so).
 
 BUILD 96: NO SQL. Upload, and Netlify publishes it after its checks.
 The upload adds one file to .github (workflows/load.yml, the load test,

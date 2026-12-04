@@ -163,7 +163,9 @@ const ORDER_KEYS = ['ref', 'created_at', 'status', 'fulfilment', 'name', 'phone'
   'paid_amount', 'paid_at', 'pos_receipt_no', 'pos_completed_at', 'ship_note', 'dispatched_at', 'ready_at',
   'delivered_at', 'delivered_by', 'refund_state', 'refund_amount', 'refund_ref', 'refund_at',
   // build 89: delivery (supabase-delivery.sql), theirs to see
-  'delivery_instructions', 'ship_courier', 'ship_tracking', 'ship_tracking_url', 'ship_updates'];
+  'delivery_instructions', 'ship_courier', 'ship_tracking', 'ship_tracking_url', 'ship_updates',
+  // build 97: what they agreed to at checkout, when, and from which IP address (supabase-agreement.sql)
+  'agreed_at', 'agreed_click_at', 'agreed_ip', 'agreed_text'];
 const ITEM_KEYS = ['sku', 'name', 'price', 'qty'];
 const PAYMENT_KEYS = ['tx_ref', 'mode', 'status', 'amount', 'currency', 'channel', 'created_at', 'updated_at'];
 const REQUEST_KEYS = ['ref', 'order_ref', 'kind', 'reason', 'detail', 'wants', 'items', 'status', 'answer',

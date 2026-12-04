@@ -66,7 +66,7 @@ secret. The files starting `_` are shared by the others.
 | `_cardroute.js` | Which gateway takes a card (build 88, ready, routing nothing yet): by the customer's choice, **Pay with Zambian card** (Lenco) or **Pay with international card** (DPO, once a later build connects it; the two buttons from build 89); never a card detail typed on the website |
 | `pay-webhook` | Flutterwave's notices, as before (Flutterwave is off until switched on, build 88); from build 95 (D13), calls with the wrong secret hash are limited to 30 in ten minutes per connection, Flutterwave's own never |
 | `pay-reconcile` | Every fifteen minutes (build 80): asks the gateway about any payment the site has not heard back about (Lenco's too from build 88) |
-| `product-alerts` | Every thirty minutes (build 90): emails a customer once when a piece they asked about is back in stock or cheaper than when they asked, at the shop's own price |
+| `product-alerts` | Every thirty minutes (build 90): emails a customer once when a piece they asked about is back in stock or cheaper than when they asked, at the shop's own price; from build 97, then tries again the welcome emails that could not go |
 | `_risk.js` | The fraud check (build 91): scores a payment before it starts and when it is paid, a WhatsApp order and a refund, from records the site already keeps; watches first (D5), and acting holds High and refuses Critical |
 | `risk-watch` | Every fifteen minutes (build 91): the team's own activity scored from the sealed record, held payments approved in Admin > Fraud & Risk released on the gateway's word, escalations emailed to the owner, the record anchored |
 | `risk-release` | A held payment just approved, released at once: its gateway asked again, and paid only on its word (build 91) |
@@ -79,8 +79,10 @@ secret. The files starting `_` are shared by the others.
 | `account-portal` | The customer portal's records that only the shop may read, for the signed-in customer alone: the newsletter yes or no, refunds on their way, "Download my personal data" (build 86; their requests in it from 87) |
 | `pay-refund` | The platform's online refunds (build 81): sends a refund the platform's door wrote down to Flutterwave, once, and records the answer; only with the door's key |
 | `account-signup` | Creating a customer account; the confirm link goes through the shop's own email |
-| `send-email` | The admin's "Send a test email" and "Send welcome" |
-| `newsletter` | Joining the newsletter, and the link that puts somebody who left back on it |
+| `send-email` | The admin's "Send a test email" and "Send welcome", each answered within eight seconds (build 97) |
+| `newsletter` | Joining the newsletter, and the link that puts somebody who left back on it; from build 97 a new address is sent the welcome email at once |
+| `_welcome.js` | The welcome email (build 97): its words, sending it to one subscriber within a time limit, the record of each try, 30 an hour by themselves, and trying again from `product-alerts` |
+| `_agreement.js` | The checkout agreement on each order (build 97): when the box was ticked, on the website's clock, when the order arrived, the IP address and the shop's words; written once, by `place-order` and `pay-start` |
 | `admin-users` | The owner adding and removing staff logins |
 | `rewards`, `rewards-check` | Vaultique Rewards, through the platform's rewards door; `/api/rewards-check` says whether the door answers |
 | `chat-push` | A customer's chat message buzzes the staff's phones |
@@ -395,6 +397,11 @@ node tests/analytics-busy.browser.cjs    Busy days: Admin > Analytics counting e
                                          number set, and live again below it (build 96)
 node tests/load/run.cjs                  the load test itself, on stand-ins (tests/load/README.txt; build 96;
                                          by hand, not part of the checks)
+node tests/welcome.test.cjs              the welcome email: on joining, within its time limit, each try
+                                         recorded, 30 an hour, tried again by the job, Send welcome's answers,
+                                         against a mail server of the test's own (build 97)
+node tests/agreement.test.cjs            the checkout agreement on each order: what is kept from what the page
+                                         sends, the shop's words, written once, never stopping an order (build 97)
 bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Supabase: the 28 files, the
                                          hardening twice, the files made after it (build 80) twice each and the
                                          hardening again, the older files refusing, then tests/hardening.sql,
@@ -415,7 +422,9 @@ bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Su
                                          (tests/privacy-proof.sql, PRIVACY-PROOF.md), and the limits, the
                                          security policy's reports and the proof's fixes working
                                          (tests/limits.sql) (build 94); and the jobs' record and the
-                                         monitor's alerts (tests/monitor.sql) (build 95)
+                                         monitor's alerts (tests/monitor.sql) (build 95); and the checkout
+                                         agreement and the welcome email's record (tests/agreement.sql)
+                                         (build 97)
 bash tools/sql-tests.sh                  every psql chain above, each on a fresh database (build 79), and the
                                          till's door, the payment history and an order's progress
                                          (tests/order-progress-db.sh) (build 80), the online refunds
@@ -520,6 +529,11 @@ the `subscribers` table in this website's own Supabase. Somebody who once
 unsubscribed is sent a link instead, and only that link from their own inbox
 puts them back (build 76). Addresses appear in the admin under
 **Subscribers**, where you can export or remove them.
+
+From build 97 a new address is sent the welcome email by itself, within a few
+seconds (Settings › Newsletter switches this off), and Subscribers shows under
+each address whether it went. Each try is kept once `supabase-agreement.sql`
+is run.
 
 Nothing goes to Netlify Forms. This paragraph used to say it did, which was
 true of an earlier build and would have sent anyone looking for a customer's

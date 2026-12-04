@@ -529,7 +529,11 @@
       /* Nothing while the shop is open. While it is shut the database
          refuses an order, and this is the owner's way to test one. */
       preview: (typeof renderHooks.previewKey === 'function'
-                  ? (renderHooks.previewKey() || null) : null)
+                  ? (renderHooks.previewKey() || null) : null),
+      /* BUILD 97 · the ticked box: that it was ticked, and how long before
+         sending (netlify/functions/_agreement.js keeps it on the order). */
+      agreement: (order.agreement && order.agreement.given === true)
+        ? { given: true, ms: typeof order.agreement.ms === 'number' ? order.agreement.ms : null } : null
     };
 
     function answer(d) {

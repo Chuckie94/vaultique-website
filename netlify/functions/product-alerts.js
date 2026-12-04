@@ -19,6 +19,13 @@
 // Each alert is taken before its email goes (sent_at written where it was
 // empty), so two runs at once never send it twice; one whose email could
 // not go is put back for the next run.
+//
+// BUILD 97 · Then, in the time the run has left, the newsletter's welcome
+// emails that could not go when somebody joined (the mail server could not
+// be reached or was slow, or email was not set up yet) are tried again:
+// at most ten a run, three tries each, within two days of joining
+// (_welcome.js, retry). Whether the product alerts are on makes no
+// difference to that.
 // =====================================================================
 const P = require('./_pay');
 const M = require('./_mail');
@@ -173,7 +180,14 @@ exports.handler = require('./_monitor').recorded('product-alerts', async functio
     if (await require('./_limits').tooSoon('product-alerts')) {
       return { statusCode: 200, body: JSON.stringify({ skipped: 'ran less than 10 minutes ago' }) };
     }
-    return { statusCode: 200, body: JSON.stringify(await run()) };
+    const began = Date.now();
+    const out = await run();
+    const w = await require('./_welcome').retry({ stopAt: began + 22000, endBy: began + 27000 });
+    if (w && (w.tried || w.waiting)) {
+      out.welcomes = w.sent + ' of ' + w.tried + ' sent' +
+        (w.waiting ? ', ' + w.waiting + ' waiting until email is set up' : '');
+    }
+    return { statusCode: 200, body: JSON.stringify(out) };
   } catch (e) {
     return { statusCode: 500, body: JSON.stringify({ error: String((e && e.message) || e).slice(0, 200) }) };
   }

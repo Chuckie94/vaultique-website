@@ -8,7 +8,8 @@
 //        network,       BUILD 88: mobile money through Lenco: airtel | mtn | zamtel
 //        momo,          BUILD 88: the mobile money number (the buyer's phone when not given)
 //        attempt,       BUILD 88: a key the page makes for one press of Pay
-//        retry }        BUILD 88: { txRef }: try the same order again, after that attempt
+//        retry,         BUILD 88: { txRef }: try the same order again, after that attempt
+//        agreement }    BUILD 97: { given: true, ms }: the ticked box (_agreement.js)
 // Authorization: the signed-in customer's own token, when there is one,
 // so the order lands in their account exactly as a WhatsApp order does.
 // Since build 76 the token is checked with Supabase here and the order is
@@ -263,6 +264,7 @@ async function retry(event, body, s, mode, route, x) {
 }
 
 exports.handler = async function (event) {
+  const arrived = Date.now();       // build 97: when the ticked box reached the website
   if (event.httpMethod !== 'POST') return P.json(405, { error: 'Use POST.' });
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return P.json(400, { error: 'That request could not be read.' }); }
@@ -426,6 +428,9 @@ exports.handler = async function (event) {
     await P.svc('PATCH', 'orders?id=eq.' + placed.id, { pay_mode: mode }, 'return=minimal').catch(() => {});
     // BUILD 89 · the delivery instructions, onto the order (supabase-delivery.sql).
     if (fulfilment === 'delivery' && b.instructions) await P.saveInstructions(placed.id, b.instructions);
+    // BUILD 97 · the ticked box: when, from where, and the words (_agreement.js,
+    // supabase-agreement.sql). Never a reason to stop a payment.
+    await require('./_agreement').keep(placed.id, body.agreement, event, arrived);
 
     // BUILD 91 · The fraud check, before any gateway is asked (_risk.js).
     // Acting, Critical is refused here with words that say nothing about why,

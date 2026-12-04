@@ -8,6 +8,68 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 97 · 1.67.0 · the welcome email, and the checkout agreement
+
+- **Why the welcome was not going**: until 97 only Admin › Subscribers'
+  **Send welcome** sent it (`send-email.js`, kind `welcome`); joining
+  (`newsletter.js`) sent nothing, and the tick when opening an account
+  joined through the database directly (`subscribe_email`).
+- **The welcome on joining** (`netlify/functions/_welcome.js`, new):
+  `newsletter.js` sends it to a new address before answering, within 5.5
+  seconds. The homepage box, the account tick (now through `newsletter.js`
+  when the service key is set; the old way, without an email, when it is
+  not) and the account page (`account-portal.js`) all join that way; an
+  address that left the list is still sent a link, never put back. At most
+  30 an hour go by themselves (the database's `throttle`, `welcome_auto`);
+  past that the try is recorded as `busy`. Settings › Newsletter › *Send it
+  by itself when somebody joins* (`welcomeOnJoin`, on as delivered). The
+  welcome's words moved from `send-email.js` to `_welcome.js`, unchanged.
+- **Recorded and tried again**: `subscribers.welcomed_at`,
+  `welcome_tried_at`, `welcome_error` (the website's own reasons only, never
+  the mail server's reply) and `welcome_tries`. `product-alerts.js` tries
+  again after its own work, up to 10 a run: the reasons `connect`, `slow`,
+  `greeting`, `other`, `not-set-up` and `busy`; fewer than 3 tries; 25
+  minutes since the last; joined within 48 hours; each taken before it is
+  sent. `unconfirmed`, and the reasons a setting must fix, are never tried
+  again by themselves.
+- **The mail sender's time limit** (`send-email.js`, `sendMail`): `slow`
+  when the server had not taken the email in time, `unconfirmed` when it
+  took it but did not confirm it. A line dropped after the server accepted
+  the email now counts as sent; until 97 it counted as a failure. **Send
+  welcome** answers within 8 seconds, in words for each case (the service
+  key missing, the list unreadable, not on the list, too slow, may have
+  arrived), and asks before sending to somebody who has it already; Admin ›
+  Subscribers shows each address's record. The test email in Settings ›
+  Notifications also answers within 8 seconds.
+- **The checkout agreement on each order** (`netlify/functions/_agreement.js`,
+  new; `place-order.js`, `pay-start.js`): `orders.agreed_at`, the website's
+  clock when the order arrived; `agreed_click_at`, that less how long before
+  sending the box was last ticked, as the page measured it on the device's
+  steady clock (left empty when unknown or over a day); `agreed_ip`,
+  `x-nf-client-connection-ip`, kept only when it is an IPv4 or IPv6
+  address; `agreed_text`, the shop's words from Settings › Shopping at that
+  moment, or the standard words, never words sent by the page. Written once,
+  before any payment request; a failure to write it never stops an order.
+  Admin › Orders shows it in Lusaka time, the words as text; the customer's
+  data download includes it. None of it goes to Lenco or Flutterwave.
+- **`supabase-agreement.sql`** (new, START-HERE step K2): the four columns on
+  `orders`, a check on their shape and a trigger
+  (`orders_agreement_guard_t`) that lets only the service key write them,
+  once; the four on `subscribers`, a check, a trigger
+  (`subscribers_welcome_guard_t`) and an index. It refuses the platform's
+  database, one that is not the website's, and a website before the
+  hardening, making nothing. The website works before it is run, keeping
+  neither record.
+- PayGate: nothing built (DPO is not in this phase); its rules are noted in
+  plan 16. Flutterwave's and Lenco's own checks did not change.
+- Tests: `welcome.test.cjs` (49), `agreement.test.cjs` (37, critical),
+  `agreement.sql` (34, `tools/db-check.sh` step 11); more in
+  `lenco.test.cjs`, `payments.browser.cjs`, `delivery.browser.cjs`,
+  `accounts-admin.browser.cjs` and `newsletter.browser.cjs`; changed checks
+  in `newsletter.test.cjs`, `account-portal.test.cjs` and `optout.test.cjs`
+  (WEBSITE-97-WELCOME-AND-AGREEMENT.md, section 9). 42 drills, each
+  caught.
+
 ## Build 96 · 1.66.0 · scale, measured
 
 - **The load test** (`tests/load/`, `node tests/load/run.cjs`, Node 20 or

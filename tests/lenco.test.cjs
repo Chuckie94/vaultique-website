@@ -419,6 +419,27 @@ const server = http.createServer(async (req, res) => {
     is(r.code === 200 && oi && !oi.delivery_instructions, 'none for an order being collected', J(oi && oi.delivery_instructions));
 
     /* ------------------------------------------------------------------ */
+    console.log('\nBuild 97 · the checkout agreement goes with an order paid online');
+    SETTINGS.shopping = { consentText: ' The shop\'s own words, for paying online. ' };
+    const t97 = Date.now();
+    r = await post(start, { items: [{ sku: 'SC-1', qty: 1 }], fulfilment: 'collection', method: 'mobile', network: 'airtel',
+                            buyer: B('0971234567'), momo: airtelNo(), attempt: keyOf(),
+                            agreement: { given: true, ms: 20000, text: 'Words the page made up.' } },
+                   { 'x-nf-client-connection-ip': '203.0.113.9' });
+    oi = orderOf(r.body.txRef);
+    is(r.code === 200 && oi && oi.agreed_ip === '203.0.113.9' && oi.agreed_text === 'The shop\'s own words, for paying online.' &&
+       Date.parse(oi.agreed_at) >= t97 && Date.parse(oi.agreed_at) - Date.parse(oi.agreed_click_at) === 20000,
+       'kept on the order before the payment request goes: when, the box ticked twenty seconds before, the IP address, the shop\'s own words',
+       J(oi && [oi.agreed_at, oi.agreed_click_at, oi.agreed_ip, oi.agreed_text]));
+    is(LENCO.made.length && !/agreed|Words the page made up|203\.0\.113\.9/.test(J(LENCO.made[LENCO.made.length - 1])),
+       'and none of it is sent to Lenco');
+    r = await post(start, { items: [{ sku: 'SC-1', qty: 1 }], fulfilment: 'collection', method: 'mobile', network: 'airtel',
+                            buyer: B('0971234567'), momo: airtelNo(), attempt: keyOf() });
+    oi = orderOf(r.body.txRef);
+    is(r.code === 200 && oi && !oi.agreed_at && !oi.agreed_ip, 'sent without the tick (an old page still open): paid for as before, with no agreement kept');
+    delete SETTINGS.shopping;
+
+    /* ------------------------------------------------------------------ */
     console.log('\n7. Failed');
     r = await momo('0962222222', 'mtn');
     tx = r.body.txRef;

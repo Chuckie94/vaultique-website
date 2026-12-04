@@ -133,7 +133,7 @@ const SUPA = `
   window.prompt = function (m) { window.NATIVE.push('prompt: ' + m); return 'x'; };
 })();`;
 
-let STAFF_CALLS = [], FAIL_WAIT = 0;
+let STAFF_CALLS = [], FAIL_WAIT = 0, SEND_CALLS = [], WELCOME_ANSWER = {};
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
 let base = '';
 const server = http.createServer((req, res) => {
@@ -150,6 +150,11 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/products') return json({ products: [], version: 't' });
   if (p.startsWith('/web/')) return json([]);
+  // build 97: Send welcome, answered as netlify/functions/send-email.js answers
+  if (p === '/.netlify/functions/send-email') {
+    let b = ''; req.on('data', c => b += c);
+    return req.on('end', () => { SEND_CALLS.push({ auth: req.headers.authorization || '', body: b ? JSON.parse(b) : {} }); json(WELCOME_ANSWER); });
+  }
   if (p.startsWith('/.netlify/functions/')) return json({});
   if (p === '/config.js') {
     res.writeHead(200, { 'Content-Type': TYPES['.js'] });
@@ -375,6 +380,71 @@ const SUBS = [
     const own = decodeURIComponent(await page.evaluate(() => window.__mail || ''));
     is(/You joined us\. Unsubscribe any time at our website\./.test(own) && !/To stop these emails/.test(own),
        'a footer that already says how to leave is used as the shop wrote it', own);
+    await ctx.close();
+
+    console.log('\nBuild 97 · the welcome email, on each subscriber');
+    const SUBS97 = [
+      { email: 'sent@mail.test', created_at: iso(3 * 86400000), unsubscribed_at: null, welcomed_at: iso(3 * 86400000 - 4000),
+        welcome_tried_at: iso(3 * 86400000 - 4000), welcome_error: null, welcome_tries: 1 },
+      { email: 'retry@mail.test', created_at: iso(2 * 3600000), unsubscribed_at: null, welcomed_at: null,
+        welcome_tried_at: iso(2 * 3600000), welcome_error: 'connect', welcome_tries: 1 },
+      { email: 'login@mail.test', created_at: iso(2 * 3600000), unsubscribed_at: null, welcomed_at: null,
+        welcome_tried_at: iso(2 * 3600000), welcome_error: 'login', welcome_tries: 1 },
+      { email: 'maybe@mail.test', created_at: iso(2 * 3600000), unsubscribed_at: null, welcomed_at: null,
+        welcome_tried_at: iso(2 * 3600000), welcome_error: 'unconfirmed', welcome_tries: 1 },
+      { email: 'before@mail.test', created_at: iso(90 * 86400000), unsubscribed_at: null },
+    ];
+    ({ ctx, page } = await open({ access: OWNER, subs: SUBS97 }, '#/subscribers', '.sub-row'));
+    const rows97 = async () => page.$$eval('.sub-row', els => els.map(e => e.innerText.replace(/\s+/g, ' ')));
+    let r97 = await rows97();
+    const on97 = (who) => r97.find(s => s.indexOf(who) > -1) || '';
+    is(/welcome sent /.test(on97('sent@mail.test')) && /Send welcome again/.test(on97('sent@mail.test')),
+       'sent: it says when, and the button says "Send welcome again"', on97('sent@mail.test'));
+    is(/welcome not sent [^:]+: the mail server could not be reached; it is tried again by itself/.test(on97('retry@mail.test')),
+       'not sent: when, why, and that it is tried again by itself', on97('retry@mail.test'));
+    is(/refused the username or password/.test(on97('login@mail.test')) && !/tried again by itself/.test(on97('login@mail.test')),
+       'one that needs a setting changed: says which, and is not tried again by itself', on97('login@mail.test'));
+    is(/welcome may have arrived [^:]+: the mail server did not confirm it in time/.test(on97('maybe@mail.test')),
+       'one the mail server did not confirm: it may have arrived', on97('maybe@mail.test'));
+    is(!/welcome (sent|not sent|may)/.test(on97('before@mail.test')) && /Send welcome$/.test(on97('before@mail.test').replace(/ Unsubscribe.*$/, '')),
+       'one who joined before the record: nothing said, the button as it was', on97('before@mail.test'));
+    const button97 = async (who, label) => {
+      for (const r of await page.$$('.sub-row')) {
+        if ((await r.innerText()).indexOf(who) > -1) {
+          for (const b of await r.$$('button')) if ((await b.innerText()).trim() === label) return b;
+        }
+      }
+      return null;
+    };
+    SEND_CALLS = [];
+    await (await button97('sent@mail.test', 'Send welcome again')).click();
+    await page.waitForSelector('.ask-back.in .ask-card', { timeout: 3000 });
+    const asked97 = await text(page, '.ask-back.in .ask-card');
+    await page.click('.ask-back.in .ask-card .ask-row .btn-out');
+    await page.waitForTimeout(300);
+    is(/sent@mail\.test was sent the welcome email on .+\. Send it again\?/.test(asked97) && SEND_CALLS.length === 0,
+       'Send welcome again asks first, in the admin\'s own box, and Cancel sends nothing', asked97);
+    WELCOME_ANSWER = { sent: true, welcomedAt: new Date().toISOString(), recorded: true };
+    await (await button97('sent@mail.test', 'Send welcome again')).click();
+    await dialogOk(page);
+    await page.waitForSelector('.ask-back.in .ask-card', { timeout: 3000 }).catch(() => {});
+    const told97 = await text(page, '.ask-back.in .ask-card');
+    if (await page.$('.ask-back.in .ask-card')) await dialogOk(page);
+    is(SEND_CALLS.length === 1 && SEND_CALLS[0].body.kind === 'welcome' && SEND_CALLS[0].body.to === 'sent@mail.test' &&
+       J(Object.keys(SEND_CALLS[0].body).sort()) === J(['kind', 'to']) && /^Bearer tok-/.test(SEND_CALLS[0].auth) && /Sent to sent@mail\.test/.test(told97),
+       'yes: sent through the website, which writes it and holds the mail password; only the address goes from here', J([SEND_CALLS, told97]));
+    WELCOME_ANSWER = { sent: false, reason: 'slow', triedAt: new Date().toISOString(), recorded: true,
+                       error: 'The mail server took too long to answer, so the email was not sent. Please try again in a little while.' };
+    SEND_CALLS = [];
+    await (await button97('retry@mail.test', 'Send welcome')).click();
+    await page.waitForSelector('.ask-back.in .ask-card', { timeout: 3000 }).catch(() => {});
+    const failed97 = await text(page, '.ask-back.in .ask-card');
+    if (await page.$('.ask-back.in .ask-card')) await dialogOk(page);
+    r97 = await rows97();
+    is(SEND_CALLS.length === 1 && /too long to answer/.test(failed97) && !/Send it again\?/.test(failed97),
+       'Send welcome where none went: sent without a question; a failure is said in words', failed97);
+    is(/the mail server was too slow to answer; it is tried again by itself/.test(on97('retry@mail.test')),
+       'and the row shows that try at once', on97('retry@mail.test'));
     await ctx.close();
 
     console.log('\nOn a phone');

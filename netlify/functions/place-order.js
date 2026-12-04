@@ -5,7 +5,8 @@
 
    POST { order: { name, phone, email, address, notes, fulfilment,
                    instructions },     build 89: for the courier, when delivered
-          items: [{ sku, qty, name }], preview }
+          items: [{ sku, qty, name }], preview,
+          agreement: { given: true, ms } }   build 97: the ticked box (_agreement.js)
    Authorization: the signed-in customer's own token, when there is one.
    -> 200 { id, ref, total }   or an error with a sentence in it
 
@@ -28,10 +29,12 @@
 'use strict';
 const P = require('./_pay');
 const RISK = require('./_risk');
+const AGREE = require('./_agreement');
 
 function cut(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
 
 exports.handler = async function (event) {
+  const arrived = Date.now();       // build 97: when the ticked box reached the website
   if (event.httpMethod !== 'POST') return P.json(405, { error: 'Use POST.' });
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return P.json(400, { error: 'That request could not be read.' }); }
@@ -68,6 +71,9 @@ exports.handler = async function (event) {
       q.lines, body.preview, who, P.clientAddr(event));
     // BUILD 89 · the delivery instructions, onto the order (supabase-delivery.sql).
     if (order.fulfilment === 'delivery' && o.instructions) await P.saveInstructions(placed.id, o.instructions);
+    // BUILD 97 · the ticked box: when, from where, and the words (_agreement.js,
+    // supabase-agreement.sql). Never a reason to lose the order.
+    await AGREE.keep(placed.id, body.agreement, event, arrived);
     // BUILD 91 · The fraud check (_risk.js): recorded, and the order marked
     // with its level for Admin > Orders; never refused, because a WhatsApp
     // order is confirmed by hand before anything is paid. Nothing it does,

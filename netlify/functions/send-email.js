@@ -23,7 +23,10 @@
 //                            database, never from the request.
 //   { kind: 'welcome', to }  the welcome email, worded in Settings >
 //                            Newsletter. Subscribers permission, and only
-//                            to an address on the list.
+//                            to an address on the list. Since build 97 it
+//                            also goes by itself when somebody joins
+//                            (_welcome.js), and each try is recorded on
+//                            the subscriber's row.
 //   anything else            the old form, with the account in the
 //                            request: the owner alone, for trying details
 //                            before saving them.
@@ -100,6 +103,9 @@ const SAYS = {
   recipient: 'The mail server refused the address it was sent to.',
   message: 'The mail server refused the message itself.',
   other: 'The email could not be sent just now. Please try again in a little while.',
+  // BUILD 97 · sent within a time limit (cfg.deadlineMs, below)
+  slow: 'The mail server took too long to answer, so the email was not sent. Please try again in a little while.',
+  unconfirmed: 'The email was handed to the mail server, which did not confirm it in time. It may have arrived: check before sending it again.',
 };
 function category(e) {
   if (e && e.category) return e.category;
@@ -133,7 +139,7 @@ function replies(socket) {
 
   function settle() {
     if (!waiting) return;
-    if (failed) { const w = waiting; waiting = null; w.reject(failed); return; }
+    if (failed) { const w = waiting; waiting = null; clearTimeout(w.timer); w.reject(failed); return; }
     const lines = whole();
     if (!lines) return;
     const text = buffer;
@@ -166,7 +172,7 @@ function connect(opts) {
     const timer = setTimeout(() => {
       socket.destroy();
       reject(tagged(new Error(`Could not reach ${opts.host} on port ${opts.port}.`), 'connect'));
-    }, CONNECT_MS);
+    }, opts.ms || CONNECT_MS);
     socket.once(opts.secure ? 'secureConnect' : 'connect', () => { clearTimeout(timer); resolve(socket); });
     socket.once('error', (e) => { clearTimeout(timer); reject(tagged(e, category(e))); });
   });
@@ -237,11 +243,44 @@ function buildMessage(m) {
   return lines.join('\r\n') + '\r\n\r\n' + body;
 }
 
+// BUILD 97 · cfg.deadlineMs, when given: the whole conversation within that
+// time, so a slow mail server can never hold up a sign-up form or run a
+// Netlify function past its ten seconds. Cut short before the message was
+// handed over, it failed as 'slow' (safe to send again); after, and before
+// the server confirmed it, as 'unconfirmed' (it may have arrived). Once the
+// server has confirmed the message (its 250), nothing that happens after
+// counts as a failure: the goodbye is a courtesy. Without deadlineMs, every
+// step has its own limit, as before.
 async function sendMail(cfg) {
+  const limit = Number(cfg.deadlineMs) > 0 ? Number(cfg.deadlineMs) : 0;
+  if (!limit) return talk(cfg, {});
+  const state = { stage: 'before', socket: null };
+  let timer = null;
+  const overdue = new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      const s = state.socket;
+      if (state.stage === 'accepted') { try { if (s) s.destroy(); } catch (e) { /* gone */ } return; }
+      reject(tagged(new Error('The mail server took longer than ' + limit + ' ms.'),
+                    state.stage === 'handed' ? 'unconfirmed' : 'slow'));
+      try { if (s) s.destroy(); } catch (e) { /* gone */ }
+    }, limit);
+  });
+  const going = talk(cfg, state, limit);
+  going.catch(() => {});      // cut short: its own error is not the one that counts
+  try {
+    return await Promise.race([going, overdue]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function talk(cfg, state, limit) {
   const port = Number(cfg.smtpPort) || 587;
   const mode = cfg.encryption || (port === 465 ? 'tls' : 'starttls');
 
-  let socket = await connect({ host: cfg.smtpHost, port, secure: mode === 'tls' });
+  let socket = await connect({ host: cfg.smtpHost, port, secure: mode === 'tls',
+                               ms: limit ? Math.min(CONNECT_MS, limit) : CONNECT_MS });
+  state.socket = socket;
   let io = replies(socket);
 
   const expect = async (want, what, cat) => {
@@ -263,6 +302,7 @@ async function sendMail(cfg) {
       await send('STARTTLS');
       await expect([220], 'STARTTLS', 'secure');
       socket = await upgrade(socket, cfg.smtpHost);
+      state.socket = socket;
       io = replies(socket);
       await send('EHLO vaultique-admin');
       await expect([250], 'EHLO');
@@ -298,17 +338,23 @@ async function sendMail(cfg) {
     await send('DATA');
     await expect([354], 'DATA', 'message');
     await send(buildMessage(cfg) + '\r\n.');
+    state.stage = 'handed';
     await expect([250], 'The message', 'message');
+    state.stage = 'accepted';
 
     // Say goodbye and wait to be answered before dropping the line. The
     // message is already accepted by this point, so a server that simply
     // closes instead of replying has cost us nothing - but hanging up
     // mid-word gets logged as an aborted session by servers that care.
-    await send('QUIT');
-    await Promise.race([
-      io.next().catch(function () { return null; }),
-      new Promise(function (r) { setTimeout(r, 2000); }),
-    ]);
+    // BUILD 97 · and a line dropped during the goodbye is not a failure:
+    // the email was sent, and saying otherwise would send it twice.
+    try {
+      await send('QUIT');
+      await Promise.race([
+        io.next().catch(function () { return null; }),
+        new Promise(function (r) { setTimeout(r, 2000); }),
+      ]);
+    } catch (e) { /* the message is accepted already */ }
   } finally {
     try { socket.destroy(); } catch (e) { /* already gone */ }
   }
@@ -316,19 +362,9 @@ async function sendMail(cfg) {
 
 const MAILISH = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/* Settings > Newsletter's own starting wording, for a shop that has not
-   changed it (assets/admin/settings/newsletter.js). */
-const WELCOME = {
-  welcomeSubject: 'Welcome to the list',
-  welcomeEmail: 'Thank you for joining us.\n\n' +
-                'You will hear from us when new pieces arrive and when we hold ' +
-                'something back for the list before it reaches the shop floor. ' +
-                'Never more often than that.\n\n' +
-                'If you would like anything found or held, simply reply to this ' +
-                'message.',
-  footer: 'You are receiving this because you joined our list at ' +
-          'vaultiqueboutique.com. To stop these emails: vaultiqueboutique.com/unsubscribe',
-};
+/* BUILD 97 · Settings > Newsletter's own starting wording moved to
+   _welcome.js, which sends the welcome email for the Subscribers tab and by
+   itself when somebody joins. */
 
 /* A send through the stored account, answered in categories. */
 async function sendStored(to, subject, text, extra) {
@@ -397,9 +433,12 @@ exports.handler = async function (event) {
       return json(429, { error: 'That is a lot of test emails in an hour. Please wait a little.' });
     }
     const general = (await settings('general')) || {};
+    // BUILD 97 · within eight seconds, so the answer always comes back in
+    // words rather than as Netlify's own timeout page.
     return sendStored(to,
       'Test message from ' + (general.businessName || 'your website'),
-      'This is a test from your website admin.\n\nIf you are reading it, your email settings work.');
+      'This is a test from your website admin.\n\nIf you are reading it, your email settings work.',
+      { deadlineMs: require('./_welcome').ADMIN_MS });
   }
 
   /* -------------------------------------------------- the welcome email */
@@ -408,26 +447,37 @@ exports.handler = async function (event) {
       return json(403, { error: 'Only somebody who may open Subscribers can send the welcome email.' });
     }
     const P = require('./_pay');
-    if (!MAILISH.test(to) || to.length > 200 || !P.serviceKey()) return json(400, { error: 'That address is not on the list.' });
+    /* BUILD 97 · each of these said "not on the list" before, whatever the
+       real reason. */
+    if (!P.serviceKey()) {
+      return json(503, { error: 'The website\'s service key (SUPABASE_SERVICE_ROLE_KEY) is not set in Netlify, ' +
+                                'so the list cannot be checked and the welcome email cannot be sent. SETUP.md says where it goes.' });
+    }
+    if (!MAILISH.test(to) || to.length > 200) return json(400, { error: 'That is not a complete email address.' });
     // Only to somebody on the list who has not left it: this is not a way
-    // to email anybody at all.
-    const on = await P.svc('GET', 'subscribers?email=eq.' + encodeURIComponent(to) +
-                                  '&unsubscribed_at=is.null&select=email').catch(() => []);
+    // to email anybody at all. Every column, so that this works the same
+    // before supabase-agreement.sql (build 97) adds the welcome's record.
+    let on;
+    try {
+      on = await P.svc('GET', 'subscribers?email=eq.' + encodeURIComponent(to) + '&unsubscribed_at=is.null&select=*');
+    } catch (e) {
+      console.error('[send-email] the list could not be read:', e && e.message);
+      return json(502, { error: 'The list could not be checked just now, so nothing was sent. Please try again in a moment.' });
+    }
     if (!on || !on.length) return json(400, { error: 'That address is not on the list, or has left it.' });
     const who = await P.customerFrom(event);
     if (await throttled('mail_welcome', who, 60)) {
       return json(429, { error: 'That is a lot of welcome emails in an hour. Please wait a little.' });
     }
-    const news = Object.assign({}, WELCOME, (await settings('newsletter')) || {});
-    /* BUILD 93 · one press off the list, from this email: a link signed for
-       this address (netlify/functions/_unsubscribe.js), and the header for
-       the mail client's own Unsubscribe button. */
-    const off = require('./_unsubscribe').link('n', on[0].email, P.siteOrigin(event));
-    const body = [news.welcomeEmail || WELCOME.welcomeEmail, news.footer || '',
-                  off ? 'Unsubscribe in one press: ' + off.url : '']
-      .filter((part) => String(part || '').trim()).join('\n\n');
-    return sendStored(on[0].email, news.welcomeSubject || WELCOME.welcomeSubject, body,
-                      off ? { listUnsubscribe: off.header, listUnsubscribePost: off.post } : null);
+    /* BUILD 93 · one press off the list, from this email (a link signed for
+       this address, and the header for the mail client's own Unsubscribe
+       button). BUILD 97 · worded, sent and recorded by _welcome.js, the same
+       way as the welcome that goes by itself when somebody joins. */
+    const W = require('./_welcome');
+    const r = await W.send(on[0], P.siteOrigin(event), { deadlineMs: W.ADMIN_MS, by: 'admin' });
+    if (r.sent) return json(200, { sent: true, welcomedAt: r.at, recorded: r.recorded });
+    return json(200, { sent: false, reason: r.reason, error: SAYS[r.reason] || SAYS.other,
+                       triedAt: r.at, recorded: r.recorded });
   }
 
   /* ------------------- the old form: trying details before saving them */

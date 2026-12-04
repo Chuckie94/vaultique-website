@@ -4,7 +4,9 @@
    Joining the newsletter from the website's form (build 76).
 
    POST { email }         -> 200 { state }
-        joined    a new address, now on the list
+        joined    a new address, now on the list; build 97: the welcome
+                  email has been sent to it (welcome: true), or could not
+                  be (welcome: false, tried again by itself when it can)
         already   on the list already
         confirm   it had unsubscribed: a link has gone to that inbox
         wait      a link went to that inbox in the last hour already
@@ -29,11 +31,18 @@
    supabase-hardening.sql, callable with the service key only), and
    throttles it per connection. Before that SQL has been run the form
    joins the old way, so nothing is lost to the order things were done in.
+
+   BUILD 97 · THE WELCOME EMAIL. Sent by itself to a new address, within a
+   few seconds, worded in Settings > Newsletter (_welcome.js), unless that
+   page has it switched off. Only on the database's own way of joining,
+   which is throttled: never on the old way. Never a reason for joining to
+   fail: the address is on the list whatever happens to the email.
    ===================================================================== */
 'use strict';
 const P = require('./_pay');
 const { settings } = require('./_seo-data');
 const { shopMail } = require('./_mail');
+const W = require('./_welcome');
 
 const MAILISH = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN = /^[0-9a-f]{48}$/;
@@ -133,6 +142,11 @@ async function join(event, email) {
     return P.json(200, { state: 'joined' });
   }
   const state = (r && r.state) || 'joined';
+  if (state === 'joined') {
+    const w = await W.onJoin(email, P.siteOrigin(event));
+    if (w.reason === 'off') return P.json(200, { state });
+    return P.json(200, { state, welcome: !!w.sent });
+  }
   if (state !== 'confirm') return P.json(200, { state });
 
   const link = P.siteOrigin(event) + '/.netlify/functions/newsletter?confirm=' + encodeURIComponent(r.token);

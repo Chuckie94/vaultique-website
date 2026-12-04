@@ -258,8 +258,9 @@ const server = http.createServer(async (req, res) => {
     is(/\[\[redirects\]\]\s*\n\s*from = "\/unsubscribe"\s*\n\s*to = "\/\.netlify\/functions\/unsubscribe"\s*\n\s*status = 200/.test(toml),
        '/unsubscribe is the page, at a short address the newsletter can print');
     const nl = fs.readFileSync(path.join(__dirname, '..', 'assets', 'admin', 'settings', 'newsletter.js'), 'utf8');
+    // Build 97: the welcome's starting words moved from send-email.js to _welcome.js.
     is(/To stop these emails: vaultiqueboutique\.com\/unsubscribe/.test(nl) &&
-       /To stop these emails: vaultiqueboutique\.com\/unsubscribe/.test(fs.readFileSync(path.join(F, 'send-email.js'), 'utf8')),
+       /To stop these emails: vaultiqueboutique\.com\/unsubscribe/.test(fs.readFileSync(path.join(F, '_welcome.js'), 'utf8')),
        'the newsletter\'s footer, as it starts, points at the page');
   } catch (e) {
     failures++; console.log('  ✗ the test itself failed: ' + (e && e.stack || e));
