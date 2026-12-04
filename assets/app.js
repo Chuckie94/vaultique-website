@@ -60,6 +60,8 @@
     showOutOfStock: true, soldOutDays: 0, showSku: true, showLowStock: true, showCategory: true,
     showBadges: true, showReviews: true, defaultSort: 'featured',
     photoAutoSwipe: false, photoSwipeSeconds: 4,
+    photoSizes: false,                          // build 96: photos at the size a card shows them
+    secondPhotoOnPoint: false,                  // build 96: a card's hover photo fetched when pointed at
     rewardsOnline: false,
     askWhere: true, askWhereTitle: '', askWhereNote: '',
     enquiries: true, wishlist: true, sharing: true, customerReviews: true,
@@ -612,11 +614,43 @@
   }
 
   // <img> with: admin photo (if any) -> SKU files (if enabled) -> placeholder
+  /* BUILD 96 · PHOTOS AT THE SIZE A CARD SHOWS THEM (Settings > Shopping,
+     off until it is switched on).
+
+     A photo is uploaded at up to 1800 pixels (image-shrink.js), 200 to 400
+     KB, and a card in the shop shows it a few hundred pixels wide. Every
+     card on every visit downloaded the whole photo from this website's
+     Supabase Storage, whose Free plan allows 5 GB of downloads a month
+     (WEBSITE-96-SCALE.md has the arithmetic). With the setting on, a card
+     asks Netlify's image service for the photo at 600 pixels wide, as WebP
+     or AVIF where the browser takes either; Netlify fetches the original
+     once and keeps what it made.
+
+     Only photos in this website's Supabase Storage are sent that way, and
+     netlify.toml's [images] line must name that address (HOW-TO-UPLOAD.txt,
+     build 96): until it does, Netlify refuses, and every photo falls back
+     to its original, as it was before. So a photo is never lost to the
+     setting: whatever Netlify cannot give, the original is shown. */
+  var STORED_PHOTO = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//;
+  var CARD_PHOTO_W = 600;
+  function sizedPhoto(url, w) {
+    if (!SHOP.photoSizes || !url || !STORED_PHOTO.test(url)) return url;
+    return '/.netlify/images?url=' + encodeURIComponent(url) + '&w=' + w;
+  }
+  /* The sized photo first, the original if Netlify cannot give it, and
+     then whatever the caller does when the original fails too. */
+  function photoInto(imgEl, url, w, lastly) {
+    var sized = sizedPhoto(url, w);
+    if (sized === url) { imgEl.onerror = lastly || null; imgEl.src = url; return; }
+    imgEl.onerror = function () { imgEl.onerror = lastly || null; imgEl.src = url; };
+    imgEl.src = sized;
+  }
+
   function attachImgChain(imgEl, p) {
     var sku = (p && p.sku) ? p.sku : p;
     var url = (p && typeof p === 'object') ? p.image_url : null;
     if (PREVIEW) { imgEl.src = placeholderSrc(); return; }
-    if (url) { imgEl.onerror = function () { imgEl.onerror = null; imgEl.src = placeholderSrc(); }; imgEl.src = url; return; }
+    if (url) { photoInto(imgEl, url, CARD_PHOTO_W, function () { imgEl.onerror = null; imgEl.src = placeholderSrc(); }); return; }
     if (!USE_LOCAL) { imgEl.src = placeholderSrc(); return; }
     var i = -1;
     function next() {
@@ -1220,7 +1254,7 @@
      on the critical path of a page that would never use it. */
   // Kept in this folder at a fixed version, not taken from a CDN as
   // whatever release was newest that day: assets/vendor/README.txt.
-  var CLIENT_SRC = '/assets/vendor/supabase-js-2.118.0.js';
+  var CLIENT_SRC = '/assets/vendor/supabase-js-2.120.0.js';
   function withClient(then) {
     if (!WEB || !ACCOUNTS.accountsEnabled) { then(null); return; }
     if (window.supabase && window.supabase.createClient) { then(webClient()); return; }
@@ -3696,8 +3730,22 @@
   // ------------------------------------------------------------------ data load
   function load() {
     websiteData(function () {});          // start now; finishLoad picks it up
-    fetch('/api/products' + (previewKey() ? '?preview=' + encodeURIComponent(previewKey()) : ''),
-          { cache: 'no-store' })
+    /* BUILD 96 · THE SHOP OPENS ON AN ADDRESS SHARED FOR ONE MINUTE.
+
+       This was asked with cache: 'no-store', so that the browser never
+       showed a list it had kept itself. That also sends the request headers
+       Cache-Control: no-cache and Pragma: no-cache (seen in
+       tests/feed-refresh.browser.cjs), and Netlify does not publish whether
+       its cache obeys them. If it does, every visitor's first request went
+       past the cache to the function and the platform.
+
+       Now the address changes once a minute (?since=minute<n>), and is
+       asked plainly: no browser can be given a copy kept from an earlier
+       minute, and Netlify's cache answers everybody else who opens the shop
+       in the same minute (products.js finds a copy by preview and since). */
+    var opening = '/api/products' + (previewKey() ? '?preview=' + encodeURIComponent(previewKey()) + '&' : '?') +
+                  'since=minute' + Math.floor(Date.now() / 60000);
+    fetch(opening)
       .then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); })
       .then(function (d) {
         PRODUCTS = (d && d.products) || [];
@@ -3762,7 +3810,7 @@
   /* Fetch the feed and redraw ONLY if it is genuinely different. A signal
      that turns out to mean nothing costs one small request and no
      repaint, which is what makes it safe to react to every one. */
-  function refreshProducts() {
+  function refreshProducts(stamp) {
     /* Samples are on screen because the feed could not be read at all.
        Redrawing from it would replace a working demonstration with an
        empty shop, so that state is left exactly as it is. */
@@ -3771,12 +3819,39 @@
     LIVE.at = Date.now();
 
     var u = '/api/products' + (previewKey() ? '?preview=' + encodeURIComponent(previewKey()) : '');
-    /* The feed is cached at the edge for a couple of minutes, which is
-       right for the first visit of the day and wrong here: a copy stored
-       before the change is exactly what must not come back. */
-    u += (u.indexOf('?') > -1 ? '&' : '?') + 'at=' + Date.now();
+    /* BUILD 96 · ONE ADDRESS FOR EVERY TAB TOLD OF THE SAME CHANGE.
 
-    fetch(u, { cache: 'no-store' })
+       The feed is cached at the edge for a couple of minutes, and a copy
+       stored before a change is exactly what must not come back after one.
+       This used to make sure of it by asking for an address nobody else
+       would ask for (?at=<the time>), which went past Netlify's cache on
+       every refresh of every tab: with a thousand visitors, a thousand
+       readings of the platform for one change (WEBSITE-96-SCALE.md).
+
+       A pulse now carries the time of the change it announces, and every
+       tab asks for ?since=<that time>. No copy of that address can be older
+       than the change (the address did not exist before it), and every tab
+       after the first is given the same fresh copy by the cache.
+
+       The timers and a tab brought back to the front ask for the plain
+       address, and are given the kept copy, at most two minutes old: they
+       are the safety net behind the pulse, not the way a change arrives.
+
+       A pulse with no time in it (an older pulse, or a stand-in), and the
+       moment a socket opens (true), are met as before, with an address of
+       their own, so a change is never missed: since=now<the time>. Not
+       ?at= any more: the cache now ignores every parameter but preview and
+       since (products.js, Netlify-Vary), so ?at= would be given the kept
+       copy. */
+    var fresh = typeof stamp === 'string' && /^[0-9A-Za-z:.+ -]{10,64}$/.test(stamp) ? stamp : '';
+    if (fresh) u += (u.indexOf('?') > -1 ? '&' : '?') + 'since=' + encodeURIComponent(fresh);
+    else if (stamp === true) u += (u.indexOf('?') > -1 ? '&' : '?') + 'since=now' + Date.now();
+
+    /* Asked plainly, so Netlify's cache may answer: a request marked
+       no-store or no-cache also carries a Cache-Control header of its own,
+       which a cache may take as "do not answer me from a copy". Only the
+       old way, with an address of its own, is still asked as before. */
+    fetch(u, stamp === true ? { cache: 'no-store' } : {})
       .then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); })
       .then(function (d) {
         LIVE.busy = false;
@@ -3925,12 +4000,21 @@
           .channel('vbp-product-pulse')
           .on('postgres_changes',
               { event: '*', schema: 'public', table: 'product_pulse' },
-              function () { refreshProducts(); })
+              function (payload) {
+                /* BUILD 96 · the platform's time of the change, if the pulse
+                   carries it (product-pulse.js writes it as pos_updated_at);
+                   true means "a change, time unknown". */
+                var row = payload && payload['new'];
+                refreshProducts((row && row.pos_updated_at) ? String(row.pos_updated_at) : true);
+              })
           .subscribe(function (status) {
             if (status === 'SUBSCRIBED') {
               /* The catalogue may have changed while the socket was
-                 opening, and nobody would ever be told about that one. */
-              refreshProducts();
+                 opening, and nobody would ever be told about that one.
+                 BUILD 96 · still asked the old way, past the cache: once
+                 per socket opened, and Supabase lets only so many open at
+                 once (200 on its Free plan), so this stays small. */
+              refreshProducts(true);
               setFallback(FALLBACK_SLOW);
             } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
               /* Straight back to the plain refresh. Supabase reconnects
@@ -4460,9 +4544,10 @@
       setTimeout(function () { layers.forEach(function (l) { if (l.parentNode) l.parentNode.removeChild(l); }); }, FADE_MS + 100);
       return;
     }
-    if (top && top.getAttribute('src') === src) return;
+    if (top && (top.getAttribute('data-photo') || top.getAttribute('src')) === src) return;
     var img = document.createElement('img');
     img.className = 'auto-layer';
+    img.setAttribute('data-photo', src);      // build 96: src may be the sized copy
     img.alt = '';
     img.setAttribute('aria-hidden', 'true');
     img.onload = function () {
@@ -4473,9 +4558,8 @@
         layers.forEach(function (l) { if (l.parentNode) l.parentNode.removeChild(l); });
       }, FADE_MS + 100);
     };
-    img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
     thumb.appendChild(img);
-    img.src = src;
+    photoInto(img, src, CARD_PHOTO_W, function () { if (img.parentNode) img.parentNode.removeChild(img); });
   }
 
   var cardSwipes = [];
@@ -4532,19 +4616,36 @@
     attachImgChain(img, p);
     thumb.appendChild(img);
     // secondary image on hover: admin gallery photo, else images/<SKU>-2.jpg
+    /* Build 96: it is shown only while a pointer is over the card, yet it
+       was fetched for every card in reach as the page opened: on a phone,
+       which has no pointer, half of the photos it downloaded were never
+       seen (WEBSITE-96-SCALE.md). With Settings > Shopping > "Second photo
+       only when pointed at" on, it is fetched the first time a pointer
+       comes over the card. Off, exactly as before. The photos that swipe
+       by themselves are fetched when their turn comes, either way; an
+       images/<SKU>-2.jpg is looked for at once while they swipe, since
+       finding it is what puts it among them. */
+    var whenPointed = function (fn, findsSwipePhoto) {
+      if (!SHOP.secondPhotoOnPoint || (findsSwipePhoto && SHOP.photoAutoSwipe)) return fn();
+      var once = function () { thumb.removeEventListener('pointerenter', once); fn(); };
+      thumb.addEventListener('pointerenter', once);
+    };
     var sec2 = (p.gallery && p.gallery[0]) ? p.gallery[0] : null;
     if (sec2) {
       var s2 = el('img', 'secondary'); s2.alt = p.name + ' alternate view';
-      s2.loading = 'lazy'; s2.src = sec2; thumb.appendChild(s2);
+      s2.loading = 'lazy'; thumb.appendChild(s2);
+      whenPointed(function () { photoInto(s2, sec2, CARD_PHOTO_W); });
       cardAutoSwipe(thumb, (p.gallery || []).filter(Boolean), idx);
     } else {
-      preload('/images/' + p.sku + '-2.jpg', function (ok) {
-        if (!ok) return;
-        var s = el('img', 'secondary'); s.alt = p.name + ' alternate view';
-        s.loading = 'lazy'; s.src = '/images/' + p.sku + '-2.jpg';
-        thumb.appendChild(s);
-        cardAutoSwipe(thumb, ['/images/' + p.sku + '-2.jpg'], idx);
-      });
+      whenPointed(function () {
+        preload('/images/' + p.sku + '-2.jpg', function (ok) {
+          if (!ok) return;
+          var s = el('img', 'secondary'); s.alt = p.name + ' alternate view';
+          s.loading = 'lazy'; s.src = '/images/' + p.sku + '-2.jpg';
+          thumb.appendChild(s);
+          cardAutoSwipe(thumb, ['/images/' + p.sku + '-2.jpg'], idx);
+        });
+      }, true);
     }
 
     if (SHOP.showBadges) {

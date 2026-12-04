@@ -809,6 +809,11 @@ What customers see on a product and what they can do with it.
   4 is comfortable). A photo pauses while the customer points at it, stops for
   good once they swipe or tap through it themselves, and never moves for
   somebody whose phone asks for less motion.
+- **Photos at the size the shop shows them** and **Second photo only when
+  pointed at** (build 96). Both off unless you switch them on: less to
+  download for each visitor, and far less of Supabase's monthly allowance.
+  The first needs a line in `netlify.toml` first ("Scale: the product list,
+  photos, busy days and the load test", below).
 - **What customers can do.** Product enquiries on a sold-out piece, the
   wishlist, a share button, and whether new reviews can be written.
 - **Ask for delivery instructions** (build 89). On unless you switch it off:
@@ -2296,6 +2301,7 @@ all connections together. **New** marks the limits this build adds.
 | **Refunds** (`pay-refund`) | only with the platform's door key; without it, refused before anything is read | already |
 | **Refunds**: the platform's doors into the website | 2,000 reads and 600 writes an hour, and only with the door's key | already |
 | **Search** | runs in the visitor's browser over the product list, which Netlify keeps for two minutes (browsers for one). Not limited per connection: see section 12 | unchanged |
+| **The product list** (`/api/products`), the requests Netlify's cache cannot answer | 300 in 10 minutes per connection; what the cache answers is never counted. Netlify finds a kept copy by `preview` and `since` alone, so a made-up parameter is given the kept copy instead of reaching the platform (WEBSITE-96-SCALE.md) | **new** (96) |
 | **Contact** | WhatsApp, and the chat (below). There is no contact form | — |
 | **Chat**: starting a chat | 6 in 10 minutes per connection; 500 an hour for the shop | already |
 | **Chat**: each message | 20 a minute per conversation; 60 a minute per connection | already |
@@ -2596,6 +2602,65 @@ five minutes costs the database almost nothing.
   (Dependabot proposes, you decide: "Limits, the security policy and the proof
   of privacy"), settings, prices, payments, refunds, restoring a backup. The
   drill every three months is yours (RECOVERY.md, "The drill").
+
+### Scale: the product list, photos, busy days and the load test (build 96)
+
+What build 96 measured, and the settings it added. WEBSITE-96-SCALE.md has
+the measurements, and the arithmetic behind each number here.
+
+**The product list** (`/api/products`) is answered by Netlify's cache for
+nearly every visitor. Netlify finds a kept copy by `preview` and `since`
+alone (`Netlify-Vary`), keeps one copy for all its locations for two
+minutes (`Netlify-CDN-Cache-Control: public, s-maxage=120, durable`), and
+never keeps "the shop is shut", the limit or an error. The requests the
+cache cannot answer are limited to 300 in 10 minutes per connection
+("Every door"). Nothing to set.
+
+**Photos at the size the shop shows them** (Settings > Shopping, off as
+delivered). The shop's cards ask Netlify's image service for each photo
+600 pixels wide, as WebP or AVIF where the browser takes either. Netlify
+fetches the original from this website's Supabase Storage once and keeps
+what it made. It needs one line in `netlify.toml`:
+
+    remote_images = ['https://YOUR-PROJECT-REF\.supabase\.co/storage/v1/object/public/product-images/.*']
+
+with your project's reference in place of `YOUR-PROJECT-REF`
+(HOW-TO-UPLOAD.txt, "The [images] line"). Until the line is right, every
+photo falls back to its original, as before. Every upload brings the
+placeholder back, and the deploy log says whether the line names the
+project in `config.js`. Name only your own project: a pattern that let any
+Supabase project through would let anybody resize their pictures with this
+site's Netlify allowance, and Netlify's Free plan pauses the site when that
+runs out. `tests/build-site.test.cjs` stops the deploy if the line holds a
+pattern in place of the name, dots not escaped or a second address; the
+website stays as it was until the line is put right.
+
+**Second photo only when pointed at** (Settings > Shopping, off as
+delivered). A card's second photo, shown while a mouse is over it, is
+fetched the first time a mouse comes over the card instead of as the shop
+opens. A phone never fetches it, and so downloads half as many photos.
+Photos that swipe by themselves are fetched when their turn comes, as
+before.
+
+**Busy days** (Settings > General; 0 as delivered, which is never). Past
+the number of people here now that you set, Admin > Analytics stops
+listening to Realtime and counts every 15 seconds instead, and goes back to
+live once fewer than four fifths of that number are here. Each visitor's
+heartbeat reaches that page as one Realtime message, about one a second for
+every ten people; Supabase's Free plan allows 100 a second for the whole
+project and disconnects past that. 300 suits the Free plan.
+
+**The load test** (`tests/load`, its README.txt). Node 20 or newer, nothing
+to install: `node tests/load/run.cjs`. It runs the website's real functions
+against stand-ins for both Supabase projects, Lenco, email and Netlify's
+cache, and refuses to start against the live shop, Supabase, Lenco or
+Flutterwave. On GitHub: Actions > Load test > Run workflow, started by hand
+only.
+
+**The plans' limits.** On the free plans, photos run out first: about 550
+to 1,150 first visits a month from phones as delivered, about 4,000 to
+9,800 with both photo settings on and the `[images]` line in.
+WEBSITE-96-SCALE.md, section 7, has the arithmetic and the paid plans.
 
 ### Settings > Pricing & Tax
 

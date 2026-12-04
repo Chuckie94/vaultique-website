@@ -54,7 +54,7 @@ const LIBS = [
 const UPGRADE = 'If this is a Dependabot proposal: copy the new file in (assets/vendor/README.txt, "To upgrade one"), or close the proposal.';
 
 /* The sha256 lines of assets/vendor/README.txt: an entry starts two spaces
-   in ("  supabase-js-2.118.0.js", "  leaflet-1.9.4/  (…)"), and its lines
+   in ("  supabase-js-2.120.0.js", "  leaflet-1.9.4/  (…)"), and its lines
    beneath say "sha256 <hex>" or "<file> sha256 <hex>". */
 function readmeHashes(text) {
   const out = {};
@@ -85,7 +85,17 @@ const MERGING = [
 console.log('\n1. Each library file is the one its README names');
 const readme = read('assets/vendor/README.txt');
 const hashes = readmeHashes(readme);
-const files = fs.existsSync(VENDOR) ? walk(VENDOR, '') : [];
+/* BUILD 96 · AN OLDER COPY LEFT BY AN UPLOAD. Pasting a new build over the
+   repository replaces files and never deletes one, so after the upgrade to
+   supabase-js 2.120.0 the repository still holds 2.118.0. A copy of a
+   library at a version README.txt does not list is not checked here as a
+   library, and the deploy does not publish it (tools/build-site.cjs). A
+   page that names it still fails (section 2, last check). Without this,
+   the old file alone stopped every deploy, as build 94's did. */
+const LISTED = (String(readme || '').match(/^ {2}\S+/gm) || []).map((l) => l.trim().replace(/\/$/, ''));
+const LIBRARY_COPY = /^(supabase-js-\d+\.\d+\.\d+\.js|leaflet-\d+\.\d+\.\d+)$/;
+const leftover = (top) => LIBRARY_COPY.test(top) && LISTED.indexOf(top) < 0;
+const files = (fs.existsSync(VENDOR) ? walk(VENDOR, '') : []).filter((f) => !leftover(f.split('/')[0]));
 const code = files.filter((f) => /\.(js|css|mjs)$/.test(f));
 is(code.length >= 3, 'assets/vendor/ holds the libraries (' + code.join(', ') + ')');
 for (const f of code) {
@@ -114,7 +124,8 @@ is(JSON.stringify(Object.keys(lockRoot).sort().map((k) => k + '@' + lockRoot[k])
    'package-lock.json asks for the same', 'run npm install in tests/, so package-lock.json matches package.json');
 const lockOff = Object.keys(dev).filter((k) => ((lock.packages || {})['node_modules/' + k] || {}).version !== dev[k]);
 is(lockOff.length === 0, 'and installs those versions', 'package-lock.json installs another version of ' + lockOff.join(', ') + ': run npm install in tests/');
-const top = fs.existsSync(VENDOR) ? fs.readdirSync(VENDOR) : [];
+const allTop = fs.existsSync(VENDOR) ? fs.readdirSync(VENDOR) : [];
+const top = allTop.filter((n) => !leftover(n));
 for (const lib of LIBS) {
   const found = top.map((n) => [n, lib.name.exec(n)]).filter((x) => x[1]);
   is(found.length === 1, 'one copy of ' + lib.what + ' is served' + (found.length === 1 ? ' (assets/vendor/' + found[0][0] + ')' : ''),
@@ -152,6 +163,12 @@ is(where(/supabase-js-/).length >= 3 && where(/leaflet-/).length >= 2,
    'the pages that load them were found (supabase-js: ' + where(/supabase-js-/).join(', ') + '; Leaflet: ' + where(/leaflet-/).join(', ') + ')');
 is(missing.length === 0, 'every one of them (' + named.length + ' mentions) names a file that is there',
    missing.map((n) => n.f + ' names ' + n.ref).join('\n') + '\nAn upgrade changes each place a library is named (assets/vendor/README.txt).');
+const left = allTop.filter(leftover);
+const leftNamed = named.filter((n) => left.some((l) => n.ref === 'assets/vendor/' + l || n.ref.indexOf('assets/vendor/' + l + '/') === 0));
+is(leftNamed.length === 0,
+   left.length ? 'an older copy left by an earlier upload (assets/vendor/' + left.join(', assets/vendor/') + ') is named by no page, and is not published; delete it from the repository when you can'
+               : 'no older copy of a library is left in assets/vendor',
+   leftNamed.map((n) => n.f + ' names ' + n.ref).join('\n') + '\nA page must load the version assets/vendor/README.txt lists.');
 
 console.log('\n3. Dependabot watches them, every week');
 const dbRaw = read('.github/dependabot.yml');

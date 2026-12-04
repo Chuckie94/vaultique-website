@@ -7,11 +7,18 @@ holds full database access, so a bad release, or a bad copy on the CDN,
 would have run inside it at once. Kept here, they change only when a build
 changes them, and they come from this website and nowhere else.
 
-  supabase-js-2.118.0.js
-      @supabase/supabase-js 2.118.0 from npm, file dist/umd/supabase.js:
-      the exact file the CDN's "@2" served on 29 October 2026.
-      Published 15 October 2026. MIT licence: LICENSE-supabase-js.txt
-      sha256 ee3be8de192b97cb1d73d1e95d6b82bb1f6b658c0f97c4ef757fc331996ed3d3
+  supabase-js-2.120.0.js
+      @supabase/supabase-js 2.120.0 from npm, file dist/umd/supabase.js,
+      byte for byte (build 96; it was 2.118.0 from build 75 to 95).
+      Published 30 November 2026, npm's newest on 3 December 2026 (after
+      build 94 Dependabot proposed 2.119.2; this is the release after it).
+      Its npm package carries npm's integrity
+      fingerprint (sha512, checked by npm as it installs, the same in
+      tests/package-lock.json) and a provenance statement (SLSA v1); the
+      provenance itself could not be verified on the computer that made the
+      build (npm audit signatures needs a server that computer cannot reach),
+      so it is not claimed. MIT licence: LICENSE-supabase-js.txt
+      sha256 41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474
 
   leaflet-1.9.4/  (leaflet.js, leaflet.css, images/)
       Leaflet 1.9.4 from npm, folder dist/; only the source-map line was

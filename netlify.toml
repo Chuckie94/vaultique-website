@@ -769,3 +769,27 @@
   for = "/images/*"
   [headers.values]
     Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
+
+# ---------------------------------------------------------------------
+# BUILD 96 · PHOTOS AT THE SIZE THE SHOP SHOWS THEM (Netlify's image service)
+#
+# Used only when Settings > Shopping > "Photos at the size the shop shows
+# them" is on, and off until then. With it on, the shop's cards ask for
+# /.netlify/images?url=<the photo>&w=600, and Netlify fetches the photo
+# from this website's Supabase Storage once, makes it 600 pixels wide, as
+# WebP or AVIF where the browser takes either, and keeps what it made.
+#
+# Netlify fetches only from the addresses named here. Put YOUR website's
+# Supabase project in place of YOUR-PROJECT-REF: the part before
+# .supabase.co in config.js's SUPABASE_URL (HOW-TO-UPLOAD.txt, build 96).
+# Until then nothing is allowed, and every photo is shown at full size,
+# as before. Name your own project only: a pattern that let any Supabase
+# project through would let anybody resize their pictures with this
+# site's Netlify allowance, and Netlify's Free plan pauses the site when
+# that runs out. tools/build-site.cjs says in the deploy log whether this
+# line names the same project as config.js. A pattern in place of the
+# name, or a second address, stops the deploy (tests/build-site.test.cjs),
+# and the website stays as it was until the line is put right.
+# ---------------------------------------------------------------------
+[images]
+  remote_images = ['https://YOUR-PROJECT-REF\.supabase\.co/storage/v1/object/public/product-images/.*']

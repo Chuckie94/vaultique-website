@@ -163,6 +163,79 @@ try {
   r = build({ POS_SUPABASE_KEY: '  ' });
   is(r.code === 0, 'empty: published');
 
+  /* ------------------------------------- build 96: the [images] line */
+  console.log('\nPhotos at the size shown: the deploy log says whether netlify.toml names this project (build 96)');
+  freshSite();
+  /* The repository's own line may already name the shop's project (START-HERE
+     step Z); this copy is given the line as delivered, so that the same
+     three cases are tried whatever the repository holds. */
+  const DELIVERED_LINE = "  remote_images = ['https://YOUR-PROJECT-REF\\.supabase\\.co/storage/v1/object/public/product-images/.*']";
+  const tomlAt = path.join(SITE, 'netlify.toml');
+  const tomlNow = read(tomlAt);
+  fs.writeFileSync(tomlAt, /^[ \t]*remote_images[ \t]*=.*$/m.test(tomlNow)
+    ? tomlNow.replace(/^[ \t]*remote_images[ \t]*=.*$/m, () => DELIVERED_LINE)
+    : tomlNow.replace(/\s*$/, '\n\n[images]\n' + DELIVERED_LINE + '\n'));
+  r = build();
+  is(r.code === 0 && /\[images\] line does not name abcdefghijklmnop\.supabase\.co/.test(r.out),
+     'the placeholder as delivered: said in the log, and the deploy goes ahead', r.out.split('\n').filter((l) => /images/.test(l)).join(' | '));
+  fs.writeFileSync(tomlAt, read(tomlAt).split("'https://YOUR-PROJECT-REF").join("'https://abcdefghijklmnop"));
+  r = build();
+  is(r.code === 0 && /\[images\] line names this website's Supabase \(abcdefghijklmnop\.supabase\.co\)/.test(r.out),
+     'the line filled in with config.js\'s project: said so', r.out.split('\n').filter((l) => /images/.test(l)).join(' | '));
+  fs.writeFileSync(tomlAt, read(tomlAt).split("'https://abcdefghijklmnop").join("'https://someoneelsesproject"));
+  r = build();
+  is(r.code === 0 && /does not name abcdefghijklmnop\.supabase\.co/.test(r.out), 'another project\'s address: said, not accepted');
+  /* The repository's own line: as delivered, or with the shop's project
+     written in place of YOUR-PROJECT-REF and nothing else changed. A
+     pattern in place of the name (any Supabase project) would let anybody
+     resize their pictures with this site's Netlify allowance: that stops
+     the deploy, and the site stays as it was. */
+  const ownToml = read(path.join(ROOT, 'netlify.toml'));
+  const ownLine = (/^[ \t]*remote_images[ \t]*=.*$/m.exec(ownToml) || [''])[0].trim();
+  const entries = ((toml) => {          // the addresses in the list, or null if it is not a plain list of them
+    const m = /^[ \t]*remote_images[ \t]*=[ \t]*\[/m.exec(toml);
+    if (!m) return null;
+    const out = [];
+    for (let i = m.index + m[0].length; ;) {
+      while (i < toml.length && /[\s,]/.test(toml[i])) i++;
+      if (toml[i] === ']') return out;
+      if (toml[i] !== "'" && toml[i] !== '"') return null;
+      const end = toml.indexOf(toml[i], i + 1);
+      if (end < 0) return null;
+      out.push(toml.slice(i + 1, end));
+      i = end + 1;
+    }
+  })(ownToml);
+  is(entries !== null && entries.length === 1 &&
+     /^https:\/\/[A-Za-z0-9-]+\\\.supabase\\\.co\/storage\/v1\/object\/public\/product-images\/\.\*$/.test(entries[0]),
+     'and the line, as delivered or with your project written in, allows one project\'s product photos only, never any Supabase project',
+     (ownLine ? 'netlify.toml holds: ' + ownLine : 'netlify.toml has no remote_images line') +
+       ' -- write it as HOW-TO-UPLOAD.txt (build 96) says, changing only YOUR-PROJECT-REF');
+
+  /* --------------------- build 96: an older library copy left by an upload */
+  console.log('\nAn older copy of a library, left in the repository by pasting a build over it (build 96)');
+  freshSite();
+  const OLD = path.join(SITE, 'assets', 'vendor', 'supabase-js-2.118.0.js');
+  fs.writeFileSync(OLD, '/* supabase-js 2.118.0, as an earlier upload left it */\n');
+  r = build();
+  is(r.code === 0 && fs.existsSync(path.join(DIST, 'index.html')), 'the deploy goes ahead', r.out.trim().split('\n').slice(-4).join(' | '));
+  is(!fs.existsSync(path.join(DIST, 'assets', 'vendor', 'supabase-js-2.118.0.js')) &&
+     fs.readdirSync(path.join(DIST, 'assets', 'vendor')).some((n) => /^supabase-js-\d+\.\d+\.\d+\.js$/.test(n)),
+     'the old copy is not published; the one the pages load is', fs.readdirSync(path.join(DIST, 'assets', 'vendor')).join(', '));
+  is(/Not published: assets\/vendor\/supabase-js-2\.118\.0\.js, an older copy of a library left in the repository/.test(r.out),
+     'and the log names it, and says to delete it when convenient', r.out.split('\n').filter((l) => /Not published/.test(l)).join(' | '));
+  /* The same copy through the library check that runs before every deploy. */
+  copy(path.join(ROOT, 'tests', 'dependencies.test.cjs'), path.join(SITE, 'tests', 'dependencies.test.cjs'));
+  for (const n of ['package.json', 'package-lock.json']) copy(path.join(ROOT, 'tests', n), path.join(SITE, 'tests', n));
+  copy(path.join(ROOT, '.github'), path.join(SITE, '.github'));
+  let d = spawnSync(process.execPath, [path.join(SITE, 'tests', 'dependencies.test.cjs')], { cwd: SITE, encoding: 'utf8' });
+  is(d.status === 0 && /an older copy left by an earlier upload \(assets\/vendor\/supabase-js-2\.118\.0\.js\) is named by no page/.test(d.stdout),
+     'the library check passes over it, saying so (before build 96 it failed, and stopped the deploy)', (d.stdout || '').split('\n').filter((l) => /✗|older/.test(l)).join(' | '));
+  fs.writeFileSync(path.join(SITE, 'index.html'), read(path.join(SITE, 'index.html')).replace('</body>', '<script src="assets/vendor/supabase-js-2.118.0.js"></script>\n</body>'));
+  d = spawnSync(process.execPath, [path.join(SITE, 'tests', 'dependencies.test.cjs')], { cwd: SITE, encoding: 'utf8' });
+  is(d.status !== 0 && /index\.html names assets\/vendor\/supabase-js-2\.118\.0\.js/.test(d.stdout),
+     'but a page that loads the old copy is caught', (d.stdout || '').split('\n').filter((l) => /✗/.test(l)).join(' | '));
+
   /* ------------------------------------------------------- what goes out */
   console.log('\nOnly the website is published');
   freshSite();
@@ -182,13 +255,29 @@ try {
      'an ownership file for Google and .well-known/ still go out, as before');
   is(!all.some((f) => /(^|\/)\.DS_Store$/.test(f)), 'system junk inside assets/ is not copied');
 
+  /* An older copy of a library that an upload left in the repository
+     (build 96: pasting never deletes, so supabase-js-2.118.0.js stays after
+     2.120.0 arrives) is passed over by the build, by the rule of
+     tools/build-site.cjs's vendorLeftovers(): a supabase-js or Leaflet copy
+     that assets/vendor/README.txt does not list. Such a copy is not expected
+     in dist/, and must not be there. Found by pasting build 96 over build 95
+     before it was sent: without this, the deploy stopped here. */
+  const LIBRARY_COPY = /^(supabase-js-\d+\.\d+\.\d+\.js|leaflet-\d+\.\d+\.\d+)$/;
+  const listedLibs = (read(path.join(SITE, 'assets', 'vendor', 'README.txt')).match(/^ {2}\S+/gm) || [])
+    .map((l) => l.trim().replace(/\/$/, ''));
+  const leftovers = fs.readdirSync(path.join(SITE, 'assets', 'vendor')).filter((n) => LIBRARY_COPY.test(n) && listedLibs.indexOf(n) < 0);
+  const isLeftover = (f) => leftovers.some((n) => f === 'assets/vendor/' + n || f.indexOf('assets/vendor/' + n + '/') === 0);
   const srcFiles = walk(path.join(SITE, 'assets')).filter((f) => !/(^|\/)\./.test(f)).map((f) => 'assets/' + f)
+    .filter((f) => !isLeftover(f))
     .concat(walk(path.join(SITE, 'images')).map((f) => 'images/' + f))
     .concat(['config.js', 'sw.js', 'manifest.webmanifest']);
   const same = srcFiles.filter((f) => fs.existsSync(path.join(DIST, f)) &&
     sha(fs.readFileSync(path.join(DIST, f))).equals(sha(fs.readFileSync(path.join(SITE, f)))));
-  is(same.length === srcFiles.length, 'every file of assets/ and images/, config.js, sw.js and the manifest, byte for byte',
-     same.length + ' of ' + srcFiles.length);
+  const leftOutToo = leftovers.filter((n) => fs.existsSync(path.join(DIST, 'assets', 'vendor', n)));
+  is(same.length === srcFiles.length && leftOutToo.length === 0,
+     'every file of assets/ and images/, config.js, sw.js and the manifest, byte for byte' +
+       (leftovers.length ? ' (passed over, and not published: ' + leftovers.join(', ') + ', an older library copy left by an upload)' : ''),
+     same.length + ' of ' + srcFiles.length + (leftOutToo.length ? '; published although passed over: ' + leftOutToo.join(', ') : ''));
 
   /* --------------------------------------------------------- fingerprints */
   console.log('\nScript and stylesheet addresses carry a fingerprint of the file');

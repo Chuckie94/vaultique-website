@@ -466,19 +466,76 @@ async function closedToThisCaller(event) {
   }
 }
 
+/* BUILD 96 · NETLIFY'S CACHE, KEPT FROM BEING WALKED ROUND.
+
+   Netlify keeps this answer for two minutes and hands the same copy to
+   everybody who asks for the same address. Until now "the same address"
+   meant the whole query string, so ?anything-at-all was a new address: it
+   went past the cache, ran this function, and read the platform's database.
+   Build 95's own storefront did exactly that on every refresh
+   (?at=<the time>), which is most of what reached the platform under load
+   (WEBSITE-96-SCALE.md has the numbers). Three things now:
+
+   - NETLIFY-VARY. The copy is found by the two parameters that can change
+     the answer and by no others: preview (the owner's key, while the shop is
+     shut) and since (the time of the change a pulse announced, so every tab
+     told of the same change shares one fresh copy). Any other parameter, an
+     old storefront's ?at= included, is ignored and gets the kept copy.
+   - DURABLE. One kept copy for every one of Netlify's locations, not one
+     each (Netlify-CDN-Cache-Control; it is read by Netlify's cache only, and
+     browsers go on reading Cache-Control as before).
+   - A LIMIT PER CONNECTION on the requests that reach this function at all,
+     which are exactly the ones the cache could not answer: 300 in ten
+     minutes (_limits.js, 'products'). A visitor's requests are nearly all
+     answered by the cache, so only something inventing addresses meets it.
+     Counted by this website's own database, never the platform's; when it
+     cannot be counted, the door stays open, as every limit's does. */
+const LIM = require('./_limits');
+
+/* BUILD 96 · AN ANSWER THAT MUST NOT BE KEPT IS KEPT NOWHERE.
+
+   Netlify reads Netlify-CDN-Cache-Control before Cache-Control. With the
+   header below on every answer, one that said no-store in Cache-Control
+   alone (the shop shut, the catalogue unreadable) would still be kept by
+   Netlify for two minutes, and with durable, for every location. Found by
+   the load test's stand-in for the cache. So every answer but the product
+   list itself says no-store in both: the shop shut, the limit reached, and
+   the errors. The errors are a change: until now the two 502 answers
+   carried a good answer's Cache-Control, so Netlify could keep an error for
+   two minutes (whether it keeps a 502 that allows it is not published); a
+   recovery now shows at once, and the storefront meets an error, as before,
+   by keeping what it shows.
+
+   Every answer, kept or not, also names the two parameters that find a copy
+   (Netlify-Vary), so that no answer can change how the next one is found. */
+function keptNowhere(h) {
+  return Object.assign({}, h, { 'Cache-Control': 'no-store', 'Netlify-CDN-Cache-Control': 'no-store' });
+}
+
 exports.handler = async function (event) {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     // Cache at the CDN for a short while. POS edits appear within ~2 minutes.
     'Cache-Control': 'public, max-age=60, s-maxage=120',
+    // BUILD 96 · for Netlify's cache only: the same two minutes, one copy for all its locations.
+    'Netlify-CDN-Cache-Control': 'public, s-maxage=120, durable',
+    // BUILD 96 · the copy is found by these two parameters, and by no others.
+    'Netlify-Vary': 'query=preview|since',
     // Only safe product data is ever returned, so cross-origin reads are fine.
     'Access-Control-Allow-Origin': '*',
   };
 
+  // BUILD 96 · everything that reaches here is something the cache could not answer.
+  if (await LIM.over(event, 'products')) {
+    const r = LIM.refused('products', 'There have been a lot of requests for the products from here just now. Please wait a little and try again.');
+    r.headers = Object.assign(keptNowhere(headers), { 'Retry-After': r.headers['Retry-After'] });
+    return r;
+  }
+
   if (await closedToThisCaller(event)) {
     return {
       statusCode: 200,
-      headers: Object.assign({}, headers, { 'Cache-Control': 'no-store' }),
+      headers: keptNowhere(headers),
       body: JSON.stringify({ products: [], closed: true }),
     };
   }
@@ -525,7 +582,7 @@ exports.handler = async function (event) {
     if (!res.ok) {
       return {
         statusCode: 502,
-        headers,
+        headers: keptNowhere(headers),
         body: JSON.stringify({
           error: 'Could not read the product source.',
           products: [],
@@ -549,7 +606,7 @@ exports.handler = async function (event) {
     if (!row || !state) {
       return {
         statusCode: 503,
-        headers: Object.assign({}, headers, { 'Cache-Control': 'no-store' }),
+        headers: keptNowhere(headers),
         body: JSON.stringify({
           error:
             'The products could not be read just now. The catalogue is NOT ' +
@@ -588,7 +645,7 @@ exports.handler = async function (event) {
   } catch (err) {
     return {
       statusCode: 502,
-      headers,
+      headers: keptNowhere(headers),
       body: JSON.stringify({
         error: 'Product service is temporarily unavailable.',
         products: [],

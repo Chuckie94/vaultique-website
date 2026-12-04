@@ -137,7 +137,8 @@
     maintenanceMode: false,
     previewKey: '',
     maintenanceMessage: 'We are making a few improvements and will be back shortly. ' +
-                        'For anything urgent, please message us on WhatsApp.'
+                        'For anything urgent, please message us on WhatsApp.',
+    liveCountAbove: 0       // build 96: Busy days; 0 is never
   };
 
   A.store.registerDefaults('general', DEFAULTS);
@@ -320,6 +321,21 @@
                       'database checks it. Orders, chats and the product feed are all ' +
                       'refused while the shop is shut, and this key is what lets you ' +
                       'test them anyway.' }
+            ]
+          },
+          {
+            title: 'Busy days',
+            note: 'The Analytics page is told of every visitor\u2019s heartbeat as it happens, which ' +
+                  'Supabase counts as a message: about one a second for every ten people on the site. ' +
+                  'Its Free plan allows 100 a second for the whole project (500 on Pro), and ' +
+                  'disconnects past that, the shop\u2019s own live updates included. Past the number ' +
+                  'below, the Analytics page counts every 15 seconds instead, and goes back to live ' +
+                  'once fewer than four fifths of that number are here.',
+            fields: [
+              { type: 'number', name: 'liveCountAbove', label: 'Count every 15 seconds past', min: 0, max: 100000,
+                suffix: 'people here now',
+                hint: '0 never does (as delivered). 300 suits the Free plan: about 30 messages a second ' +
+                      'from this page at most, leaving room for everything else.' }
             ]
           }
         ]

@@ -296,8 +296,9 @@ copy of it is served.
 *Checked, and how:*
 - **The server functions use no outside packages**: only Node's own
   modules. Nothing to update, and nothing to be poisoned.
-- **The two libraries the browser loads** (supabase-js 2.118.0 and Leaflet
-  1.9.4) are served from the website's own folder, at fixed versions.
+- **The two libraries the browser loads** (supabase-js 2.120.0 since build
+  96, 2.118.0 before it, and Leaflet 1.9.4) are served from the website's
+  own folder, at fixed versions.
   `dependencies.test.cjs` checks each against the sha256 in
   `assets/vendor/README.txt` in every deploy, and `vendor-npm.test.cjs`
   checks they are npm's own files, byte for byte (Leaflet less its

@@ -444,7 +444,7 @@ let base = '';
     is(pageAssets.length >= 4 && pageAssets.every(a => /^\?v=[0-9a-f]{10}$/.test(a.search)),
        'the scripts the pages name were asked for by their fingerprinted addresses',
        pageAssets.map(a => a.path + a.search).slice(0, 4).join(', '));
-    is(ASKED.some(a => a.path === '/assets/vendor/supabase-js-2.118.0.js'), 'the Supabase library came from this site');
+    is(ASKED.some(a => a.path === '/assets/vendor/supabase-js-2.120.0.js'), 'the Supabase library came from this site');
     const posted = REPORTS.filter(b => !/__slipped|"inline"/.test(b) || !/admin\.html/.test(b));
     is(REPORTS.length === 1 && posted.length === 0, 'and no report was posted by any page, but the control\'s own',
        REPORTS.length + ' posted: ' + REPORTS.slice(0, 2).join(' | ').slice(0, 300));

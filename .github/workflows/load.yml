@@ -1,0 +1,91 @@
+# =====================================================================
+# Vaultique Boutique Point — the load test (build 96)
+# ---------------------------------------------------------------------
+# STARTED BY HAND ONLY: GitHub > Actions > Load test > Run workflow. No
+# schedule, and nothing runs on a push.
+#
+# WHERE IT IS SENT. By default to the stand-in, on GitHub's own computer:
+# the website's real functions, with a stand-in for every outside service
+# (the two Supabase projects, Lenco, Flutterwave, email). That measures this
+# website's own code: how much of each kind of request reaches a function,
+# and what each function asks of the databases. It does not measure
+# Netlify's or Supabase's own limits, and says so in its output.
+#
+# Or to a STAGING COPY: a Netlify branch deploy or deploy preview
+# (name--site.netlify.app) that reads its own Supabase and its own copy of
+# the platform. Name it in the repository variable LOAD_STAGING_URL, and set
+# LOAD_STAGING_OWN_DATABASES to yes (GitHub > Settings > Secrets and
+# variables > Actions > Variables). tests/load/guard.cjs refuses every other
+# address before a single request goes out, and always refuses the live
+# shop, its main Netlify address, Supabase, Lenco and Flutterwave. On
+# staging the checkout stops at the price, and no order is placed.
+#
+# The numbers are kept with the run for 30 days (load-results). About two
+# minutes of GitHub's allowance a run for the stand-in, all scenarios.
+# tests/load/README.txt says how to read them.
+# =====================================================================
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Where: the stand-in on GitHub''s computer, or the staging copy named in LOAD_STAGING_URL'
+        type: choice
+        options:
+          - stand-in
+          - staging
+        default: stand-in
+      scenario:
+        description: 'Which: all, browse, misses, checkout or orders'
+        type: choice
+        options:
+          - all
+          - browse
+          - misses
+          - checkout
+          - orders
+        default: all
+      visitors:
+        description: 'Visitors at once, one stage each, separated by commas'
+        type: string
+        default: '1000,5000,10000'
+
+# One at a time.
+concurrency:
+  group: load
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: The load test
+        env:
+          LOAD_TARGET: ${{ inputs.target }}
+          LOAD_SCENARIO: ${{ inputs.scenario }}
+          LOAD_VISITORS: ${{ inputs.visitors }}
+          LOAD_STAGING_URL: ${{ vars.LOAD_STAGING_URL }}
+          LOAD_STAGING_OWN_DATABASES: ${{ vars.LOAD_STAGING_OWN_DATABASES }}
+        run: |
+          if [ "$LOAD_TARGET" = "staging" ]; then
+            node tests/load/run.cjs --target "$LOAD_STAGING_URL" --scenario "$LOAD_SCENARIO" --visitors "$LOAD_VISITORS" --out load-results.json
+          else
+            node tests/load/run.cjs --scenario "$LOAD_SCENARIO" --visitors "$LOAD_VISITORS" --out load-results.json
+          fi
+      - name: The numbers, kept with the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-results
+          path: load-results.json
+          if-no-files-found: ignore
+          retention-days: 30

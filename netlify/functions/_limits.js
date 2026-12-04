@@ -48,6 +48,7 @@ const DOORS = {
   rewards_check:  { max: 20,  window: '10 minutes' },  // can the rewards read the platform?
   monitor_test:   { max: 5,   window: '1 hour' },      // Send a test alert (build 95; owner or Settings only)
   supabase_keys:  { max: 6,   window: '1 hour' },      // Check Supabase's keys (build 95, D12; owner or Settings only)
+  products:       { max: 300, window: '10 minutes' },  // the product list, past Netlify's cache (build 96)
 };
 
 /* And for the whole shop, as a backstop, where a flood from many

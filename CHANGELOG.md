@@ -8,6 +8,67 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 96 · 1.66.0 · scale, measured
+
+- **The load test** (`tests/load/`, `node tests/load/run.cjs`, Node 20 or
+  newer, nothing to install): the website's real functions against
+  stand-ins for both Supabase projects, Lenco, email and Netlify's cache
+  (`cdn.cjs`, Netlify's published rules and nothing more). Scenarios:
+  browsing by 1,000, 5,000 and 10,000 visitors at once, made-up addresses,
+  500 checkouts as far as the payment page, 100 orders at the same moment.
+  `guard.cjs` refuses the live shop, a site's main Netlify address,
+  Supabase, Lenco and Flutterwave before a request is sent (exit 3).
+  `.github/workflows/load.yml`: Actions › Load test, started by hand only.
+  k6, the plan's tool, could not be run where the build was made, so the
+  runner is plain Node.
+- **The product list** (`products.js`): `Netlify-Vary: query=preview|since`
+  and `Netlify-CDN-Cache-Control: public, s-maxage=120, durable`; the
+  requests the cache cannot answer limited to 300 in 10 minutes per
+  connection (`_limits.js`, `products`); the closed shop, the limit, 503
+  and both 502s `no-store` in both headers. At 10,000 visitors the
+  platform's database was read 21 times in 20 seconds (build 95: 1,303 to
+  1,971).
+- **The storefront** (`app.js`): opening the shop asks for
+  `?since=minute<n>`, one address a minute, without `no-store`; a change
+  is fetched as `?since=<the pulse's time>`, so the first tab fills the
+  cache for the rest; a Realtime connection opening still asks once past
+  the cache, as before.
+- **Photos at the size the shop shows them** (Settings › Shopping,
+  `photoSizes`, off): a card asks `/.netlify/images?url=…&w=600` for a
+  photo in this website's Supabase Storage, and falls back to the
+  original whatever Netlify cannot give. `netlify.toml`'s `[images]` line
+  names the project (`YOUR-PROJECT-REF` until it is filled in);
+  `build-site.cjs` says in the deploy log whether it names the project in
+  `config.js`. `build-site.test.cjs` accepts the line as delivered or with
+  the project written in, and stops the deploy for a pattern in place of
+  the name, dots not escaped or a second address. Tried by writing a
+  project into the line on the zip pasted over build 95 and running
+  Netlify's build step on it.
+- **Second photo only when pointed at** (Settings › Shopping,
+  `secondPhotoOnPoint`, off): a card's hover photo is fetched the first
+  time a mouse comes over the card; a phone never fetches it.
+- **Busy days** (Settings › General, `liveCountAbove`, 0 = never): past
+  that many people here now, Admin › Analytics counts every 15 seconds
+  instead of listening to Realtime, and goes back below four fifths of
+  it; from 20 messages a second it shows the rate Realtime is delivering.
+- **supabase-js 2.120.0** (`assets/vendor/supabase-js-2.120.0.js`, npm's
+  file byte for byte, sha256 in `assets/vendor/README.txt`), in place of
+  2.118.0; `admin.html`, `app.js`, `chat.js` and nine browser tests.
+- **An older copy left by an upload**: `build-site.cjs`,
+  `dependencies.test.cjs` and the byte-for-byte check in
+  `build-site.test.cjs` pass over an older supabase-js or Leaflet copy in
+  `assets/vendor` that no page loads (it stays in the repository after a
+  paste); the deploy log names it and it is not published. A page that
+  loads it, or a build that publishes it, still fails the checks. Tried by
+  pasting the zip over build 95 and running Netlify's build step on it.
+- No SQL. Nothing of Flutterwave, Lenco, the checkout's functions or the
+  orders changed.
+- Tests: `products-cache.test.cjs`, `load-guard.test.cjs`,
+  `feed-refresh.browser.cjs`, `photo-sizes.browser.cjs`,
+  `analytics-busy.browser.cjs`; more in `build-site`, `dependencies` and
+  `workflows`. 36 drills, each caught. The measurements and the plans'
+  limits: WEBSITE-96-SCALE.md.
+
 ## Build 95 · 1.65.0 · monitoring and alerts
 
 - **Each scheduled job records every run** (`_monitor.js`, `recorded()`):

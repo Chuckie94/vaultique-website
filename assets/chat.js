@@ -1353,7 +1353,7 @@
      in Postgres, so both work out the same name without either sending
      it. A browser too old to have crypto.subtle simply never subscribes
      and goes on asking, which is what it did before. */
-  var CLIENT_SRC = '/assets/vendor/supabase-js-2.118.0.js';   // assets/vendor/README.txt
+  var CLIENT_SRC = '/assets/vendor/supabase-js-2.120.0.js';   // assets/vendor/README.txt
   var LIVE = { client: null, channel: null, token: null, ok: false, tried: false };
 
   function sha256Hex(text) {

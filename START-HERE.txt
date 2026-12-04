@@ -1,4 +1,4 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 95
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 96
 ====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
@@ -9,33 +9,38 @@ checkout for every way of paying), build 89 (delivery), build 90
 (shopping, and the policies entered in a window), build 91 (payments
 and fraud), build 92 (backups and recovery), build 93 (staff accounts,
 and leaving the newsletter in one press), build 94 (limits on every open
-door, the security policy's week, and the proof of privacy) and build 95
-(monitoring and alerts, and Infrastructure Health). Upload this and you
-are up to date. Upload 95 only: it holds 94 back to 84.
+door, the security policy's week, and the proof of privacy), build 95
+(monitoring and alerts, and Infrastructure Health) and build 96 (scale,
+measured: the product list under load, photos at the size the shop
+shows them, busy days). Upload this and you are up to date. Upload 96
+only: it holds 95 back to 84.
 
-THIS COPY OF 95 WAS SENT AGAIN. If GitHub Desktop stopped the first copy
-with "Push blocked: secret detected", take that commit back first (press
-Ok, not Bypass; then History, right-click the top commit, Undo commit),
-then upload this copy as step A says. GitHub took nothing; the key it
-named was the example one Supabase's own tool prints, not yours.
+IF GITHUB DESKTOP STILL HOLDS A COMMIT OF BUILD 95'S FIRST COPY that was
+never pushed (the one stopped with "Push blocked: secret detected"),
+take it back first (History, right-click the top commit, Undo commit),
+then upload this as step A says: GitHub reads every commit waiting to
+go up, so that one would stop this upload too. Build 96 holds the copy
+of 95 sent again, which has no such key.
 
 FIRST, SEE WHICH BUILD IS LIVE: open
-https://vaultiqueboutique.com/api/health. Build 94 most likely never
-went live: GitHub Desktop changed two of its files on the way up, its
-checks failed and Netlify stopped it (WHAT CHANGED IN 95, last part).
-  It says "build":93 and you ran build 93's eight SQL files: steps B to I
-  are done. Do A, then J to Y. If you already ran supabase-limits.sql
-  (step J) while build 93 was live, that is fine: nothing to undo, and
-  step J is done too.
+https://vaultiqueboutique.com/api/health.
+  It says "build":95 and you ran its ten SQL files: steps B to K are
+  done. Do A, L, X and Z, and any of M to Y not done yet.
   It says "build":94 and you ran its nine SQL files: steps B to J are
-  done. Do A, then K to Y.
-(The steps from K on moved one letter on in build 95, and two are new:
-Lenco is now step O, the backups step T, the security policy's week V;
-W, the alerts and the outside monitor, and Y, Supabase's newer keys,
-are new.)
+  done. Do A, then K to Z.
+  It says "build":93 and you ran build 93's eight SQL files: steps B to I
+  are done. Do A, then J to Z. If you already ran supabase-limits.sql
+  (step J) while build 93 was live, that is fine: nothing to undo, and
+  step J is done too. (Build 94 most likely never went live: GitHub
+  Desktop changed two of its files on the way up, its checks failed and
+  Netlify stopped it; WHAT CHANGED IN 95, last part.)
+(Build 96 adds step Z, photos at the size the shop shows them and busy
+days, and moves no other letter. Step X changed: Dependabot's pull
+request for supabase-js is done by this build.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
-that way). Steps B to H are in the messages that came with build 92,
+that way). BUILD 96 HAS NONE: the ten files are build 95's, unchanged.
+Steps B to H are in the messages that came with build 92,
 numbered 1 to 7, but for step F: supabase-shopping.sql changed by two
 words in build 94, and its current copy came with build 94 (number 2).
 Step I, supabase-accounts.sql, came with build 93; step J,
@@ -45,11 +50,11 @@ again in one go. The files of the same names in this folder are exactly
 the latest copies in the chat; they are here for the website's own
 checks, and you never need to open them.
 
-NEW IN 84 TO 95 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 96 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
 THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, LIMITS,
-THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, AND MONITORING
-AND ALERTS.
+THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, MONITORING AND
+ALERTS, AND SCALE.
   TEN SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
@@ -58,9 +63,10 @@ AND ALERTS.
   (build 93), supabase-limits.sql (build 94) and supabase-monitor.sql
   (build 95). About an hour, then Lenco's own setup when its keys are in
   hand (step O), the backups' setup (step T), a week later the security
-  policy (step V), and the alerts and the outside monitor (step W, about
-  twenty minutes). Do these in order. Each one says how you know it is
-  done.
+  policy (step V), the alerts and the outside monitor (step W, about
+  twenty minutes), and photos at the size the shop shows them and busy
+  days (step Z, about fifteen minutes). Do these in order. Each one says
+  how you know it is done.
 
   A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. With
      GitHub Desktop, one commit; in the browser, six drags. If GitHub
@@ -71,7 +77,7 @@ AND ALERTS.
      (HOW-TO-UPLOAD.txt, A): GitHub took nothing.
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 55 of 57 files passed, 2 skipped, ... before publishing.
+       Checks: node: 57 of 59 files passed, 2 skipped, ... before publishing.
      (of the two skipped, one needs a database and runs on GitHub's
      database job; the other compares assets/vendor with npm's own
      files, which Netlify does not install, and runs on GitHub)
@@ -79,6 +85,15 @@ AND ALERTS.
        Scripts: enforced. Only this site, its own inline scripts and
        Lenco's card window may run scripts.
        Checked: no secret key and no card field in anything published.
+     Two more lines are expected after this upload, and neither is a
+     fault:
+       photos at the size shown (Settings > Shopping): netlify.toml's
+       [images] line does not name ...
+     until step Z, 1, puts that line right; and
+       Not published: assets/vendor/supabase-js-2.118.0.js, an older
+       copy of a library left in the repository by an earlier upload.
+     which is build 95's copy of the library this build replaces (step
+     Z, 4, says how to delete it).
      If it says BUILD STOPPED instead: nothing was published, the site
      that was live is still live. Send the lines above BUILD STOPPED in
      the chat. SETUP.md, section 6, says what each stop means.
@@ -174,7 +189,7 @@ AND ALERTS.
      Health says to run this file.
 
   L. OPEN https://vaultiqueboutique.com/api/health on your phone.
-     Done when: it says "status":"working" and "build":95. Fifteen
+     Done when: it says "status":"working" and "build":96. Fifteen
      minutes after step K it also says "monitor":"on time" ("not set up"
      until then).
 
@@ -433,23 +448,33 @@ AND ALERTS.
   X. WATCH THE CHECKS ON GITHUB (the Actions tab).
      Done when: the newest Tests run has a green tick, all three of its
      parts (Node tests, Browser tests and Database). A minute later
-     GitHub > Code > Tags shows website-95 (Actions > Release tag).
+     GitHub > Code > Tags shows website-96 (Actions > Release tag).
      A red one: open it, then the red part, and send a picture in the
      chat. The site that was live stays live: Netlify does not publish a
      build whose checks fail.
      The Backup workflow no longer shows as invalid (build 95 mended
      it). Until the backups are set up (step T), each of its runs on the
      schedule is skipped, shown grey rather than red: that is right.
-     Dependabot's pull requests opened before this upload were checked
-     against build 94's copy, so they show red. On each: open it, and in
-     the comment box at the bottom write
-       @dependabot rebase
-     then Comment. Dependabot brings it up to this build and the checks
-     run again; merge it (Merge pull request, then Confirm) only once
-     they have a green tick, one at a time. The one for
-     @supabase/supabase-js: close it (Close pull request) and leave it to
-     a later build; the website's own copy of supabase-js has to be
-     replaced and tested with it.
+     From build 96 the Actions list also has Load test. It runs only
+     when started by hand (Run workflow), on GitHub's own computer
+     against stand-ins, never the live shop; you need not run it.
+     Dependabot's pull requests:
+       The one for @supabase/supabase-js is done by this build, which
+       brings the website's own copy to 2.120.0, newer than the 2.119.2
+       Dependabot proposed. If it is still open, close it (Close pull
+       request).
+       Any other that shows red because it was checked against an older
+       copy: open it, and in the comment box at the bottom write
+         @dependabot rebase
+       then Comment. The checks run again; merge it (Merge pull request,
+       then Confirm) only once they have a green tick, one at a time.
+     If you merged Dependabot's pull requests for the GitHub actions or
+     Playwright after build 95: this upload puts those lines back as
+     build 95 had them (in the workflows in .github, and in
+     tests/package.json), because an upload replaces whole files.
+     Nothing breaks: the checks run as they did with build 95, and
+     Dependabot proposes the same updates again on a Monday. Merge them
+     again then, once their checks are green.
 
   Y. SUPABASE'S NEWER KEYS (D12), ONLY WHEN YOU CHOOSE. Nothing to do
      now: the website works with the keys it has, as before. Supabase is
@@ -461,6 +486,94 @@ AND ALERTS.
      putting the setting back.
      Done when (once you do it): Admin > Infrastructure Health says
      "Supabase's newer keys", and "Check Supabase's keys" says 6 of 6.
+
+  Z. PHOTOS AT THE SIZE THE SHOP SHOWS THEM, AND BUSY DAYS (about
+     fifteen minutes, on a laptop). A phone opening the shop downloads
+     about 8.9 MB of photos from your Supabase, whose Free plan allows 5
+     GB a month: photos run out first, not the code (WEBSITE-96-SCALE.md,
+     section 7). Each of these is a setting you can switch back.
+     1. THE [images] LINE, so Netlify may fetch your photos. On GitHub:
+        your repository, then netlify.toml, then the pencil (Edit this
+        file). Near the end is the line
+          remote_images = ['https://YOUR-PROJECT-REF\.supabase\.co/storage/v1/object/public/product-images/.*']
+        Put your Supabase project's reference in place of
+        YOUR-PROJECT-REF and change nothing else: keep each \ and both
+        quotation marks. A pattern in its place, or a second address,
+        stops the deploy, and the website stays as it was until the
+        line is put right. The reference is the part before .supabase.co
+        in the deploy log's line "photos at the size shown ... does not
+        name ...", the same as in config.js's SUPABASE_URL. Then Commit
+        changes. Done when the next deploy's log says
+          photos at the size shown: netlify.toml's [images] line names
+          this website's Supabase (....supabase.co)
+        Every later upload brings the placeholder back with
+        netlify.toml. After each, write the line again: the deploy log
+        says when it is needed. (With GitHub Desktop, press Fetch origin,
+        and Pull origin if it offers it, before the next upload, so the
+        laptop has this change.)
+     2. Admin > Settings > Shopping: tick "Photos at the size the shop
+        shows them" and "Second photo only when pointed at", then Save.
+        To see it working, on a computer: open the shop, right-click a
+        piece's photo, Open image in new tab. The address begins
+          https://vaultiqueboutique.com/.netlify/images?url=
+        If it begins with your Supabase address instead, the [images]
+        line is not right yet. The shop shows the original photo
+        meanwhile, so nothing is lost.
+        Back: untick either one, Save.
+     3. Admin > Settings > General > Busy days: "Count every 15 seconds
+        past" 300 people here now, then Save. As delivered it is 0,
+        which is never. Back: 0, Save.
+     4. When convenient, delete the older copy of Supabase's library
+        that this upload left behind. On GitHub: open
+        assets/vendor/supabase-js-2.118.0.js, the three dots at the top
+        right of the file, Delete file, Commit changes. Nothing uses it,
+        and the deploy log stops naming it ("Not published: ...").
+     For the first few weeks, look once a week at how much of each free
+     plan is used (Netlify's and Supabase's dashboards each have a usage
+     page): WEBSITE-96-SCALE.md, section 7, says what to expect.
+     Done when: the deploy log says the [images] line names your
+     Supabase, an opened photo's address begins /.netlify/images, and
+     Busy days says 300.
+
+  WHAT CHANGED IN 96
+    * MEASURED FIRST, NEVER ON THE LIVE SHOP: a load test of the
+      website's own code (tests/load) against stand-ins for both Supabase
+      projects, Lenco, email and Netlify's cache: 1,000, 5,000 and 10,000
+      people browsing at once, 500 checkouts as far as the payment page,
+      100 orders at the same moment. It refuses to start against the
+      live shop, Supabase, Lenco or Flutterwave. Each change below was
+      measured before and after (WEBSITE-96-SCALE.md, section 3).
+    * THE PRODUCT LIST UNDER LOAD: Netlify's cache now answers nearly
+      every request for it. With 10,000 people browsing, the platform's
+      database was read 21 times in 20 seconds instead of 1,303 to
+      1,971. Made-up addresses no longer get past the cache, and the
+      requests it cannot answer are limited to 300 in ten minutes from
+      one connection. "The shop is shut", the limit and every error are
+      never kept by the cache, so a recovery shows at once.
+    * PHOTOS AT THE SIZE THE SHOP SHOWS THEM and THE SECOND PHOTO ONLY
+      WHEN POINTED AT, two settings in Settings > Shopping, both off
+      until you tick them (step Z). A phone opening the shop downloads
+      36 photos, about 8.9 MB, from your Supabase Storage. With both on,
+      about 4,000 to 9,800 first visits a month fit the free plans,
+      instead of about 550 to 1,150.
+    * BUSY DAYS, Settings > General: past the number you choose, Admin >
+      Analytics counts every 15 seconds instead of being told of every
+      visit, so a busy day does not use up Supabase's Realtime allowance
+      (100 messages a second on the Free plan). 0, never, until you set
+      it (step Z suggests 300).
+    * SUPABASE'S LIBRARY (supabase-js) from 2.118.0 to 2.120.0: npm's
+      own file byte for byte, its sha256 recorded, the pages that use it
+      tested with it.
+    * AN OLDER COPY LEFT BY AN UPLOAD: pasting a build over the last one
+      never deletes a file, so supabase-js-2.118.0.js stays in the
+      repository. Build 95's checks would have failed on it, and Netlify
+      would have stopped build 96. Now the checks pass over a copy no
+      page loads, the deploy log names it, and it is not published.
+    * THE REAL LIMITS OF YOUR PLANS, worked out from these measurements:
+      WEBSITE-96-SCALE.md, section 7. No SQL. Nothing of the payments
+      (Flutterwave, Lenco), the checkout's functions or the orders
+      changed.
+
 
   WHAT CHANGED IN 95
     * MONITORING: every scheduled job records each run (when, how long,

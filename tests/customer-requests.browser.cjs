@@ -48,13 +48,13 @@ const J = o => JSON.stringify(o);
 
 let SUPABASE_JS = null;
 for (const p of [
-  () => path.join(ROOT, 'assets', 'vendor', 'supabase-js-2.118.0.js'),
+  () => path.join(ROOT, 'assets', 'vendor', 'supabase-js-2.120.0.js'),
   () => require.resolve('@supabase/supabase-js/dist/umd/supabase.js'),
 ]) {
   try { const f = p(); if (fs.existsSync(f)) { SUPABASE_JS = fs.readFileSync(f, 'utf8'); break; } } catch (e) {}
 }
 if (!SUPABASE_JS) {
-  console.log('  customers\' requests in the browser: skipped (the real supabase-js is not here: assets/vendor/supabase-js-2.118.0.js)');
+  console.log('  customers\' requests in the browser: skipped (the real supabase-js is not here: assets/vendor/supabase-js-2.120.0.js)');
   process.exit(0);
 }
 

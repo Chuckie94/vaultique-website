@@ -643,6 +643,8 @@
     .an-live:not(.is-quiet):not(.is-off) .an-dot{animation:an-pulse 2.4s ease-in-out infinite}
   }
   @keyframes an-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  /* build 96: what Realtime is costing, said when it is a lot */
+  .an-rate{flex:1 1 260px;font-size:12px;line-height:1.45;color:var(--muted)}
 
   /* the six cards */
   .an-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}

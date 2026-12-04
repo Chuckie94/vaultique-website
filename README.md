@@ -57,7 +57,7 @@ secret. The files starting `_` are shared by the others.
 
 | Function | What it does |
 |---|---|
-| `products` | The product feed, `/api/products`: the shop window, through the platform's products-only door |
+| `products` | The product feed, `/api/products`: the shop window, through the platform's products-only door. Netlify's cache answers nearly every request (build 96): it finds a kept copy by `preview` and `since` alone, and the requests it cannot answer are limited per connection |
 | `product-pulse` | Every five minutes: notices the catalogue changed and tells open pages to refresh |
 | `place-order` | A WhatsApp order, priced here from the catalogue and recorded, with the customer's delivery instructions (build 89) |
 | `pay-quote`, `pay-start`, `pay-status` | Online payment: the price, the start (with the gateway that takes the way of paying chosen, build 88), and where a payment is, on its gateway's own word; `pay-status?check=1` also says which ways of paying can be paid now; `pay-status` POST `cancel`: Cancel payment, from the page that started it, Lenco asked first (build 88) |
@@ -145,9 +145,11 @@ supabase-*.sql             the website's database: the 28 files and supabase-har
 tools/                     build-site.cjs (run by Netlify on every deploy), live-check.cjs (checks the
                            live site from outside; hsts.cjs, its HSTS part), db-check.sh and
                            sql-tests.sh (the database, checked)
-tests/                     the checks (below), with package.json to install what they need
+tests/                     the checks (below), with package.json to install what they need; tests/load/,
+                           the load test (build 96, its README.txt)
 .github/workflows/         tests.yml: the checks, run by GitHub on every push (build 79); release-tag.yml:
-                           a tag for each build that passes them (84); backup.yml: the backups (92)
+                           a tag for each build that passes them (84); backup.yml: the backups (92);
+                           load.yml: the load test, started by hand only (96)
 .github/dependabot.yml     the dependency watch: weekly proposals, never merged by itself (build 94)
 START-HERE.txt, HOW-TO-UPLOAD.txt, SETUP.md, README.md, LAUNCH.md   the documents
 CHANGELOG.md, RECOVERY.md  what each build changed; what to do in each case of losing something (92)
@@ -381,6 +383,18 @@ node tests/supabase-keys.test.cjs        Supabase's newer keys: each sent the wa
 node tests/newer-keys.browser.cjs        the pages with Supabase's newer publishable key (build 95, D12)
 node tests/workflows.test.cjs            every expression in every GitHub workflow against GitHub's rules for
                                          where it stands (build 95)
+node tests/products-cache.test.cjs       the product list and Netlify's cache: what is kept, by what, for how
+                                         long, what is never kept, and the limit past the cache (build 96)
+node tests/load-guard.test.cjs           the load test's guard (never the live shop, Supabase, Lenco or
+                                         Flutterwave) and a short run on the stand-in (build 96)
+node tests/feed-refresh.browser.cjs      how the storefront asks for the product list: on opening, after a
+                                         change, on its timers (build 96)
+node tests/photo-sizes.browser.cjs       photos at the size the shop shows them, and the second photo only
+                                         when pointed at: off as delivered, on, and Netlify refusing (build 96)
+node tests/analytics-busy.browser.cjs    Busy days: Admin > Analytics counting every 15 seconds past the
+                                         number set, and live again below it (build 96)
+node tests/load/run.cjs                  the load test itself, on stand-ins (tests/load/README.txt; build 96;
+                                         by hand, not part of the checks)
 bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Supabase: the 28 files, the
                                          hardening twice, the files made after it (build 80) twice each and the
                                          hardening again, the older files refusing, then tests/hardening.sql,

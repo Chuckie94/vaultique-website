@@ -288,6 +288,31 @@ function readConfig() {
   };
 }
 
+/* ------------------------------------- BUILD 96 · netlify.toml's [images] line */
+
+/* Settings > Shopping > "Photos at the size the shop shows them" sends the
+   shop's photos through Netlify's image service, which fetches only from
+   the addresses netlify.toml's [images] line names. That line has to name
+   this website's own Supabase project, the one in config.js: anything
+   else, and every photo is shown at full size, as before. Said here, in
+   the deploy log, never a stop: the setting is off until it is switched on. */
+function checkImagesLine(origin) {
+  let toml = '';
+  try { toml = fs.readFileSync(path.join(ROOT, 'netlify.toml'), 'utf8'); } catch (e) { return 'no netlify.toml'; }
+  const m = /^\s*remote_images\s*=\s*\[([^\]]*)\]/m.exec(toml);
+  let host = '';
+  try { host = new URL(origin).host; } catch (e) { host = ''; }
+  const want = 'https://' + host.replace(/\./g, '\\.') + '/storage/v1/object/public/';
+  if (m && host && m[1].indexOf(want) > -1) {
+    say('photos at the size shown: netlify.toml\'s [images] line names this website\'s Supabase (' + host + ')');
+    return 'names this project';
+  }
+  say('photos at the size shown (Settings > Shopping): netlify.toml\'s [images] line does not name ' +
+      (host || 'this website\'s Supabase') + ',\n    so with that setting on, every photo is still shown at full size. ' +
+      'HOW-TO-UPLOAD.txt, build 96, says what to write there.');
+  return m && /YOUR-PROJECT-REF/.test(m[1]) ? 'the placeholder' : 'another address';
+}
+
 /* ------------------------------------------------- the platform's secret key */
 
 /* A secret key, as opposed to the publishable one (which is public, in every
@@ -401,15 +426,33 @@ function copyFile(from, to) {
   copied++;
   bytes += fs.statSync(from).size;
 }
-function copyTree(from, to) {
+function copyTree(from, to, skip) {
   for (const name of fs.readdirSync(from).sort()) {
     if (JUNK.test(name)) continue;
     const a = path.join(from, name);
+    if (skip && skip(a)) continue;
     const st = fs.lstatSync(a);
     if (st.isSymbolicLink()) continue;            // nothing outside the folder gets in
-    if (st.isDirectory()) copyTree(a, path.join(to, name));
+    if (st.isDirectory()) copyTree(a, path.join(to, name), skip);
     else if (st.isFile()) copyFile(a, path.join(to, name));
   }
+}
+
+/* BUILD 96 · AN OLDER COPY OF A LIBRARY, LEFT BY AN UPLOAD. Pasting a new
+   build over the repository replaces files and never deletes one, so after
+   build 96 brought supabase-js 2.120.0 the repository still holds 2.118.0.
+   Such a copy -- a supabase-js or Leaflet version that assets/vendor/
+   README.txt does not list -- is not published: no page loads it, and a
+   library nobody uses should not stay downloadable. The log names it, and
+   tests/dependencies.test.cjs passes over it the same way (a page that
+   names it still fails there). */
+const LIBRARY_COPY = /^(supabase-js-\d+\.\d+\.\d+\.js|leaflet-\d+\.\d+\.\d+)$/;
+function vendorLeftovers() {
+  const dir = path.join(ROOT, 'assets', 'vendor');
+  let readme = '', names = [];
+  try { readme = fs.readFileSync(path.join(dir, 'README.txt'), 'utf8'); names = fs.readdirSync(dir); } catch (e) { return []; }
+  const listed = (readme.match(/^ {2}\S+/gm) || []).map((l) => l.trim().replace(/\/$/, ''));
+  return names.filter((n) => LIBRARY_COPY.test(n) && listed.indexOf(n) < 0).sort();
 }
 
 function fingerprint(file) {
@@ -607,6 +650,7 @@ function noSecretsNoCardFields(dir) {
 
   console.log('\nPutting the website together in ' + OUT);
   const supabase = readConfig();
+  checkImagesLine(supabase.origin);
   checkPlatformKey();
   const checks = runChecks();
 
@@ -618,10 +662,16 @@ function noSecretsNoCardFields(dir) {
     if (!fs.existsSync(from)) stop(f + ' is missing from the repository. Upload the whole build folder again.');
     copyFile(from, path.join(OUT, f));
   }
+  const oldCopies = vendorLeftovers().map((n) => path.join(ROOT, 'assets', 'vendor', n));
   for (const d of FOLDERS) {
     const from = path.join(ROOT, d);
     if (!fs.existsSync(from) || !fs.statSync(from).isDirectory()) stop('the ' + d + '/ folder is missing from the repository.');
-    copyTree(from, path.join(OUT, d));
+    copyTree(from, path.join(OUT, d), (p) => oldCopies.indexOf(p) > -1);
+  }
+  if (oldCopies.length) {
+    say('Not published: ' + oldCopies.map((p) => path.relative(ROOT, p).split(path.sep).join('/')).join(', ') +
+        ', an older copy of a library left in the repository by an earlier upload. No page loads it. ' +
+        'Delete it from the repository when you can (HOW-TO-UPLOAD.txt, build 96); nothing waits for it.');
   }
 
   const leftOut = [];

@@ -54,6 +54,8 @@
     defaultSort: 'featured',
     photoAutoSwipe: false,
     photoSwipeSeconds: 4,
+    photoSizes: false,      // build 96: photos at the size a card shows them
+    secondPhotoOnPoint: false,   // build 96: a card's hover photo fetched when pointed at
     rewardsOnline: false,
     askWhere: true,
     askWhereTitle: '',
@@ -120,7 +122,21 @@
               { type: 'number', name: 'photoSwipeSeconds', label: 'Seconds on each photo',
                 min: 2, max: 15, suffix: 'seconds',
                 showIf: function (v) { return !!v.photoAutoSwipe; },
-                hint: 'Four is a comfortable pace.' }
+                hint: 'Four is a comfortable pace.' },
+              { type: 'toggle', name: 'photoSizes', label: 'Photos at the size the shop shows them',
+                hint: 'The shop\u2019s cards ask Netlify for each photo 600 pixels wide, as WebP or AVIF ' +
+                      'where the phone takes it, instead of the whole photo from Supabase Storage: less ' +
+                      'data for customers, and far less of the 5 GB a month Supabase\u2019s Free plan ' +
+                      'allows. Needs the [images] line in netlify.toml set to this website\u2019s Supabase ' +
+                      'address first (HOW-TO-UPLOAD.txt, build 96); until then every photo is shown as ' +
+                      'before. Try it on a deploy preview before the live shop.' },
+              { type: 'toggle', name: 'secondPhotoOnPoint', label: 'Second photo only when pointed at',
+                hint: 'A card’s second photo appears while a mouse is over it, yet every card in ' +
+                      'reach fetches it as the shop opens: on a phone, which has no mouse, half the photos ' +
+                      'it downloads are never seen. On, the second photo is fetched the first time the ' +
+                      'mouse comes over the card. Phones fetch half as many photos; a computer shows the ' +
+                      'second photo a moment later the first time. Photos that swipe by themselves are ' +
+                      'not affected.' }
             ]
           },
           {

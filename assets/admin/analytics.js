@@ -335,6 +335,9 @@
       var liveText = el('span', null, 'Counting…');
       live.appendChild(liveText);
       liveRow.appendChild(live);
+      /* BUILD 96 · what Realtime is costing, said when it is a lot. */
+      var liveRate = el('span', 'an-rate hide', '');
+      liveRow.appendChild(liveRate);
       var rangeSaid = el('span', 'count', '');
       liveRow.appendChild(rangeSaid);
       wrap.appendChild(liveRow);
@@ -1438,6 +1441,74 @@
       var HERE_FOR = 35000;     // heard from within this, and you are here
       var heard = {};           // session -> when this page last heard it
 
+      /* BUILD 96 · BUSY DAYS.
+         ----------------------------------------------------------------
+         Being told of every beat costs one Realtime message per visitor
+         every fifteen seconds, and one per page they open: about a tenth
+         of the people here, every second. Supabase counts those against
+         the whole project, the storefront's own live updates included,
+         and publishes a limit of 100 a second on its Free plan (500 on
+         Pro), past which it disconnects. So about a thousand people here
+         at once, with this page open, is that limit (WEBSITE-96-SCALE.md).
+
+         WATCHING, ALWAYS: how many changes a second Realtime delivered to
+         this page over the last ten seconds is said beside the count, from
+         twenty a second up.
+
+         COUNTING, PAST A NUMBER THE SHOP CHOOSES (Settings > General >
+         Busy days; 0, as delivered, is never): this page lets go of
+         Realtime, asks site_live() for the number every fifteen seconds,
+         and reads the figures again on the same beat. Below four fifths
+         of that number it is told of every visit again. */
+      var COUNT_EVERY = 15000;
+      var RATE_SAID = 20;       // changes a second, from which it is said
+      var countAbove = 0;       // Settings > General > liveCountAbove
+      var counting = false;
+      var countTimer = null;
+      var told = [];            // when Realtime delivered something, the last ten seconds
+
+      function paintRate(perSecond) {
+        if (counting || !(perSecond >= RATE_SAID)) { liveRate.textContent = ''; liveRate.classList.add('hide'); return; }
+        liveRate.classList.remove('hide');
+        liveRate.textContent = 'Realtime is telling this page of about ' + Math.round(perSecond) +
+          ' changes a second. Supabase allows 100 a second for the whole project on its Free plan (500 on Pro), ' +
+          'and disconnects past that. Settings > General > Busy days can count every 15 seconds instead.';
+      }
+
+      function startCounting() {
+        stopLive();
+        counting = true;
+        told = [];
+        paintRate(0);
+        askCount();
+        countTimer = setInterval(function () {
+          if (document.hidden) return;
+          askCount();
+          freshen();
+        }, COUNT_EVERY);
+      }
+
+      function askCount() {
+        if (!onScreen()) return;
+        Promise.resolve(sb.rpc('site_live')).then(function (r) {
+          if (r.error) throw r.error;
+          if (!counting) return;
+          var n = Math.max(0, Number(r.data) || 0);
+          live.classList.remove('is-off');
+          live.classList[n ? 'remove' : 'add']('is-quiet');
+          liveText.textContent = (n ? n + (n === 1 ? ' person here now' : ' people here now') : 'Nobody on the site right now') +
+            ', counted every 15 seconds';
+          if (n < countAbove * 0.8) {           // quiet again: back to being told
+            stopLive();
+            startLive();
+          }
+        }).catch(function (e) {
+          if (whenMissing(e) || refused(e)) { stopLive(); live.classList.add('hide'); return; }
+          live.classList.add('is-off');
+          liveText.textContent = 'Cannot tell just now';
+        });
+      }
+
       function paintHere() {
         var now = Date.now(), n = 0, k;
         for (k in heard) {
@@ -1449,6 +1520,10 @@
         liveText.textContent = n
           ? n + (n === 1 ? ' person here now' : ' people here now')
           : 'Nobody on the site right now';
+        /* BUILD 96 · watching, and past the shop's number, counting. */
+        while (told.length && told[0] < now - 10000) told.shift();
+        paintRate(told.length / 10);
+        if (countAbove > 0 && n > countAbove && !counting) startCounting();
       }
 
       /* LIVE FIGURES. The cards, the chart and the lists are read again
@@ -1493,6 +1568,7 @@
       }
 
       function heardFrom(p) {
+        told.push(Date.now());                    // build 96: watching what Realtime costs
         if (p && p.eventType === 'INSERT') freshen();
         var row = rowOf(p);
         var id = row.session;
@@ -1522,6 +1598,7 @@
 
       function startLive() {
         if (liveChannel || liveTick) return;
+        counting = false;
         askHere();
         /* One second, and it costs nothing: it reads a map in memory and
            writes a line of text. No network. This is what makes somebody
@@ -1561,7 +1638,8 @@
         try {
           figChannel = sb.channel('vbp-admin-figures')
             .on('postgres_changes',
-                { event: 'INSERT', schema: 'public', table: 'site_events' }, freshen)
+                { event: 'INSERT', schema: 'public', table: 'site_events' },
+                function () { told.push(Date.now()); freshen(); })
             .subscribe(function (state) {
               if (state === 'SUBSCRIBED') {
                 if (figTimer) { clearInterval(figTimer); figTimer = null; }
@@ -1586,6 +1664,8 @@
         if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
         if (figTimer) { clearInterval(figTimer); figTimer = null; }
         if (freshTimer) { clearTimeout(freshTimer); freshTimer = null; freshSince = 0; }
+        if (countTimer) { clearInterval(countTimer); countTimer = null; }   // build 96
+        counting = false;
       }
 
       /* ---- driving --------------------------------------------------------- */
@@ -1646,8 +1726,10 @@
          A shop that has saved no timezone gets the browser's, which is
          the closest thing to right that can be had without asking. */
       var whereWeAre = store
-        ? store.load('general').then(function (g) { return (g && g.timezone) || ''; },
-                                     function () { return ''; })
+        ? store.load('general').then(function (g) {
+            countAbove = Math.max(0, Math.floor(Number(g && g.liveCountAbove) || 0));   // build 96: Busy days
+            return (g && g.timezone) || '';
+          }, function () { return ''; })
         : Promise.resolve('');
 
       whereWeAre.then(function (saved) {
