@@ -1210,6 +1210,10 @@
   .ih-alert-detail{font-size:13px;color:var(--ink);margin-top:4px;overflow-wrap:anywhere}
   .ih-alert-meta{font-size:12px;color:var(--muted);margin-top:4px}
   .ih-gone{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+  /* build 98: supabase-status.sql's lines, as the newest backup copy found them */
+  .ih-status .ih-gone{color:var(--ink);overflow-wrap:anywhere}
+  .ih-status strong{font-weight:500;color:var(--navy)}
+  .ih-todo{display:block;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
   .ih-gw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
   .ih-gw{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--ivory)}
   .ih-gw .bk-facts{grid-template-columns:minmax(96px,auto) 1fr}

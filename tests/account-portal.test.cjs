@@ -32,7 +32,7 @@ const J = JSON.stringify;
 /* ---------------- two customers, side by side ---------------- */
 const USERS = {
   'chanda-jwt': { id: 'u-chanda', email: 'Chanda_B@Mail.test', created_at: '2026-10-02T08:00:00Z', email_confirmed_at: '2026-10-02T08:05:00Z',
-                  last_sign_in_at: '2026-11-20T09:00:00Z', user_metadata: { name: 'Chanda', consent_at: '2026-10-02T08:00:00Z', other: 'not ours' } },
+                  last_sign_in_at: '2026-11-20T09:00:00Z', user_metadata: { name: 'Chanda', consent_at: '2026-10-02T08:00:00Z', portal_since: '2026-12-09T08:00:00Z', other: 'not ours' } },
   'mwila-jwt': { id: 'u-mwila', email: 'mwila@mail.test', created_at: '2026-10-05T08:00:00Z', email_confirmed_at: '2026-10-05T08:05:00Z',
                  user_metadata: {} },
   'new-jwt': { id: 'u-new', email: 'new.person@mail.test', created_at: '2026-11-01T08:00:00Z', email_confirmed_at: '2026-11-01T08:05:00Z',
@@ -303,6 +303,10 @@ const server = http.createServer(async (req, res) => {
     const text = J(d);
     is(r.code === 200 && d.account && d.account.email === 'chanda_b@mail.test' && d.account.consent_given_at === '2026-10-02T08:00:00Z' && !('other' in d.account),
        'the account: the address, when it was made and confirmed, and when consent was given', J(d.account));
+    /* Build 98: the time of the first visit to the portal, which the
+       portal keeps on the account for its greeting, is in the download. */
+    is(d.account && d.account.first_portal_visit_at === '2026-12-09T08:00:00Z',
+       'and the time of the first visit to the portal (build 98), which the portal keeps on the account', J(d.account));
     is(d.details && d.details.name === 'Chanda' && J(d.details.wishlist) === '["WF-1"]' && d.addresses.length === 1 && d.addresses[0].city === 'Lusaka',
        'the details, the wishlist and the saved address', J([d.details, d.addresses]));
     is(d.orders.length === 2 && d.orders.map((o) => o.ref).sort().join() === 'VB-CHA1,VB-CHA2' &&

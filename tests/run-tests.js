@@ -87,7 +87,10 @@ const CRITICAL = [
   'monitor', 'supabase-keys', 'infra-health', 'workflows',
   // BUILD 97 · the checkout agreement kept on each order: when the box was
   // ticked, the IP address and the words (the shop's record of consent).
-  'agreement'
+  'agreement',
+  // BUILD 98 · who may call each function (CALLERS.md): a function that
+  // stopped checking its callers is the failure every other check misses.
+  'callers'
 ];   // build 86: account-portal and portal, a customer's own records; build 87: customer-requests, which can cancel an order;
      // build 88: Lenco, the checkout and its settings, and what may never be published;
      // build 89: delivery (a customer's instructions, the courier and tracking number, the platform's door) and the invoice;

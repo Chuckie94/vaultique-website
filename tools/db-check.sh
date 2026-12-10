@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =====================================================================
-# Vaultique Boutique Point — the database, checked (builds 76 to 97)
+# Vaultique Boutique Point — the database, checked (builds 76 to 98)
 # ---------------------------------------------------------------------
 # For whoever looks after the website, not for the shop. Builds a scratch
 # database the way a real project got here and checks it:
@@ -32,6 +32,12 @@
 #  12. build 97: the checkout agreement on each order and the welcome
 #      email's record (tests/agreement.sql), with the same people and
 #      orders; undone at its end
+#  13. build 98: what the database has (supabase-status.sql, through
+#      tests/status-report.js): an empty project, then one file at a time
+#      in SETUP.md's order with the report asked after each, then a copy of
+#      this database: only reads, every file present, and each gap a
+#      restore or a missing file leaves is put right by doing exactly what
+#      the report says
 #
 # Needs PostgreSQL 16 (psql, createdb, dropdb) and the pg_net stand-in
 # installed once (tests/supabase-standin/README.txt). Never point it at the
@@ -386,6 +392,16 @@ guard supabase-agreement.sql "$MADE97" "the platform's database" "create table p
 guard supabase-agreement.sql "$MADE97" "a database that is not the website's" "" "not the website's database"
 guard supabase-agreement.sql "$MADE97" "a website before supabase-hardening.sql" "create table public.orders (id int); create table public.site_settings (key text); create table public.subscribers (email text);" "Run supabase-hardening.sql first"
 as "dropdb --if-exists $G" >/dev/null 2>&1
+
+# BUILD 98 · What the database has: supabase-status.sql, the read-only report
+# of each SQL file, on databases of its own (an empty one, one built a file
+# at a time, a copy of this one); this database itself is only copied.
+echo "12. What the database has (supabase-status.sql, through tests/status-report.js)"
+out=$(STATUS_TEST_DB="postgresql://postgres:backup-cycle-local@127.0.0.1:5432/$DB" node "$here/tests/status-report.js" 2>&1)
+echo "$out" | grep -E '✗' | sed 's/^/   /'
+summary=$(echo "$out" | grep -E 'checks passed|checks FAILED|skipped' | tail -1)
+echo "   ${summary:-no summary: the status report check did not finish}"
+echo "$summary" | grep -q 'checks passed' || fail=1
 
 [ $fail -eq 0 ] && echo "ALL GOOD" || echo "SOMETHING FAILED (above)"
 exit $fail

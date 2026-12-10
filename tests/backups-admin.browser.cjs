@@ -195,6 +195,35 @@ const RUNS = [run(40 * 60000, { pictures_new: 2 })].concat(Array.from({ length: 
     is(/The last drill\s*not yet/.test(s) && /A drill is due/.test(await text(page, '.bk-status')), 'no drill yet: one is due, every three months');
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'backups-1-status.png'), fullPage: true });
     await ctx.close();
+
+    /* Build 98: what a copy of the tables does not carry (the live-update
+       list, the picture-storage rules, pg_net), put back and compared by
+       the check; and which PostgreSQL made and checked the copy. Recorded
+       by tools/backup/backup.cjs in the run's detail, as here. */
+    console.log('\nWhat a copy of the tables does not carry, and which PostgreSQL (build 98)');
+    const KID = { kid: '1a2b3c4d5e6f7081' };
+    ({ ctx, page } = await open({ runs: [run(30 * 60000, { detail: Object.assign({}, KID, {
+      kept: { realtime: 6, rules: 9, pgNet: false, old: false }, postgres: { live: '17.4', tools: '17.6', check: '17.6' } }) })] }));
+    const k98 = await text(page, '.bk-status');
+    is(/Also put back and compared\s*6 live-update tables, 9 picture-storage rules, pg_net recorded \(the check.s plain PostgreSQL cannot load it; a real restore into Supabase does\)/.test(k98),
+       'the live-update list, the storage rules and pg_net, put back and compared by the check (pg_net recorded, and why)', k98);
+    is(/PostgreSQL\s*Supabase 17\.4, tools 17\.6, check 17\.6/.test(k98), 'which PostgreSQL made and checked the copy: Supabase\'s, the tools\', the check\'s', k98);
+    await ctx.close();
+    ({ ctx, page } = await open({ runs: [run(30 * 60000, { detail: Object.assign({}, KID, { kept: { realtime: 6, rules: 9, pgNet: true, old: false } }) })] }));
+    const k98b = await text(page, '.bk-status');
+    is(/6 live-update tables, 9 picture-storage rules, pg_net put back/.test(k98b) && !/PostgreSQL\s*Supabase/.test(k98b),
+       'pg_net put back where the check could; no PostgreSQL line for a copy that recorded none', k98b);
+    await ctx.close();
+    ({ ctx, page } = await open({ runs: [run(30 * 60000, { detail: Object.assign({}, KID, { kept: { realtime: 0, rules: 0, pgNet: false, old: true } }) })] }));
+    const k98c = await text(page, '.bk-status');
+    is(/Also put back and compared\s*not in this copy \(made before build 98\)/.test(k98c), 'a copy made before build 98: said plainly', k98c);
+    await ctx.close();
+    ({ ctx, page } = await open());
+    const k97 = await text(page, '.bk-status');
+    is(!/Also put back and compared/.test(k97) && !/PostgreSQL\s*Supabase/.test(k97) && /Sealed for key/.test(k97),
+       'a run recorded before build 98 (no such details): neither line, nothing guessed', k97.slice(0, 160));
+    await ctx.close();
+
     ({ ctx, page } = await open({ runs: [run(20 * 60000, { ok: false, checked: false, problems: ['public.orders: the copy holds 40 rows, 39 came back'] }),
                                         run(140 * 60000), run(80 * 86400000, { kind: 'drill' })] }));
     const bad = await text(page, '.bk-status');

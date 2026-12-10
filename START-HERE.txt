@@ -1,4 +1,4 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 97
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 98
 ====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
@@ -12,20 +12,32 @@ and leaving the newsletter in one press), build 94 (limits on every open
 door, the security policy's week, and the proof of privacy), build 95
 (monitoring and alerts, and Infrastructure Health), build 96 (scale,
 measured: the product list under load, photos at the size the shop
-shows them, busy days) and build 97 (the welcome email sent by itself
-to each new subscriber, and the checkout agreement kept on each order).
-Upload this and you are up to date. Upload 97 only: it holds 96 back
-to 84.
+shows them, busy days), build 97 (the welcome email sent by itself
+to each new subscriber, and the checkout agreement kept on each order)
+and build 98 (the customer portal's greeting and its fit on a computer,
+restores that bring back everything, a report of what the database
+has, and who may call each function). Upload this and you are up to
+date. Upload 98 only: it holds 97 back to 84.
+
+BUILD 98 HAS NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 97
+is live and its steps are done: do A, L and Z3 below, and Z's part 1
+again if you had done step Z (every upload brings back netlify.toml's
+placeholder). About fifteen minutes.
 
 IF GITHUB DESKTOP STILL HOLDS A COMMIT OF BUILD 95'S FIRST COPY that was
 never pushed (the one stopped with "Push blocked: secret detected"),
 take it back first (History, right-click the top commit, Undo commit),
 then upload this as step A says: GitHub reads every commit waiting to
-go up, so that one would stop this upload too. Build 97, like 96,
-holds the copy of 95 sent again, which has no such key.
+go up, so that one would stop this upload too. Build 98, like 97 and
+96, holds the copy of 95 sent again, which has no such key.
 
 FIRST, SEE WHICH BUILD IS LIVE: open
 https://vaultiqueboutique.com/api/health.
+  It says "build":97 and you ran its eleven SQL files: steps B to K2
+  are done. Do A, L and Z3, and any of M to Z2 not done yet. If you did
+  step Z with build 96 or 97, do its part 1 again after this upload
+  (every upload brings back netlify.toml's placeholder; the deploy log
+  says so); its parts 2 to 4 stay done.
   It says "build":96 and you ran its ten SQL files: steps B to K are
   done. Do A, K2, L, X and Z2, and any of M to Y not done yet. If you
   did step Z with build 96, do its part 1 again after this upload (every
@@ -41,12 +53,17 @@ https://vaultiqueboutique.com/api/health.
   step J is done too. (Build 94 most likely never went live: GitHub
   Desktop changed two of its files on the way up, its checks failed and
   Netlify stopped it; WHAT CHANGED IN 95, last part.)
-(Build 97 adds two steps and moves no letter: K2, its one SQL file,
-after K; and Z2, trying the welcome email and the checkout agreement,
-about five minutes, after Z. Build 96 added step Z.)
+(Build 98 adds one step and moves no letter: Z3, trying the portal's
+greeting, Infrastructure Health's new lines and the database report,
+about ten minutes, after Z2. Build 97 added K2, its one SQL file, after
+K, and Z2, trying the welcome email and the checkout agreement, after
+Z. Build 96 added step Z.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
-that way). BUILD 97 HAS ONE, supabase-agreement.sql (step K2), in the
+that way). BUILD 98 HAS NONE TO RUN. It brings one report,
+supabase-status.sql, which only reads: what your database has, file by
+file (step Z3, 4); it is in the message that came with build 98.
+BUILD 97 HAS ONE, supabase-agreement.sql (step K2), in the
 message that came with it; the other ten are build 95's, unchanged.
 Steps B to H are in the messages that came with build 92,
 numbered 1 to 7, but for step F: supabase-shopping.sql changed by two
@@ -59,11 +76,12 @@ The files of the same names in this folder are exactly the latest
 copies in the chat; they are here for the website's own checks, and
 you never need to open them.
 
-NEW IN 84 TO 97 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 98 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
 THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, LIMITS,
 THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, MONITORING AND
-ALERTS, SCALE, AND THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT.
+ALERTS, SCALE, THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT, AND THE
+REVIEW'S FIXES WITH THE PORTAL'S GREETING.
   ELEVEN SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
@@ -75,9 +93,10 @@ ALERTS, SCALE, AND THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT.
   setup (step T), a week later the security policy (step V), the alerts
   and the outside monitor (step W, about twenty minutes), photos at the
   size the shop shows them and busy days (step Z, about fifteen
-  minutes), and trying the welcome email and the checkout agreement
-  (step Z2, about five minutes). Do these in order. Each one says how
-  you know it is done.
+  minutes), trying the welcome email and the checkout agreement
+  (step Z2, about five minutes), and trying build 98 (step Z3, about
+  ten minutes). Do these in order. Each one says how you know it is
+  done.
 
   A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. With
      GitHub Desktop, one commit; in the browser, six drags. If GitHub
@@ -88,14 +107,18 @@ ALERTS, SCALE, AND THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT.
      (HOW-TO-UPLOAD.txt, A): GitHub took nothing.
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 59 of 61 files passed, 2 skipped, ... before publishing.
+       Checks: node: 61 of 63 files passed, 2 skipped, ... before publishing.
      (of the two skipped, one needs a database and runs on GitHub's
      database job; the other compares assets/vendor with npm's own
      files, which Netlify does not install, and runs on GitHub)
      and further down:
+       Who may call each function: all 39 check their callers as
+       CALLERS.md lists.
        Scripts: enforced. Only this site, its own inline scripts and
        Lenco's card window may run scripts.
        Checked: no secret key and no card field in anything published.
+       Node: v22.… (NODE_VERSION = 22). Admin > Infrastructure Health
+       shows the version the functions run on.
      Two more lines are expected after this upload, and neither is a
      fault:
        photos at the size shown (Settings > Shopping): netlify.toml's
@@ -213,7 +236,7 @@ ALERTS, SCALE, AND THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT.
      Admin > Orders and Admin > Subscribers say nothing about them.
 
   L. OPEN https://vaultiqueboutique.com/api/health on your phone.
-     Done when: it says "status":"working" and "build":97. Fifteen
+     Done when: it says "status":"working" and "build":98. Fifteen
      minutes after step K it also says "monitor":"on time" ("not set up"
      until then).
 
@@ -231,7 +254,8 @@ ALERTS, SCALE, AND THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT.
 
   N. LOOK AT YOUR ACCOUNT on your phone, signed in as a customer (the
      person at the top of the shop; not the admin): the navy top saying
-     Welcome back, with your orders, wishlist and points, then My
+     Welcome back (Welcome, on an account's first visit; from build 98),
+     with your orders, wishlist and points, then My
      shopping, My Vault and Security and privacy. Tap My orders, then
      View order on one of them.
      Done when: you have seen the dashboard and an order's own page.
@@ -589,6 +613,95 @@ ALERTS, SCALE, AND THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT.
         Subscribers, Send welcome beside each one you choose.
      Done when: the welcome email arrived, Admin > Subscribers says
      "welcome sent", and the test order shows the agreement.
+
+  Z3. TRY BUILD 98 (about ten minutes: your phone, then a laptop).
+     1. THE PORTAL'S GREETING, on your phone, in a private window. Make
+        a customer account with an email address of your own that has
+        no account yet, and press the link in the email that confirms
+        it. The account page says "Welcome", with the first name you
+        gave, and under it "Your account is ready: your shopping,
+        rewards and account at a glance." Refresh the page: it still
+        says Welcome. Sign out, then sign in again: "Welcome back".
+        Your own account, used before this build, says "Welcome back".
+        Then close the test account: Close my account, the last line
+        under Security and privacy on its dashboard.
+     2. THE PORTAL ON A COMPUTER: sign in to your own customer account
+        on a laptop. The dashboard takes the width of the screen: the
+        greeting on the left and your orders, wishlist and points on the
+        right; under them My shopping, My Vault and Security and privacy
+        side by side. On most laptops all of it is in view without
+        scrolling. My orders shows the orders in two columns.
+     3. Admin > Infrastructure Health, "The website and its database":
+        "Node, for the functions" says 22 and a little more (22.23.5,
+        for example). "All SQL files" says what the newest backup copy
+        found, once a backup has run after this upload (step T; until
+        then it says to run the report in part 4). Admin > Settings >
+        Backups, for that copy: "Also put back and compared" and
+        "PostgreSQL" (which version made and checked the copy).
+     4. THE DATABASE REPORT, when convenient: paste supabase-status.sql
+        from the chat into the WEBSITE's Supabase, SQL Editor, and press
+        Run. It only reads. Every file says present, except
+        supabase-safety-check.sql, which says not needed; under "After a
+        restore", every line says present. Send a picture of any line
+        that does not: its last column says what to run.
+     5. Only if you want to help with WEBSITE-98-REVIEW-FIXES.md,
+        section 8: early in the morning, before anybody has used the
+        shop, open
+          https://vaultiqueboutique.com/.netlify/functions/places?near=1
+        on your phone (a short list of towns, as text). Then in Netlify,
+        your site, Logs (or Logs & metrics), Functions, places: send a
+        picture of the newest lines. Each call's line says how long it
+        took ("Duration"); the first call after a quiet spell also says
+        how long the function took to start ("Init Duration").
+     Done when: the test account said Welcome and then Welcome back,
+     the dashboard fits the laptop's screen, and Infrastructure Health
+     shows Node 22.
+
+  WHAT CHANGED IN 98
+    * THE PORTAL'S GREETING. Until this build the dashboard said
+      "Welcome back" to everybody, including a customer who had just
+      made the account. Now a customer's first visit says "Welcome",
+      for the whole of that visit, and every later visit "Welcome back",
+      each with the customer's first name when the shop knows it. The
+      account itself keeps the time of its first visit, so a phone and
+      a laptop agree.
+    * THE PORTAL ON A COMPUTER fits the screen: from 1,024 pixels wide
+      the dashboard uses the site's full width, with the figures beside
+      the greeting and the three groups side by side; the lists of
+      orders and requests use two columns; the forms keep their reading
+      width. Phones keep their layout. The account pages' text boxes are
+      drawn like the order form's.
+    * RESTORES BRING BACK EVERYTHING. Each backup copy now also records
+      the live-update list (the chat updating by itself), the
+      picture-storage rules (uploads) and pg_net (the database's
+      notifications); the restore check, the drill and a real restore
+      put them back and compare. Admin > Settings > Backups shows them,
+      and which PostgreSQL made and checked each copy.
+    * ONE REPORT OF WHAT THE DATABASE HAS: supabase-status.sql. It only
+      reads. Each of the 46 SQL files present, MISSING or PART MISSING,
+      with what to run; and the three parts above, each with the one
+      statement that puts it back. Each backup copy asks the same, and
+      Infrastructure Health shows the newest answer.
+    * WHO MAY CALL EACH FUNCTION: CALLERS.md lists the 39 server
+      functions, who may call each, and the code that checks. A deploy
+      stops, publishing nothing, if a function is missing from the list
+      or no longer checks its caller as listed.
+    * NODE 22, WRITTEN DOWN in netlify.toml: the version Netlify was
+      already using, so nothing changes. The deploy log names it, and
+      Infrastructure Health shows the one the functions run on.
+    * MEASURED, NOTHING CHANGED: the shop on a slowed phone, and the
+      town lists' first answer (WEBSITE-98-REVIEW-FIXES.md, section 8).
+      Photos are almost all of what a first visit downloads, so step Z,
+      part 1 (photos at the size the shop shows them) matters most.
+    * TWO MISTAKES IN THE TESTS MENDED; the website was right both
+      times. One Infrastructure Health check fails on every run from 10
+      December to 8 January: the browser writes September as "Sept",
+      and the check allowed three letters. If GitHub runs build 97's
+      checks in that window, its browser job fails for that reason
+      alone; build 98's passes. The other check expected one save on a
+      password reset, and now allows the save of the first visit.
+    * No SQL to run, and nothing to set in Netlify. Payments,
+      Flutterwave and Lenco did not change.
 
   WHAT CHANGED IN 97
     * THE WELCOME EMAIL NOW GOES BY ITSELF. Until this build it went only

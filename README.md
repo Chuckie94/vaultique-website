@@ -53,7 +53,10 @@ it once Netlify holds `CSP_ENFORCE` = `on`, build 94). Never upload a `dist/`
 folder.
 
 **The functions** (`netlify/functions/`) are the only code that holds a
-secret. The files starting `_` are shared by the others.
+secret. The files starting `_` are shared by the others. **Who may call
+each of the 39, and the code in it that checks: `CALLERS.md`** (build 98).
+Netlify publishes nothing if a function is missing from that list, or no
+longer contains the check listed for it (`tools/build-site.cjs`, step 11).
 
 | Function | What it does |
 |---|---|
@@ -143,10 +146,12 @@ assets/                    the scripts and styles; assets/admin/ the admin's, on
 images/                    optional photos (see images/README.txt)
 netlify.toml               Netlify: the build step, addresses, headers, scheduled functions
 netlify/functions/         the functions (above)
-supabase-*.sql             the website's database: the 28 files and supabase-hardening.sql (SETUP.md)
+supabase-*.sql             the website's database: the 28 files and supabase-hardening.sql (SETUP.md);
+                           supabase-status.sql (build 98) only reads: what the database has, file by file
 tools/                     build-site.cjs (run by Netlify on every deploy), live-check.cjs (checks the
                            live site from outside; hsts.cjs, its HSTS part), db-check.sh and
-                           sql-tests.sh (the database, checked)
+                           sql-tests.sh (the database, checked), callers.cjs (CALLERS.md against the
+                           functions, build 98), backup/ (the backups and restores, RECOVERY.md)
 tests/                     the checks (below), with package.json to install what they need; tests/load/,
                            the load test (build 96, its README.txt)
 .github/workflows/         tests.yml: the checks, run by GitHub on every push (build 79); release-tag.yml:
@@ -157,6 +162,7 @@ START-HERE.txt, HOW-TO-UPLOAD.txt, SETUP.md, README.md, LAUNCH.md   the document
 CHANGELOG.md, RECOVERY.md  what each build changed; what to do in each case of losing something (92)
 KEYS.md, PRIVACY-PROOF.md, SECURITY-REVIEW.md   changing a key; who can see whose details; the
                            security review, item by item (build 94)
+CALLERS.md                 who may call each function, and the code that checks (build 98)
 ```
 
 ---
@@ -402,6 +408,11 @@ node tests/welcome.test.cjs              the welcome email: on joining, within i
                                          against a mail server of the test's own (build 97)
 node tests/agreement.test.cjs            the checkout agreement on each order: what is kept from what the page
                                          sends, the shop's words, written once, never stopping an order (build 97)
+node tests/callers.test.cjs              CALLERS.md: every function listed once, each check in its code, each
+                                         change caught; the functions that need a sign-in, a signature or a
+                                         key called without one, each refusing (build 98)
+node tests/status-file.test.cjs          supabase-status.sql read as a file: one statement that only reads,
+                                         every SQL file listed, each marker in its own file (build 98)
 bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Supabase: the 28 files, the
                                          hardening twice, the files made after it (build 80) twice each and the
                                          hardening again, the older files refusing, then tests/hardening.sql,
@@ -424,7 +435,8 @@ bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Su
                                          (tests/limits.sql) (build 94); and the jobs' record and the
                                          monitor's alerts (tests/monitor.sql) (build 95); and the checkout
                                          agreement and the welcome email's record (tests/agreement.sql)
-                                         (build 97)
+                                         (build 97); and supabase-status.sql after each file in turn, on a
+                                         database built file by file (tests/status-report.js) (build 98)
 bash tools/sql-tests.sh                  every psql chain above, each on a fresh database (build 79), and the
                                          till's door, the payment history and an order's progress
                                          (tests/order-progress-db.sh) (build 80), the online refunds

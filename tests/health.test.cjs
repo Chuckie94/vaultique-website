@@ -41,7 +41,7 @@ let STATE, ASKED;
 function reset() {
   STATE = {
     down: false, record: true,
-    cols: { pos_claim_id: true, auto_deliver_at: true, ship_courier: true },
+    cols: { pos_claim_id: true, auto_deliver_at: true, ship_courier: true, agreed_at: true },
     tables: { payment_events: true, refunds: true, chat_reply_push: false,
       /* build 94: the files of builds 88 to 94, the last not yet run */
       payment_webhooks: true, product_alerts: true, risk_cases: true, backup_runs: true, staff_signins: true, csp_reports: false },
@@ -167,6 +167,7 @@ const server = http.createServer((req, res) => {
   const d = r.body || {};
   is(r.code === 200 && d.status === 'working' && d.build === BUILD, 'an administrator: "working", the build', r.raw.slice(0, 200));
   is(d.database && d.database.answered === true && typeof d.database.ms === 'number', 'the database answered, and how fast');
+  is(d.node === process.version, 'build 98: the version of Node the functions run on (' + process.version + '), for an administrator only', d.node);
   const sql = {};
   (d.sql || []).forEach((f) => { sql[f.file] = f.run; });
   is(sql['supabase-hardening.sql'] === true, 'the hardening: run (its own record)');
@@ -186,8 +187,9 @@ const server = http.createServer((req, res) => {
   STATE.tables.csp_reports = true;
   r85 = await call('ADMIN-TOKEN');
   is((r85.body.sql || []).filter((f) => f.file === 'supabase-limits.sql')[0].run === true, 'and once its table is there, run');
-  is((r85.body.sql || []).map((f) => f.build).join(',') === '83,80,80,80,81,83,85,87,88,89,90,91,92,93,94,95',
-     'every file from build 80 to 95, each with its build', (r85.body.sql || []).map((f) => f.build).join(','));
+  is((r85.body.sql || []).map((f) => f.build).join(',') === '83,80,80,80,81,83,85,87,88,89,90,91,92,93,94,95,97',
+     'every file from build 80 to 97, each with its build (build 98: build 97\'s file added)', (r85.body.sql || []).map((f) => f.build).join(','));
+  is((r85.body.sql || []).filter((f) => f.file === 'supabase-agreement.sql')[0].run === true, 'build 97\'s checkout agreement: run, by the column only it makes');
   is((r85.body.sql || []).filter((f) => f.file === 'supabase-monitor.sql')[0].run === false, 'build 95\'s monitor: not run, said as such');
   const FILES = /orders|payment_events|refunds|chat_reply_push|payment_webhooks|product_alerts|risk_cases|backup_runs|staff_signins|csp_reports/;
   is(ASKED.filter((a) => FILES.test(a.path)).every((a) => /limit=0/.test(a.q)),

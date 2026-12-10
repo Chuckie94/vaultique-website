@@ -32,6 +32,12 @@
      7. Signing out: this device, the other devices, everywhere.
      8. Privacy: the newsletter, yes or no; Download my personal data, with
         the points from the platform in it.
+     9. (Build 98) The greeting: "Welcome" on a new account's first visit,
+        through a refresh and a page and back; "Welcome back" on the next
+        visit and after signing out and in again; an older account
+        "Welcome back". And on a laptop's window (1366 x 641) the whole
+        dashboard in view, in three columns, the sign-out clear of the
+        chat buttons; the lists in two columns; the text boxes styled.
    =========================================================================== */
 const http = require('http');
 const fs = require('fs');
@@ -64,15 +70,23 @@ const CATALOGUE = [piece({ name: 'Linen Dress', sku: 'LD-9', price: 1400 }), pie
 const USERS = {
   'buyer@example.com': { id: '22222222-2222-4222-8222-222222222222', email: 'buyer@example.com' },
   'other@example.com': { id: '33333333-3333-4333-8333-333333333333', email: 'other@example.com' },
+  /* Build 98: an account made a few minutes ago, with the name given at
+     sign-up in its own details, as the shop's sign-up keeps it. */
+  'new@example.com': { id: '44444444-4444-4444-8444-444444444444', email: 'new@example.com', born: 'now', name: 'Mutale Test' },
 };
 const PASSWORD = 'the-right-password-1';
 const b64url = s => Buffer.from(s).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 const TOKENS = {}, REFRESH = {};
 let seq = 0;
+/* Build 98: an account's own details (user_metadata) are kept here as
+   Supabase keeps them, so the portal's mark of a first visit (portal_since)
+   comes back on the next sign-in. The older accounts date from 1 October. */
+let META = {}, BORN_AT = '', MARKED = [];
 function userBody(u) {
-  const at = '2026-10-01T08:00:00Z';
+  const at = u.born === 'now' ? BORN_AT : '2026-10-01T08:00:00Z';
   return { id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: at, phone: '',
-    app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, identities: [], factors: [],
+    app_metadata: { provider: 'email', providers: ['email'] },
+    user_metadata: Object.assign({}, u.name ? { name: u.name } : {}, META[u.id] || {}), identities: [], factors: [],
     created_at: at, updated_at: at };
 }
 function session(u) {
@@ -125,6 +139,7 @@ function seed() {
     o({ id: 'o11', ref: 'VB-THEIRS', customer_id: USERS['other@example.com'].id, status: 'pending', total: 50, fulfilment: 'delivery', created_at: at(20) }),
   ];
   AUTH = []; PORTAL = []; REWARDS_ASKED = []; NEWS = true; PASSWORDS_SET = [];
+  META = {}; MARKED = []; BORN_AT = new Date(Date.now() - 5 * 60000).toISOString();
 }
 seed();
 
@@ -154,7 +169,14 @@ const server = http.createServer((req, res) => {
     if (p === '/web/auth/v1/user') {
       const usr = who(req);
       if (!usr) return send(401, { msg: 'invalid JWT' });
-      if (req.method === 'PUT') { PASSWORDS_SET.push({ as: usr.email, password: body.password }); AUTH.push({ grant: 'update' }); }
+      /* Build 98: an update of the account's own details is kept, and is
+         not a password change; until build 98 every update here was taken
+         for one, since the password was the only thing the portal changed. */
+      if (req.method === 'PUT' && body.data && typeof body.data === 'object') {
+        META[usr.id] = Object.assign({}, META[usr.id], body.data);
+        MARKED.push({ as: usr.email, data: body.data });
+      }
+      if (req.method === 'PUT' && body.password !== undefined) { PASSWORDS_SET.push({ as: usr.email, password: body.password }); AUTH.push({ grant: 'update' }); }
       return send(200, userBody(usr));
     }
     if (p === '/web/auth/v1/logout') { AUTH.push({ grant: 'logout', scope: u.searchParams.get('scope'), as: (who(req) || {}).email }); return send(204); }
@@ -169,7 +191,7 @@ const server = http.createServer((req, res) => {
       return send(200, []);
     }
     if (p === '/web/rest/v1/customers') {
-      if (req.method === 'GET') return send(200, usr ? [{ id: usr.id, name: 'Test Buyer', phone: '0977000001', wishlist: ['LD-9', 'SC-2'] }] : []);
+      if (req.method === 'GET') return send(200, usr ? [{ id: usr.id, name: usr.name || 'Test Buyer', phone: '0977000001', wishlist: usr.name ? [] : ['LD-9', 'SC-2'] }] : []);
       return send(usr ? 201 : 401, usr ? [{ id: usr.id }] : {});
     }
     if (p === '/web/rest/v1/customer_addresses') return send(200, []);
@@ -241,6 +263,15 @@ async function signIn(page, email) {
 }
 const pageText = (page) => page.evaluate(() => document.getElementById('accountBody').innerText.replace(/\s+/g, ' ').trim());
 const until = async (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 15000 }).catch(() => {});
+const waitFor = async (fn, ms) => {
+  const t0 = Date.now();
+  while (!fn() && Date.now() - t0 < (ms || 15000)) await new Promise(r => setTimeout(r, 50));
+  return fn();
+};
+const hello = (page) => page.evaluate(() => {
+  const h = document.querySelector('.pt-welcome'), s = document.querySelector('.pt-sub');
+  return { text: h && h.textContent, first: h && h.getAttribute('data-first'), sub: s && s.textContent };
+});
 
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -269,6 +300,7 @@ const until = async (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 
       return {
         bg: getComputedStyle(hero).backgroundColor, brand: t('.pt-brand')[0], badge: t('.pt-badge')[0],
         welcome: t('.pt-welcome')[0], sub: t('.pt-sub')[0],
+        first: (document.querySelector('.pt-welcome') || { getAttribute: () => null }).getAttribute('data-first'),
         orders: tile('pt-t-orders'), wish: tile('pt-t-wish'), points: tile('pt-t-points'),
         heads: t('.pt-h'), cards: t('.pt-card'), rows: t('.pt-row'), safe: t('.pt-li'),
         oneRow: tiles.length === 3 && tiles.every(r => Math.abs(r.top - tiles[0].top) < 1),
@@ -277,8 +309,17 @@ const until = async (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 
       };
     });
     is(d.bg === 'rgb(11, 31, 58)', 'the top is Vaultique navy (#0B1F3A)', d.bg);
-    is(d.brand === 'VAULTIQUE' && d.badge === 'Customer portal' && d.welcome === 'Welcome back' &&
-       d.sub === 'Your shopping, rewards and account at a glance.', 'VAULTIQUE, Customer portal, Welcome back and the line under it, as in the screenshots', J(d));
+    /* Changed in build 98: "Welcome back" with the customer's first name,
+       and only for an account that has been here before. This one dates
+       from 1 October, before the portal kept its own mark, so it is taken
+       as returning; and it is marked now, once. */
+    is(d.brand === 'VAULTIQUE' && d.badge === 'Customer portal' && d.welcome === 'Welcome back, Test' && d.first === 'no' &&
+       d.sub === 'Your shopping, rewards and account at a glance.',
+       'VAULTIQUE, Customer portal, "Welcome back, Test" (an account from 1 October: it has been here before) and the line under it', J(d));
+    await waitFor(() => MARKED.some(m => m.as === 'buyer@example.com'));
+    is(MARKED.filter(m => m.as === 'buyer@example.com').length === 1 &&
+       /^\d{4}-\d\d-\d\dT/.test(MARKED.filter(m => m.as === 'buyer@example.com')[0].data.portal_since || ''),
+       'and the account is marked as having seen the portal, once (portal_since, in its own details at Supabase)', J(MARKED));
     is(d.orders && d.orders.n === '10' && d.orders.l === 'Orders', 'Orders: this customer\'s ten, never another\'s', J(d.orders));
     is(d.wish && d.wish.n === '02' && d.wish.l === 'Wishlist', 'Wishlist: the two pieces saved, written 02 as in the screenshots', J(d.wish));
     is(d.points && d.points.n === '850' && d.points.l === 'Points', 'Points: 850, as the platform says', J(d.points));
@@ -496,6 +537,114 @@ const until = async (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 
     is(!!(await page.waitForSelector('.ac-danger', { timeout: 15000 }).catch(() => null)), 'Close my account has its page, as before');
 
     await ctx.close();
+
+    /* ------------------------------------------------------------------ 9 */
+    /* Build 98. The owner, 9 December: "fix the welcome back wording in
+       customer portal. The wording should be live and happen accordingly.
+       You can't say welcome back on first sign up or login. Also, fix the
+       fit especially on desktop for customer portal, it should fit the
+       screen." A 1366 x 768 laptop's browser window is about 1366 x 641. */
+    console.log('\n9. The greeting, and the dashboard on a laptop (build 98)');
+    const ctx2 = await context(browser, { width: 1366, height: 641 });
+    const tab = await ctx2.newPage(); watch(tab);
+    await signIn(tab, 'new@example.com');
+    await tab.goto(base + '/account', { waitUntil: 'networkidle' });
+    await tab.waitForSelector('.pt-hero', { timeout: 15000 });
+    const g1 = await hello(tab);
+    is(g1.text === 'Welcome, Mutale' && g1.first === 'yes' && g1.sub === 'Your account is ready: your shopping, rewards and account at a glance.',
+       'a new account, on its first visit: "Welcome, Mutale", and never "Welcome back"', J(g1));
+    await waitFor(() => MARKED.some(m => m.as === 'new@example.com'));
+    is(MARKED.some(m => m.as === 'new@example.com' && /^\d{4}-\d\d-\d\dT/.test(m.data.portal_since || '')),
+       'and the account is marked as having seen the portal', J(MARKED));
+    await tab.reload({ waitUntil: 'networkidle' });
+    await tab.waitForSelector('.pt-hero', { timeout: 15000 });
+    const g2 = await hello(tab);
+    await tab.click('.pt-row[data-page="details"]');
+    await tab.waitForSelector('.pt-back', { timeout: 15000 });
+    await tab.click('.pt-back');
+    await tab.waitForSelector('.pt-hero', { timeout: 15000 });
+    const g3 = await hello(tab);
+    is(g2.text === 'Welcome, Mutale' && g3.text === 'Welcome, Mutale' && MARKED.filter(m => m.as === 'new@example.com').length === 1,
+       'the same visit, after a refresh and after a page and back: still "Welcome", and marked only once', J({ g2, g3, MARKED }));
+
+    const tab2 = await ctx2.newPage(); watch(tab2);
+    await tab2.goto(base + '/account', { waitUntil: 'networkidle' });
+    await tab2.waitForSelector('.pt-hero', { timeout: 15000 });
+    const g4 = await hello(tab2);
+    is(g4.text === 'Welcome back, Mutale' && g4.first === 'no' && g4.sub === 'Your shopping, rewards and account at a glance.',
+       'the next visit (a new tab, the account already marked): "Welcome back, Mutale"', J(g4));
+    await tab2.close();
+
+    /* The dashboard on the laptop: measured in the first tab, at the top. */
+    const fit = await tab.evaluate(() => {
+      const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, h: b.height }; };
+      const shown = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.visibility !== 'hidden' && e.getClientRects().length > 0; };
+      return {
+        W: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, H: innerHeight,
+        header: document.querySelector('header.site').getBoundingClientRect().height,
+        gap: parseFloat(getComputedStyle(document.querySelector('.account-view')).paddingTop),
+        pt: box(document.querySelector('.pt')),
+        secs: ['.pt-sec-shop', '.pt-sec-vault', '.pt-sec-safe'].map(s => box(document.querySelector(s))),
+        out: box(document.querySelector('.pt-out')),
+        fabs: [...document.querySelectorAll('.fab, .fab-label, #chatFab, .chat-fab-label')].filter(shown).map(box),
+      };
+    });
+    const [c1, c2, c3] = fit.secs;
+    is(fit.sw <= fit.W + 1 && c1 && c2 && c3 && Math.abs(c1.t - c2.t) < 1 && Math.abs(c2.t - c3.t) < 1 && c1.r <= c2.l && c2.r <= c3.l,
+       'on a laptop: My shopping, My Vault and Security and privacy side by side, nothing off the side', J(fit));
+    is(fit.pt && fit.header + fit.gap + fit.pt.h <= fit.H,
+       'the whole dashboard in view below the header, without scrolling (in build 97 it was 1.7 screens at 1440 x 900)', J({ header: fit.header, gap: fit.gap, pt: fit.pt, H: fit.H }));
+    is(fit.out && fit.fabs.length > 0 && fit.fabs.every(f => fit.out.r <= f.l || fit.out.l >= f.r || fit.out.b <= f.t || fit.out.t >= f.b),
+       'Sign out is clear of the chat buttons that float at the bottom right', J({ out: fit.out, fabs: fit.fabs }));
+
+    await tab.goto(base + '/account/orders', { waitUntil: 'networkidle' });
+    await tab.waitForSelector('.pt-title', { timeout: 15000 });
+    const wideEmpty = await tab.evaluate(() => document.getElementById('accountBody').getBoundingClientRect().width);
+
+    /* Signing out ends the visit: signed in again in the same tab, it is
+       "Welcome back". */
+    await tab.goto(base + '/account', { waitUntil: 'networkidle' });
+    await tab.waitForSelector('.pt-out', { timeout: 15000 });
+    await tab.click('.pt-out');
+    await until(tab, () => !!document.querySelector('#accountBody input[type=password]'));
+    await signIn(tab, 'new@example.com');
+    await tab.goto(base + '/account', { waitUntil: 'networkidle' });
+    await tab.waitForSelector('.pt-hero', { timeout: 15000 });
+    const g5 = await hello(tab);
+    is(g5.text === 'Welcome back, Mutale' && g5.first === 'no',
+       'signed out and in again in the same tab: "Welcome back, Mutale"', J(g5));
+
+    /* The lists in a wider column, two to a row; the forms at the reading
+       width, with their text boxes drawn as the order form's. */
+    await signIn(tab, 'buyer@example.com');
+    await tab.goto(base + '/account/orders', { waitUntil: 'networkidle' });
+    await tab.waitForSelector('.ac-order', { timeout: 15000 });
+    const list = await tab.evaluate(() => {
+      const rows = [...document.querySelectorAll('.ac-order')].slice(0, 2).map(e => e.getBoundingClientRect());
+      return { w: document.getElementById('accountBody').getBoundingClientRect().width,
+               pair: rows.length === 2 && Math.abs(rows[0].top - rows[1].top) < 1 && rows[0].right <= rows[1].left };
+    });
+    is(list.w > 1000 && list.pair && wideEmpty > 1000, 'My orders: a wider column (1,040 pixels), the orders two to a row', J({ list, wideEmpty }));
+    await tab.goto(base + '/account/details', { waitUntil: 'networkidle' });
+    await tab.waitForSelector('#ac_pname', { timeout: 15000 });
+    const box1 = await tab.evaluate(() => {
+      const c = getComputedStyle(document.getElementById('ac_pname'));
+      return { w: document.getElementById('accountBody').getBoundingClientRect().width, pad: c.paddingLeft, radius: c.borderTopLeftRadius, size: c.fontSize };
+    });
+    is(box1.w <= 721 && box1.pad === '13px' && box1.radius === '6px' && box1.size === '14px',
+       'Personal details keeps the reading width, its text boxes styled (no longer the browser\'s bare boxes)', J(box1));
+    await tab.setViewportSize({ width: 390, height: 844 });
+    const box2 = await tab.evaluate(() => getComputedStyle(document.getElementById('ac_pname')).fontSize);
+    await tab.goto(base + '/account', { waitUntil: 'networkidle' });
+    await tab.waitForSelector('.pt-hero', { timeout: 15000 });
+    const phone = await tab.evaluate(() => {
+      const tops = ['.pt-sec-shop', '.pt-sec-vault', '.pt-sec-safe'].map(s => document.querySelector(s).getBoundingClientRect().top);
+      return { stacked: tops[0] < tops[1] && tops[1] < tops[2], fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+               rules: document.querySelectorAll('.pt-rule').length };
+    });
+    is(box2 === '16px' && phone.stacked && phone.fits && phone.rules === 2,
+       'on a phone: the boxes at 16 pixels (no zooming in when tapped), and the dashboard one group under the next, as before', J({ box2, phone }));
+    await ctx2.close();
     is(errors.length === 0, 'no script error on any page', errors.join(' | '));
   } catch (e) {
     is(false, 'the test itself broke', e && e.stack);

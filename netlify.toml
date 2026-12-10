@@ -27,6 +27,16 @@
   command = "node tools/build-site.cjs"
   publish = "dist"
 
+# Build 98: the version of Node the site is built on, written down so that
+# it changes only when this line does. 22 is the version Netlify was already
+# using (build 97's deploy log: "Now using node v22.23.5"), and the version
+# every check runs on (.github/workflows/tests.yml). Netlify keeps it up to
+# date within 22. Each deploy log names the version it ran on ("Node: v22…",
+# at the end of the build's own lines), and Admin > Infrastructure Health
+# shows the one the functions run on.
+[build.environment]
+  NODE_VERSION = "22"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
@@ -542,6 +552,14 @@
 # record. Hidden like the others.
 [[redirects]]
   from = "/supabase-agreement.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+
+# Build 98: the report of what the database has. It only reads, but it is
+# a setup file like the others, so it is hidden like them.
+[[redirects]]
+  from = "/supabase-status.sql"
   to = "/index.html"
   status = 404
   force = true

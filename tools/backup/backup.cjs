@@ -19,7 +19,10 @@
      2. CHECKED BY RESTORING IT, before it is kept: into a fresh, empty
         PostgreSQL on GitHub's machine (tools/backup/scratch-supabase.sql);
         every table of the shop must come back, with exactly the rows the
-        copy holds, and the newest order must be there.
+        copy holds, and the newest order must be there. From build 98 the
+        copy also records what pg_dump leaves out (the live-update list,
+        the picture-storage rules and pg_net: tools/backup/extras.cjs),
+        and the check puts them back and compares.
      3. Sealed with your public key (tools/backup/envelope.cjs): only your
         private key opens it.
      4. Kept in your storage account (tools/backup/s3.cjs), each file read
@@ -30,6 +33,9 @@
         thirty days. The newest copy that checked out is never let go.
      7. The run written down in the website's database (backup_runs), for
         Admin > Settings > Backups, and in GitHub's own summary of the run.
+        From build 98 it carries what the database has: the same report
+        supabase-status.sql gives in the SQL Editor (tools/backup/status.cjs),
+        asked of the live database, for Admin > Infrastructure Health.
 
    Nothing here writes to the shop's database except that one line; a
    restore is never automatic (RECOVERY.md).
@@ -41,6 +47,8 @@ const path = require('path');
 const E = require('./envelope.cjs');
 const S3 = require('./s3.cjs');
 const PG = require('./pgtools.cjs');
+const X = require('./extras.cjs');
+const ST = require('./status.cjs');
 
 const SCRATCH_DB = 'vq_restore_check';
 const KEEP_ALL_HOURS = 48;
@@ -85,6 +93,9 @@ const AUTH_SKIP = ['sessions', 'refresh_tokens', 'audit_log_entries', 'flow_stat
 
 async function makeCopy(conn, prefix) {
   const live = await PG.sqlJson(LIVE_SQL, conn, prefix);
+  /* BUILD 98: what pg_dump of the schema leaves out, recorded with the
+     copy's counts (tools/backup/extras.cjs). Only read. */
+  live.extras = await PG.sqlJson(X.RECORD_SQL, conn, prefix);
   const pub = await PG.must('pg_dump', ['--format=custom', '--no-owner', '--schema=public', '--exclude-table-data=public.rate_events'],
                             { conn, prefix }, 'Copying the shop\'s tables');
   const auth = await PG.must('pg_dump', ['--format=custom', '--no-owner', '--data-only', '--schema=auth']
@@ -136,7 +147,26 @@ async function checkCopy(copy, scratch, prefix, scaffoldSql) {
       const newest = await PG.sqlJson('select to_json(max(created_at)) from public.orders', db, prefix);
       if (!newest || new Date(newest) < new Date(copy.live.newestOrder)) problems.push('the newest order is missing from the copy');
     }
-    return { ok: problems.length === 0, problems, tables: restored.length, rows,
+    /* BUILD 98: the live-update list, the picture-storage rules and
+       pg_net, put back as a real restore puts them back, and compared
+       with what the copy recorded. A copy from before build 98 carries
+       no record: said in the notes, not a failure. */
+    const notes = [];
+    let kept = { realtime: 0, rules: 0, pgNet: false, old: true };
+    const putBack = X.sql(copy.live.extras);
+    if (putBack) {
+      const r2 = await PG.run('psql', ['-X', '-q', '-f', '-'], { conn: db, prefix, input: putBack });
+      X.errorsOf(r2.stderr).forEach((l) => problems.push('putting back what the tables do not carry: ' + l));
+      const after = await PG.sqlJson(X.RECORD_SQL, db, prefix);
+      const cmp = X.compare(copy.live.extras, after, 'check');
+      cmp.problems.forEach((x) => problems.push(x));
+      cmp.notes.forEach((x) => notes.push(x));
+      kept = { realtime: cmp.realtime, rules: cmp.rules, pgNet: cmp.pgNet, old: false };
+    } else {
+      notes.push(X.OLD_COPY);
+    }
+    const checkServer = await PG.sqlJson("select to_json(current_setting('server_version'))", db, prefix).catch(() => null);
+    return { ok: problems.length === 0, problems, notes, kept, checkServer, tables: restored.length, rows,
              counts: { public: inCopy.counts, auth: inAuth.counts, storage: inStorage.counts },
              logins: (inAuth.counts['auth.users'] || 0), files: (inStorage.counts['storage.objects'] || 0) };
   } finally {
@@ -231,6 +261,20 @@ async function record(cfg, run) {
     return res.ok;
   } catch (e) { return false; }
 }
+/* BUILD 98: which PostgreSQL the copy was made and checked with: Supabase's,
+   the tools' (pg_dump) and the check database's. In GitHub's summary of
+   each run and in Admin > Settings > Backups. */
+async function versions(prefix, live, check) {
+  const tools = await PG.run('pg_dump', ['--version'], { prefix });
+  const m = /(\d+(?:\.\d+)*)/.exec(String(tools.stdout || ''));
+  return { live: (live && live.server) || null, tools: m ? m[1] : null, check: (check && check.checkServer) || null };
+}
+function keptLine(k) {
+  if (!k) return 'not checked';
+  if (k.old) return 'not in this copy (made before build 98)';
+  return k.realtime + ' live-update tables, ' + k.rules + ' picture-storage rules, pg_net ' + (k.pgNet ? 'put back' : 'recorded');
+}
+
 function summary(lines) {
   const f = process.env.GITHUB_STEP_SUMMARY;
   if (f) { try { fs.appendFileSync(f, lines.join('\n') + '\n'); } catch (e) { /* only a summary */ } }
@@ -260,6 +304,12 @@ async function copyRun(cfg, opts) {
     run.checked = check.ok;
     run.tables = check.tables; run.rows = check.rows; run.logins = check.logins;
     run.problems = check.problems.slice(0, 20);
+    run.detail.kept = check.kept;
+    if (check.notes.length) run.detail.notes = check.notes.slice(0, 10);
+    run.detail.postgres = await versions(cfg.prefix, copy.live, check);
+    // Build 98: what the database has (supabase-status.sql, tools/backup/status.cjs),
+    // asked of the live database with each copy, for Admin > Infrastructure Health.
+    run.detail.status = await ST.ofDatabase(conn, cfg.prefix);
 
     // 3 and 4: sealed, kept, read back.
     const made = now.toISOString();
@@ -312,11 +362,23 @@ async function copyRun(cfg, opts) {
            run.ok ? '**Kept and checked by restoring it.**' : '**NOT DONE, or not checked: see below.**',
            '', '| | |', '|---|---|',
            '| Tables, rows | ' + run.tables + ', ' + run.rows + ' |', '| Logins | ' + run.logins + ' |',
+           '| Not in the tables, put back and compared | ' + keptLine(run.detail.kept) + ' |',
+           '| PostgreSQL | ' + pgLine(run.detail.postgres) + ' |',
+           '| What the database has (supabase-status.sql) | ' + ST.line(run.detail.status) + ' |',
            '| Size, sealed | ' + Math.round(run.size_bytes / 1024) + ' KB |',
            '| Pictures | ' + run.pictures_new + ' new of ' + run.pictures_total + ' |',
            '| Copies kept | ' + run.copies_kept + ' |', '| Seconds | ' + run.seconds + ' |']
-          .concat(run.problems.length ? ['', 'Problems:'].concat(run.problems.map((p) => '- ' + p)) : []));
+          .concat(run.problems.length ? ['', 'Problems:'].concat(run.problems.map((p) => '- ' + p)) : [])
+          .concat(run.detail.notes ? ['', 'Notes:'].concat(run.detail.notes.map((p) => '- ' + p)) : [])
+          .concat(run.detail.status && run.detail.status.lines && run.detail.status.lines.length
+            ? ['', 'Not present in the database (supabase-status.sql; each line says what to run):']
+                .concat(run.detail.status.lines.map((l) => '- ' + l.area + ': ' + l.status + '. ' + l.todo))
+            : []));
   return run;
+}
+function pgLine(v) {
+  if (!v) return '?';
+  return 'Supabase ' + (v.live || '?') + ', tools ' + (v.tools || '?') + ', check ' + (v.check || '?');
 }
 
 /* ---------------------------------------------------------------- the drill run */
@@ -353,6 +415,9 @@ async function drillRun(cfg, opts) {
     const check = await checkCopy({ dumps, live: (counts && counts.live) || {} }, PG.connFromUrl(cfg.scratchUrl), cfg.prefix, scaffold);
     run.checked = check.ok; run.tables = check.tables; run.rows = check.rows; run.logins = check.logins;
     run.problems = check.problems.slice(0, 20);
+    run.detail.kept = check.kept;
+    if (check.notes.length) run.detail.notes = check.notes.slice(0, 10);
+    run.detail.postgres = await versions(cfg.prefix, (counts && counts.live) || {}, check);
     if (counts && counts.counts) {
       Object.keys(counts.counts.public || {}).forEach((t) => {
         if (check.counts.public[t] !== counts.counts.public[t]) run.problems.push(t + ': ' + counts.counts.public[t] + ' rows when kept, ' + check.counts.public[t] + ' now');
@@ -367,8 +432,11 @@ async function drillRun(cfg, opts) {
   await record(cfg, run);
   summary(['### Backup drill: the copy of ' + (run.copy_id || '?'),
            run.ok ? '**Opened with your key and restored: every table and row as kept.**' : '**THE DRILL DID NOT PASS: see below.**',
-           '', 'Tables ' + run.tables + ', rows ' + run.rows + ', logins ' + run.logins + ', ' + run.seconds + ' seconds.']
-          .concat(run.problems.length ? ['', 'Problems:'].concat(run.problems.map((p) => '- ' + p)) : []));
+           '', 'Tables ' + run.tables + ', rows ' + run.rows + ', logins ' + run.logins + ', ' + run.seconds + ' seconds.',
+          ].concat(run.detail.kept ? ['Not in the tables, put back and compared: ' + keptLine(run.detail.kept) + '.',
+                                      'PostgreSQL: ' + pgLine(run.detail.postgres) + '.'] : [])
+          .concat(run.problems.length ? ['', 'Problems:'].concat(run.problems.map((p) => '- ' + p)) : [])
+          .concat(run.detail.notes ? ['', 'Notes:'].concat(run.detail.notes.map((p) => '- ' + p)) : []));
   return run;
 }
 

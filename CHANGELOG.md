@@ -8,6 +8,77 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 98 · 1.68.0 · the review's fixes, and the portal's greeting and fit
+
+- **The portal's greeting** (`assets/account.js`): "Welcome back" only to
+  an account that has been to the portal before; "Welcome" for the whole
+  of the first visit (the tab remembers it, `sessionStorage`
+  `vbp_portal_first_<id>`, forgotten on signing out), with the line "Your
+  account is ready: …". The account keeps the time of its first visit in
+  its Supabase details (`user_metadata.portal_since`, set once through
+  `auth.updateUser`), so devices agree. An account without it that was
+  confirmed (or made) more than a day ago has signed in before, and is
+  greeted as returning. The first name from the profile or the name given
+  at sign-up, left out past 24 characters. The data download includes
+  `first_portal_visit_at` (`account-portal.js`).
+- **The portal on a computer** (`assets/styles.css`, "BUILD 98"): from
+  1,024 pixels the dashboard is 1,240 pixels wide, the figures beside the
+  greeting and the three groups side by side (`ac-dash`, `pt-cols`); the
+  list pages 1,040 with the list in two columns (`ac-wide`); the forms as
+  before. The gap under the header 20 pixels instead of 118. The account
+  pages' text boxes drawn as the order form's, through `:where()`, 16
+  pixels on a phone.
+- **A restore brings back everything** (`tools/backup/extras.cjs`, new):
+  each copy records, with a query that only reads, the tables in
+  Supabase's live-update list (`supabase_realtime`), the picture-storage
+  rules (the policies on `storage.objects` and `storage.buckets`) and the
+  extensions, pg_net among them. The restore check and
+  the drill put them back and compare (`restore.cjs`, step 4; pg_net
+  recorded only, since plain PostgreSQL cannot load it); a copy made before
+  98 says it carries none and names `supabase-status.sql`. `backup.cjs`
+  writes the three and the PostgreSQL versions (Supabase's, the tools',
+  the check's) into GitHub's run summary and the copy's record; Admin ›
+  Settings › Backups shows them.
+- **`supabase-status.sql`** (new; it only reads): each of the 46 SQL files
+  present, MISSING or PART MISSING by 129 markers, the newest per file;
+  four files contained in an earlier one; under *After a restore* the six
+  live-update tables, nine storage rules and pg_net, each with the
+  statement that puts it back. Hidden from visitors (`netlify.toml`).
+  `tools/backup/status.cjs` asks it with each backup copy; Admin ›
+  Infrastructure Health shows the newest copy's answer. `health.js`'s
+  list of SQL files gains build 97's `supabase-agreement.sql`.
+- **Who may call each function** (`CALLERS.md`, `tools/callers.cjs`, new):
+  the 39 functions, eight kinds of caller, the code that checks each.
+  `build-site.cjs` step 11 stops the deploy for a function not listed or
+  listed twice, a listed check missing from its code, a schedule not as
+  listed, or a write in a function listed as writing nothing; the log
+  says "Who may call each function: all 39 check their callers as
+  CALLERS.md lists."
+- **Node** (`netlify.toml`): `[build.environment] NODE_VERSION = "22"`,
+  the version Netlify was already using (build 97's deploy log, v22.23.5).
+  The deploy log says "Node: v22.… (NODE_VERSION = 22)"; `/api/health`
+  gives administrators `node`, and Infrastructure Health shows *Node, for
+  the functions*, in red below 18.
+- **Measured, nothing changed**: the shop on a slowed phone, and the places
+  function's first answer (WEBSITE-98-REVIEW-FIXES.md, section 8). On slow
+  4G, photos are 97% of a first visit, 72% less at card size (step Z); the
+  hero photo waits behind the product photos on a first visit; a fresh
+  start of `places` costs about 0.1 s.
+- Tests: `callers.test.cjs` (60, critical), `status-file.test.cjs` (30),
+  `status-report.js` (43, `tools/db-check.sh` step 12); more in
+  `backup-cycle.js` (four drills), `health.test.cjs`,
+  `build-site.test.cjs`, `infra-health.browser.cjs`,
+  `backups-admin.browser.cjs`, `account-portal.test.cjs` and
+  `portal.browser.cjs`; changed checks
+  named in WEBSITE-98-REVIEW-FIXES.md, section 12. No SQL file to run.
+- **Two test mistakes mended** (the website was right both times): the
+  dates in `infra-health.browser.cjs` and `order-progress.browser.cjs`
+  allow "Sept", as British English writes September. Infrastructure
+  Health's check of a drill 100 days old, there since build 95, fails on
+  every run from 10 December to 8 January, GitHub's included.
+  `password-reset.browser.cjs` allows the first-visit save that follows a
+  reset link's new password.
+
 ## Build 97 · 1.67.0 · the welcome email, and the checkout agreement
 
 - **Why the welcome was not going**: until 97 only Admin › Subscribers'

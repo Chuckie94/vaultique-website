@@ -41,6 +41,15 @@ create table if not exists auth.mfa_factors (id uuid primary key default gen_ran
 create table if not exists storage.buckets (id text primary key, name text, public boolean);
 create table if not exists storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text,
                                             owner uuid, metadata jsonb, created_at timestamptz, updated_at timestamptz);
+-- Build 98: Supabase's own helpers that a picture-storage rule may call, so
+-- the check can put the rules back as a real restore does
+-- (tools/backup/extras.cjs).
+create or replace function storage.foldername(name text) returns text[] language sql immutable
+  as $f$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $f$;
+create or replace function storage.filename(name text) returns text language sql immutable
+  as $f$ select (string_to_array(name, '/'))[array_length(string_to_array(name, '/'), 1)] $f$;
+create or replace function storage.extension(name text) returns text language sql immutable
+  as $f$ select reverse(split_part(reverse((string_to_array(name, '/'))[array_length(string_to_array(name, '/'), 1)]), '.', 1)) $f$;
 
 do $p$ begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

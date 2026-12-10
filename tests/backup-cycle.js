@@ -15,6 +15,11 @@
      - a copy that does not restore is said to be so; a copy changed in the
        storage account, or opened with another key, is refused
      - old copies let go as planned, the newest good one never
+     - (build 98) what pg_dump of the schema leaves out: the live-update
+       list (supabase_realtime), the picture-storage rules (the policies on
+       storage.objects) and pg_net, recorded with each copy, put back by the
+       check, the drill and a real restore, and compared; a copy from before
+       build 98 said to be so, with what to run
 
    Needs: BACKUP_TEST_DB, the database to copy (default: db-check's, as
    postgres with the round trip's password), and BACKUP_TEST_SCRATCH, a server
@@ -28,6 +33,7 @@ const B = require('../tools/backup/backup.cjs');
 const E = require('../tools/backup/envelope.cjs');
 const S3 = require('../tools/backup/s3.cjs');
 const PG = require('../tools/backup/pgtools.cjs');
+const X = require('../tools/backup/extras.cjs');
 const { startS3, startStorage } = require('./backup-standins.js');
 
 let checks = 0, failures = 0;
@@ -44,7 +50,11 @@ const SCRATCH = process.env.BACKUP_TEST_SCRATCH || 'postgresql://postgres:roundt
     process.exit(0);
   }
   const live = await PG.sqlJson(`select json_build_object('tables', (select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'),
-                                   'users', (select count(*) from auth.users), 'orders', (select count(*) from public.orders))`, conn);
+                                   'users', (select count(*) from auth.users), 'orders', (select count(*) from public.orders),
+                                   'server', current_setting('server_version'))`, conn);
+  const extras = await PG.sqlJson(X.RECORD_SQL, conn);
+  const liveRt = extras.realtime.filter((t) => /^public\./.test(t));
+  const liveRules = extras.storagePolicies.map((p) => p.name).sort();
   const s3 = await startS3();
   const pics = await startStorage({ buckets: {
     'product-images': { 'silk-scarf.jpg': { data: crypto.randomBytes(3000), type: 'image/jpeg', at: '2026-11-20T10:00:00Z' } },
@@ -75,6 +85,24 @@ const SCRATCH = process.env.BACKUP_TEST_SCRATCH || 'postgresql://postgres:roundt
     is(run.pictures_new === 2 && run.pictures_total === 2, 'the pictures: both copied, sealed', J(run.detail.pictures));
     is(pics.st.runs && pics.st.runs.length === 1 && pics.st.runs[0].kind === 'copy' && pics.st.runs[0].ok === true,
        'the run is written down for Admin > Settings > Backups', J(pics.st.runs));
+    /* BUILD 98 */
+    is(liveRt.length === 6 && liveRules.length === 9 && !!extras.extensionsAt.pg_net,
+       'this database has what pg_dump of the schema leaves out: 6 live-update tables, 9 picture-storage rules, pg_net',
+       J({ liveRt, liveRules, ext: extras.extensionsAt }));
+    is(run.detail.kept && run.detail.kept.old === false && run.detail.kept.realtime === liveRt.length &&
+       run.detail.kept.rules === liveRules.length && run.detail.kept.pgNet === true,
+       'BUILD 98: the copy records them, and the check puts all three back and compares them', J(run.detail.kept));
+    is(run.detail.postgres && /^\d+/.test(run.detail.postgres.tools || '') && /^\d+/.test(run.detail.postgres.check || '') &&
+       run.detail.postgres.live === live.server,
+       'BUILD 98: which PostgreSQL made and checked the copy is written down (Supabase\'s, the tools\', the check\'s)',
+       J(run.detail.postgres));
+    const st = run.detail.status || {};
+    is(st.files === 45 && st.present === 45 && st.missing === 0 && st.partial === 0 && Array.isArray(st.lines) && st.lines.length === 0 &&
+       st.realtime && st.realtime.join() === '6,6' && st.rules && st.rules.join() === '9,9' && st.pgNet === 'present',
+       'BUILD 98: what the database has (supabase-status.sql), asked of the live database with the copy and kept with the run: all 45 present',
+       J(st));
+    const kept98 = (pics.st.runs && pics.st.runs[0] && pics.st.runs[0].detail) || {};
+    is(kept98.status && kept98.status.present === 45, 'BUILD 98: and written down with the run, for Admin > Infrastructure Health', J(kept98.status));
     console.log('     (the copy took ' + Math.round((Date.now() - t0) / 1000) + ' s here)');
 
     run = await B.copyRun(cfg, { now: new Date('2026-11-27T02:17:00Z') });
@@ -89,6 +117,8 @@ const SCRATCH = process.env.BACKUP_TEST_SCRATCH || 'postgresql://postgres:roundt
     drill = await B.drillRun(Object.assign({}, cfg, { privateKey: keys.privatePem }));
     is(drill.ok && drill.copy_id === '2026-11-27T0317Z' && drill.tables === live.tables && drill.logins === live.users,
        'opened and restored: every table, row and login as kept', J([drill.problems, drill.tables]));
+    is(drill.detail.kept && drill.detail.kept.realtime === liveRt.length && drill.detail.kept.rules === liveRules.length && drill.detail.kept.pgNet === true,
+       'BUILD 98: and the live-update list, the picture-storage rules and pg_net, put back from the copy and compared', J(drill.detail.kept));
     const other = E.makeKeyPair(3072);
     drill = await B.drillRun(Object.assign({}, cfg, { privateKey: other.privatePem }));
     is(!drill.ok && /sealed for another key/.test(drill.problems.join(' ')), 'another key: refused, saying which key the copy needs', J(drill.problems));
@@ -130,11 +160,44 @@ const SCRATCH = process.env.BACKUP_TEST_SCRATCH || 'postgresql://postgres:roundt
        'with its rules: row security on, the sealed record still frozen', J(after));
     const verified = await PG.sqlJson('select public.audit_verify(100000)', newDb).catch(() => null);
     is(verified && verified.ok === true, 'and the sealed record, restored, still checks out entry by entry', J(verified));
+    /* BUILD 98: before build 98 these three did not come back. */
+    const brought = await PG.sqlJson(X.RECORD_SQL, newDb);
+    const step4 = done.steps.find((x) => /live-update list/.test(x.step)) || {};
+    is(step4.ok && !step4.todo && J(brought.realtime.filter((t) => /^public\./.test(t))) === J(liveRt) &&
+       J(brought.storagePolicies.map((x) => x.name).sort()) === J(liveRules) && !!brought.extensionsAt.pg_net,
+       'BUILD 98: the new project has the live-update list (' + liveRt.length + ' tables), the picture-storage rules (' + liveRules.length + ') and pg_net back',
+       J({ step4, rt: brought.realtime, rules: brought.storagePolicies.length, ext: brought.extensionsAt }));
+    const again = await PG.run('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '-'], { conn: newDb, input: X.sql(extras) });
+    const twice = await PG.sqlJson(X.RECORD_SQL, newDb);
+    is(again.code === 0 && twice.realtime.length === brought.realtime.length && twice.storagePolicies.length === brought.storagePolicies.length,
+       'BUILD 98: putting them back a second time changes nothing and fails on nothing', again.stderr.slice(0, 300));
     const pics2 = await R.openPictures(store, keys.privatePem, path.join(dir, 'pictures'));
     const back = fs0.readFileSync(path.join(dir, 'pictures', 'chat-photos', 'c-1', 'c-aa11.jpg'));
     is(pics2.files === 3 && back.equals(pics.st.buckets['chat-photos']['c-1/c-aa11.jpg'].data),
        'the pictures opened, each exactly as it was, in its own folder', J(pics2));
     await PG.run('psql', ['-X', '-q', '-c', 'drop database if exists vq_new_project'], { conn: admin });
+
+    /* BUILD 98: a copy made before build 98 has no record of the three. Its
+       restore still works, and says what is left to do. */
+    const oldDir = path.join(dir, 'old-copy');
+    fs0.mkdirSync(oldDir);
+    for (const f of ['public.dump', 'auth.dump', 'storage.dump']) fs0.copyFileSync(path.join(dir, 'copy', f), path.join(oldDir, f));
+    const cj = JSON.parse(fs0.readFileSync(path.join(dir, 'copy', 'counts.json')).toString());
+    delete cj.live.extras;
+    fs0.writeFileSync(path.join(oldDir, 'counts.json'), J(cj));
+    await PG.must('psql', ['-X', '-q', '-c', 'drop database if exists vq_old_copy'], { conn: admin });
+    await PG.must('psql', ['-X', '-q', '-c', 'create database vq_old_copy'], { conn: admin });
+    const oldDb = PG.withDb(target, 'vq_old_copy');
+    await PG.must('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '-'],
+                  { conn: oldDb, input: fs0.readFileSync(path.join(__dirname, 'supabase-standin', 'supabase-standin.sql')) }, 'The new project (stand-in)');
+    const oldDone = await R.restoreInto(oldDir, SCRATCH.replace(/\/[^/?]*(\?.*)?$/, '/vq_old_copy'), cfg.prefix);
+    const oldStep = oldDone.steps.find((x) => /live-update list/.test(x.step)) || {};
+    const oldBrought = await PG.sqlJson(X.RECORD_SQL, oldDb);
+    is(oldDone.ok && /before build 98/.test(oldStep.todo || '') && /supabase-status\.sql/.test(oldStep.todo || '') &&
+       oldBrought.realtime.length === 0 && oldBrought.storagePolicies.length === 0,
+       'DRILL: a copy from before build 98: restored, with no live-update list and no picture-storage rules, as before, and a step to do that names supabase-status.sql',
+       J({ oldStep, rt: oldBrought.realtime.length, rules: oldBrought.storagePolicies.length }));
+    await PG.run('psql', ['-X', '-q', '-c', 'drop database if exists vq_old_copy'], { conn: admin });
     fs0.rmSync(dir, { recursive: true, force: true });
 
     console.log('\nA copy that does not restore is said to be so');
@@ -163,6 +226,31 @@ const SCRATCH = process.env.BACKUP_TEST_SCRATCH || 'postgresql://postgres:roundt
     const quiet = await B.checkCopy(copy, PG.connFromUrl(SCRATCH), cfg.prefix, dropping);
     is(!quiet.ok && quiet.problems.some((p) => /public\.orders: the copy holds \d+ rows, \d+ came back/.test(p)),
        'DRILL: rows that do not come back are caught by counting them, even when the restore itself reports nothing', J(quiet.problems.slice(0, 2)));
+
+    /* BUILD 98: each of the three, missing after the restore, is caught. */
+    const withRecord = (change) => ({ dumps: copy.dumps, live: Object.assign({}, copy.live, { extras: change(JSON.parse(J(copy.live.extras))) }) });
+    let c98 = await B.checkCopy(withRecord((e) => { e.realtime.push('public.no_such_table'); return e; }), PG.connFromUrl(SCRATCH), cfg.prefix, scaffold);
+    is(!c98.ok && c98.problems.some((p) => /the live-update list: public\.no_such_table did not come back/.test(p)),
+       'DRILL: a table of the live-update list that does not come back is caught', J(c98.problems.slice(0, 3)));
+    c98 = await B.checkCopy(withRecord((e) => { e.storagePolicies[0].check = 'public.no_such_function()'; return e; }), PG.connFromUrl(SCRATCH), cfg.prefix, scaffold);
+    is(!c98.ok && c98.problems.some((p) => /the picture-storage rules: \S+ did not come back/.test(p)),
+       'DRILL: a picture-storage rule that cannot be put back is caught, with the database\'s reason', J(c98.problems.slice(0, 3)));
+    const noNet = scaffold + `
+      create schema if not exists drillx;
+      create or replace function drillx.no_pg_net() returns event_trigger language plpgsql as $f$
+      begin
+        if exists (select 1 from pg_event_trigger_ddl_commands() where command_tag = 'CREATE EXTENSION' and object_identity = 'pg_net') then
+          raise exception 'pg_net refused by the drill';
+        end if;
+      end $f$;
+      drop event trigger if exists vq_drill_no_pg_net;
+      create event trigger vq_drill_no_pg_net on ddl_command_end execute function drillx.no_pg_net();`;
+    c98 = await B.checkCopy(copy, PG.connFromUrl(SCRATCH), cfg.prefix, noNet);
+    is(!c98.ok && c98.problems.some((p) => /pg_net did not come back/.test(p)),
+       'DRILL: pg_net that does not come back, where the database could load it, is caught', J(c98.problems.slice(0, 3)));
+    c98 = await B.checkCopy({ dumps: copy.dumps, live: Object.assign({}, copy.live, { extras: undefined }) }, PG.connFromUrl(SCRATCH), cfg.prefix, scaffold);
+    is(c98.ok && c98.kept.old === true && c98.notes.some((n) => /before build 98/.test(n)),
+       'a copy from before build 98 still checks out, with a note that it does not carry the three', J({ notes: c98.notes, problems: c98.problems }));
 
     s3.st.corrupt = true;
     run = await B.copyRun(cfg, { now: new Date('2026-11-27T03:47:00Z') });

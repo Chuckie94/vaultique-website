@@ -100,12 +100,20 @@
 
   function readUser(u) {
     if (!u) return null;
+    var meta = (u.user_metadata && typeof u.user_metadata === 'object') ? u.user_metadata : {};
     return {
       id: u.id,
       email: u.email || '',
       /* Supabase spells this differently between versions; both are read
          so a confirmed customer is never told to confirm again. */
-      emailConfirmed: !!(u.email_confirmed_at || u.confirmed_at)
+      emailConfirmed: !!(u.email_confirmed_at || u.confirmed_at),
+      /* BUILD 98 · for the greeting (greeting(), below): when the account
+         was made and confirmed, when it first came to the portal, and the
+         name given at sign-up. */
+      createdAt: String(u.created_at || ''),
+      confirmedAt: String(u.email_confirmed_at || u.confirmed_at || ''),
+      portalSince: typeof meta.portal_since === 'string' ? meta.portal_since : '',
+      metaName: typeof meta.name === 'string' ? meta.name : ''
     };
   }
 
@@ -163,6 +171,7 @@
           var was = api.user && api.user.id;
           api.user = readUser(session && session.user);
           api.token = (session && session.access_token) || null;
+          if (was && !api.user) forgetFirstVisit(was);
           if ((api.user && api.user.id) === was) { tell(); return; }
           loadProfile().then(tell);
         });
@@ -301,6 +310,7 @@
     var how = (scope === 'global' || scope === 'others') ? scope : 'local';
     return Promise.resolve(sb.auth.signOut({ scope: how })).then(function (r) {
       if (how !== 'others') {
+        forgetFirstVisit(api.user && api.user.id);
         api.user = null; api.profile = null; api.addresses = []; api.token = null;
         tell();
       }
@@ -1091,6 +1101,10 @@
     if (soft && key === drawn && host.firstChild) return;
     drawn = key;
     host.innerHTML = '';
+    /* BUILD 98 · how wide the page may be on a computer: the dashboard
+       the width of the site, a list (orders, refunds) a little less, and
+       everything else the reading width it always had (styles.css). */
+    if (host.classList) host.classList.remove('ac-dash', 'ac-wide');
     if (!enabled()) {
       host.appendChild(el('p', 'ac-none', 'Accounts are not available at the moment.'));
       return;
@@ -1495,15 +1509,91 @@
   }
   function two(n) { n = Math.max(0, Math.round(Number(n) || 0)); return n < 10 ? '0' + n : String(n); }
 
+  /* ---- BUILD 98 · the greeting ------------------------------------------
+     The owner, 9 December 2026: "You can't say welcome back on first sign
+     up or login. The wording should be live and happen accordingly."
+
+     Until build 98 the dashboard said "Welcome back" to everybody, the
+     customer who had just made their account included. Now:
+
+       * "Welcome back" only to an account that has been here before. The
+         account itself carries the time of its first visit to the portal
+         (portal_since, in its Supabase details), so a phone and a laptop
+         agree, and a second customer on the same phone is not greeted
+         with the first one's history.
+       * "Welcome" for the whole of the first visit: this tab remembers it
+         was the first, so the greeting does not change its mind on a
+         refresh, or on coming back to the dashboard from My orders.
+       * With the customer's first name when the shop knows it.
+
+     Accounts made before build 98 carry no time yet. One confirmed more
+     than a day ago has signed in before (confirming the email signs a
+     customer in, and an account that needs no confirming is signed in when
+     it is made), so it is greeted as returning, and given its time now. */
+  var FIRST_VISIT_KEY = 'vbp_portal_first_';
+  var firstHere = {};
+  var timeAsked = {};
+  function firstVisit(uid, mark) {
+    if (mark) firstHere[uid] = true;
+    try {
+      if (mark) sessionStorage.setItem(FIRST_VISIT_KEY + uid, '1');
+      else if (sessionStorage.getItem(FIRST_VISIT_KEY + uid) === '1') return true;
+    } catch (e) { /* a private window: this page's own memory only */ }
+    return !!firstHere[uid];
+  }
+  /* Signed out: the first visit is over. Signing in again in the same tab
+     is coming back. */
+  function forgetFirstVisit(uid) {
+    if (!uid) return;
+    delete firstHere[uid];
+    try { sessionStorage.removeItem(FIRST_VISIT_KEY + uid); } catch (e) {}
+  }
+  /* Kept on the account (user_metadata), once. The answer changes nothing
+     on this page: the greeting was decided before it was asked. */
+  function keepPortalSince(uid) {
+    if (!sb || !sb.auth || typeof sb.auth.updateUser !== 'function' || timeAsked[uid]) return;
+    timeAsked[uid] = true;
+    try {
+      Promise.resolve(sb.auth.updateUser({ data: { portal_since: new Date().toISOString() } }))
+        .then(function () {}, function () {});
+    } catch (e) {}
+  }
+  function firstName() {
+    var n = String((api.profile && api.profile.name) || (api.user && api.user.metaName) || '').trim();
+    var f = n.split(/\s+/)[0] || '';
+    return f.length > 24 ? '' : f;
+  }
+  var A_DAY = 86400000;
+  function greeting() {
+    var u = api.user || {};
+    var seen = !!u.portalSince;
+    var before = false;
+    if (!seen) {
+      var since = Date.parse(u.confirmedAt || u.createdAt || '');
+      before = !!since && Date.now() - since > A_DAY;
+    }
+    var first = (!seen && !before) || firstVisit(u.id);
+    if (!seen && !before) firstVisit(u.id, true);
+    if (!seen) keepPortalSince(u.id);
+    var name = firstName();
+    return { first: first, text: (first ? 'Welcome' : 'Welcome back') + (name ? ', ' + name : '') };
+  }
+
   function drawDashboard(host) {
+    if (host.classList) host.classList.add('ac-dash');
     var box = el('div', 'pt');
     var hero = el('div', 'pt-hero');
     var top = el('div', 'pt-top');
     top.appendChild(el('span', 'pt-brand', brandWord()));
     top.appendChild(el('span', 'pt-badge', 'Customer portal'));
     hero.appendChild(top);
-    hero.appendChild(el('h1', 'pt-welcome', 'Welcome back'));
-    hero.appendChild(el('p', 'pt-sub', 'Your shopping, rewards and account at a glance.'));
+    var hello = greeting();
+    var h1 = el('h1', 'pt-welcome', hello.text);
+    h1.setAttribute('data-first', hello.first ? 'yes' : 'no');
+    hero.appendChild(h1);
+    hero.appendChild(el('p', 'pt-sub', hello.first
+      ? 'Your account is ready: your shopping, rewards and account at a glance.'
+      : 'Your shopping, rewards and account at a glance.'));
 
     /* The three figures, each the customer's own and each from where it
        lives: the orders from the shop's records, the wishlist from this
@@ -1558,15 +1648,25 @@
         'Check your inbox for the link we sent to ' + api.user.email + '.'));
     }
 
+    /* BUILD 98 · the three groups each in a section of their own, and the
+       sections and the foot in one block (pt-cols). On a phone that block
+       is drawn exactly as before, one group under the next; on a computer
+       it is three columns, so the dashboard fits the screen (styles.css,
+       "the portal on a computer"). */
+    var cols = el('div', 'pt-cols');
+    body.appendChild(cols);
     var groups = 0;
-    function group(title) {
-      if (groups++) body.appendChild(el('hr', 'pt-rule'));
-      body.appendChild(el('h2', 'pt-h', title));
+    function group(title, kind) {
+      if (groups++) cols.appendChild(el('hr', 'pt-rule'));
+      var sec = el('section', 'pt-sec pt-sec-' + kind);
+      sec.appendChild(el('h2', 'pt-h', title));
+      cols.appendChild(sec);
+      return sec;
     }
 
     var shopping = SHOPPING.filter(function (x) { return x.on(); });
     if (shopping.length) {
-      group('My shopping');
+      var secShop = group('My shopping', 'shop');
       var grid = el('div', 'pt-grid');
       shopping.forEach(function (x) {
         var a = x.shop ? el('a', 'pt-card') : pageLink('pt-card', x.sec);
@@ -1583,12 +1683,12 @@
         a.appendChild(el('span', 'pt-s', x.s));
         grid.appendChild(a);
       });
-      body.appendChild(grid);
+      secShop.appendChild(grid);
     }
 
     var mine = MINE.filter(function (x) { return x.on(); });
     /* The owner, 21 November: "Where it's written My Vaultique, write My Vault". */
-    group('My Vault');
+    var secVault = group('My Vault', 'vault');
     var rows = el('div', 'pt-rows');
     mine.forEach(function (x) {
       var a = pageLink('pt-row', x.sec);
@@ -1597,9 +1697,9 @@
       a.appendChild(el('span', 'pt-t', x.t));
       rows.appendChild(a);
     });
-    body.appendChild(rows);
+    secVault.appendChild(rows);
 
-    group('Security and privacy');
+    var secSafe = group('Security and privacy', 'safe');
     var ul = el('ul', 'pt-list');
     SAFE.filter(function (x) { return x.on(); }).forEach(function (x) {
       var li = el('li');
@@ -1609,10 +1709,14 @@
       li.appendChild(a);
       ul.appendChild(li);
     });
-    body.appendChild(ul);
+    secSafe.appendChild(ul);
 
     var foot = el('div', 'pt-foot');
-    foot.appendChild(el('span', 'pt-who', 'Signed in as ' + api.user.email));
+    /* The address in a span of its own, so a computer can give it a line
+       of its own (styles.css, "the portal on a computer"). */
+    var who = el('span', 'pt-who', 'Signed in as ');
+    who.appendChild(el('span', 'pt-who-mail', api.user.email));
+    foot.appendChild(who);
     var out = el('button', 'btn btn-outline btn-sm pt-out', 'Sign out');
     out.type = 'button';
     out.addEventListener('click', function () {
@@ -1620,7 +1724,7 @@
       signOut('local').then(function () { nav(''); render(host); });
     });
     foot.appendChild(out);
-    body.appendChild(foot);
+    cols.appendChild(foot);
 
     box.appendChild(body);
     host.appendChild(box);
@@ -1661,9 +1765,15 @@
     close: { title: 'Close my account', on: closingOn, draw: function (host) { host.appendChild(dangerCard(host)); } }
   };
 
+  /* BUILD 98 · the pages that are lists of cards may use more of a
+     computer's screen (two columns, styles.css); an order's own page and
+     the forms keep a reading width. */
+  var WIDE_PAGES = { orders: 1, refunds: 1, recent: 1, purchased: 1, alerts: 1 };
+
   function drawPage(host, page) {
     var bar = el('div', 'pt-bar');
     var detail = view.sec === 'orders' && view.arg;
+    if (host.classList && WIDE_PAGES[view.sec] && !detail) host.classList.add('ac-wide');
     var back = pageLink('pt-back', detail ? 'orders' : '');
     back.appendChild(icon('back', 'pt-back-ic'));
     back.appendChild(document.createTextNode(detail ? 'My orders' : 'My account'));

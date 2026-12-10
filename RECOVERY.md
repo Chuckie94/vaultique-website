@@ -23,6 +23,14 @@ with a computer's command line, or me in the chat, with this file.*
   rules, the customers' and the team's logins, the pictures' records) and
   every picture, by GitHub, every two hours (or every hour, D2), checked by
   restoring each copy into an empty database before it is kept.
+- **Also recorded with each copy (from build 98)**: three things a copy of
+  the tables does not carry, because they belong to the database as a
+  whole: the **live-update list** (which tables send their changes to open
+  pages: the chat, the analytics' live view, the product pulse), the
+  **picture-storage rules** (who may read, add, change and remove files in
+  Storage) and **pg_net** (how the database sends its notifications). The
+  check, the drill and a restore put them back and compare them with the
+  record. Before build 98 a restore left all three out.
 - **Where**: your own storage account (Backblaze B2 or similar), in the
   bucket named in GitHub's secret `BACKUP_S3_BUCKET`: `copies/<time>/` and
   `pictures/`. Every copy for two days, then one a day for thirty days.
@@ -68,8 +76,19 @@ Used by cases 1, 2, 3 and 10 below.
    node tools/backup/restore.cjs into --from opened-copy --db "postgresql://postgres.<new project>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres" --i-have-a-copy-of-what-is-there
    ```
    It restores the logins first, then the shop's tables with their rules,
-   then the pictures' records, and counts every table against the copy.
-   Each line says *done* or *FAILED* with the reason.
+   then the pictures' records, then the live-update list, the
+   picture-storage rules and pg_net (compared with what the copy recorded),
+   and counts every table against the copy. Each line says *done* or
+   *FAILED* with the reason.
+
+   **A copy made before build 98** carries no record of those three: the
+   line for them says *TO DO*. Then, in the new project's SQL editor, run
+   `supabase-status.sql` (it only reads). Its lines under *After a restore*
+   (Live updates, Picture storage, Extensions) say *present* or *MISSING*;
+   for each *MISSING* line, the *do this* column gives the one statement
+   that puts it back: run it in a new query. Any website SQL file above
+   them that is not *present* says what to run too. Then run
+   `supabase-status.sql` again until no line says *MISSING*.
    Then the pictures, with the new project's service key (Supabase ›
    Project Settings › API):
    ```
@@ -260,7 +279,9 @@ So a restore is never tried for the first time in an emergency.
    file (from `-----BEGIN PRIVATE KEY-----` to the end).
 2. GitHub › Actions › Backup › *Run workflow*, *drill* ticked. It opens the
    newest copy that checked out with your key, checks every file against its
-   list, restores it into an empty database, and compares every table and row.
+   list, restores it into an empty database, and compares every table and row,
+   and (from build 98) the live-update list, the picture-storage rules and
+   pg_net. Its summary also says which PostgreSQL made and checked the copy.
 3. **Delete the secret `BACKUP_PRIVATE_KEY`** again when it has finished:
    between drills, GitHub must hold only the public half.
 4. Admin › Settings › Backups: *The last drill* says when, and that it passed.

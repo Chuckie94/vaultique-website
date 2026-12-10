@@ -29,6 +29,7 @@ const crypto = require('crypto');
 const E = require('./envelope.cjs');
 const S3 = require('./s3.cjs');
 const PG = require('./pgtools.cjs');
+const X = require('./extras.cjs');
 
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 function arg(argv, name) { const i = argv.indexOf(name); return i > -1 ? argv[i + 1] : ''; }
@@ -93,8 +94,10 @@ async function openPictures(store, privateKeyPem, outDir) {
 }
 
 /* Into a database: the logins first, then the shop's tables, then the
-   pictures' records. A database with the shop's tables already in it is
-   refused. */
+   pictures' records, then (build 98) what a copy of the tables does not
+   carry: the live-update list, the picture-storage rules and pg_net,
+   each compared with what the copy recorded. A database with the shop's
+   tables already in it is refused. */
 async function restoreInto(fromDir, dbUrl, prefix) {
   const conn = PG.connFromUrl(dbUrl);
   const has = await PG.sqlJson("select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('orders', 'payments', 'site_settings')", conn, prefix);
@@ -117,7 +120,24 @@ async function restoreInto(fromDir, dbUrl, prefix) {
   r = await PG.run('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-c', 'set session_replication_role = replica', '-f', '-'],
                    { conn, prefix, input: stSql });
   steps.push({ step: 'pictures\' records', ok: r.code === 0, said: r.code === 0 ? '' : r.stderr.split('\n').filter((l) => /ERROR/.test(l)).slice(0, 3).join(' | ') });
-  // 4. Counted against the copy's own counts.
+  // 4. (Build 98) What a copy of the tables does not carry, put back and
+  //    compared. A copy from before build 98 has no record of it: said as
+  //    a step still to do, with what to run (RECOVERY.md).
+  let kept = null;
+  try { kept = JSON.parse(read('counts.json').toString()).live || null; } catch (e) { kept = null; }
+  const putBack = X.sql(kept && kept.extras);
+  if (putBack) {
+    r = await PG.run('psql', ['-X', '-q', '-f', '-'], { conn, prefix, input: putBack });
+    const after = await PG.sqlJson(X.RECORD_SQL, conn, prefix);
+    const cmp = X.compare(kept.extras, after, 'restore');
+    const said = X.errorsOf(r.stderr).concat(cmp.problems);
+    steps.push({ step: 'live-update list, picture-storage rules, pg_net', ok: said.length === 0,
+                 said: said.length ? said.slice(0, 3).join(' | ')
+                   : cmp.realtime + ' tables, ' + cmp.rules + ' rules, pg_net ' + (cmp.pgNet ? 'on' : 'not used') });
+  } else {
+    steps.push({ step: 'live-update list, picture-storage rules, pg_net', ok: true, todo: X.OLD_COPY });
+  }
+  // 5. Counted against the copy's own counts.
   let counts = {};
   try { counts = JSON.parse(read('counts.json').toString()).counts.public || {}; } catch (e) { counts = {}; }
   const tables = Object.keys(counts);
@@ -166,7 +186,7 @@ if (require.main === module) {
         process.exit(2);
       }
       const r = await restoreInto(arg(argv, '--from'), arg(argv, '--db'), process.env.BACKUP_PG || '');
-      r.steps.forEach((s) => console.log((s.ok ? 'done   ' : 'FAILED ') + s.step + (s.said ? ': ' + s.said : '')));
+      r.steps.forEach((s) => console.log((!s.ok ? 'FAILED ' : s.todo ? 'TO DO  ' : 'done   ') + s.step + (s.todo ? ': ' + s.todo : s.said ? ': ' + s.said : '')));
       process.exit(r.ok ? 0 : 1);
     } else if (what === 'pictures-into') {
       const r = await picturesInto(arg(argv, '--from'), arg(argv, '--url'), arg(argv, '--service-key'));

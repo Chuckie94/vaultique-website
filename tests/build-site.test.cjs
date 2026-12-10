@@ -69,7 +69,8 @@ function freshSite() {
    own file, tests/deploy-gate.test.cjs. */
 function build(extraEnv, args) {
   const r = spawnSync(process.execPath, [path.join(SITE, 'tools', 'build-site.cjs')].concat(args || []),
-    { cwd: SITE, encoding: 'utf8', env: Object.assign({}, process.env, { CSP_REPORTS: '', CSP_SCRIPTS: '', CSP_ENFORCE: '', HSTS_PRELOAD: '', POS_SUPABASE_KEY: '', VBP_IN_GATE: '1' }, extraEnv || {}) });
+    { cwd: SITE, encoding: 'utf8', env: Object.assign({}, process.env, { CSP_REPORTS: '', CSP_SCRIPTS: '', CSP_ENFORCE: '', HSTS_PRELOAD: '', POS_SUPABASE_KEY: '', VBP_IN_GATE: '1',
+      NODE_VERSION: '' /* build 98: Netlify may set it while these checks run in a deploy */ }, extraEnv || {}) });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
 
@@ -363,6 +364,10 @@ try {
      'CSP_ENFORCE = on: one header, Content-Security-Policy, and no report-only line any more', named(h94).join(', '));
   is(valueOf(h94, 'Content-Security-Policy') === whole && /default-src 'self'/.test(whole) && /report-uri \/\.netlify\/functions\/csp-report$/.test(whole),
      'it is the whole policy, word for word as the report-only one was, reports and all');
+  is(r.out.indexOf('Node: ' + process.version + '. Admin > Infrastructure Health shows the version the functions run on.') > -1,
+     'build 98: the deploy log names the version of Node it ran on', r.out.split('\n').filter((l) => /Node:/.test(l)).join(' | '));
+  is(build({ NODE_VERSION: '22' }).out.indexOf('Node: ' + process.version + ' (NODE_VERSION = 22).') > -1,
+     'and the NODE_VERSION Netlify holds, when it holds one');
   is(/Security policy: ENFORCED, the whole of it \(CSP_ENFORCE\)/.test(r.out) && /delete CSP_ENFORCE in Netlify and deploy again/.test(r.out),
      'and the log says so, and how to go back', r.out.split('\n').filter((l) => /policy|CSP/.test(l)).join(' | '));
   const misread = ['yes', 'TRUE', '1', 'all', 'enforce', ' On '].filter((word) => {
@@ -454,6 +459,16 @@ try {
   const included = (/included_files\s*=\s*\[([^\]]*)\]/.exec(toml) || [])[1] || '';
   is(/"config\.js"/.test(included) && /"assets\/formats\.js"/.test(included), 'the functions still take config.js and formats.js with them');
   is(/"assets\/version\.js"/.test(included), 'and assets/version.js, for the health check (build 84)');
+
+  /* Build 98: the version of Node, written down, and the same as the checks'. */
+  const envBlock = /\n\[build\.environment\]\n([\s\S]*?)(\n\[|$)/.exec(toml);
+  const nodeSet = envBlock && /^\s*NODE_VERSION\s*=\s*"(\d+)"\s*$/m.exec(envBlock[1]);
+  is(!!nodeSet && nodeSet[1] === '22', 'build 98: netlify.toml names the version of Node the site is built on: 22, as before (build 97\'s deploy log)',
+     envBlock ? envBlock[1].trim() : 'no [build.environment]');
+  const testsYml = read(path.join(ROOT, '.github', 'workflows', 'tests.yml'));
+  const checksOn = (testsYml.match(/^\s*node-version:\s*['"]?(\d+)/gm) || []).map((l) => /(\d+)/.exec(l)[1]);
+  is(checksOn.length === 3 && checksOn.every((v) => nodeSet && v === nodeSet[1]),
+     'the same version each of the checks on GitHub runs on (tests.yml: ' + checksOn.join(', ') + ')', checksOn.join(', '));
 
   /* Each [[headers]] block: the address it is for, and the headers it sets. */
   const rules = toml.split(/\n\[\[headers\]\]\n/).slice(1).map((b) => ({

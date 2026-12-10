@@ -118,6 +118,18 @@
         fact('Pictures', num(last.pictures_total) + ' kept' + (last.pictures_new ? ', ' + num(last.pictures_new) + ' new in this copy' : ''));
         fact('Copies kept', num(last.copies_kept) + ' (every copy for two days, then one a day for thirty)');
         if (last.detail && last.detail.kid) fact('Sealed for key', last.detail.kid);
+        /* BUILD 98: what a copy of the tables does not carry (the live-update
+           list, the picture-storage rules, pg_net), recorded with each copy,
+           put back by the check and compared; and which PostgreSQL made and
+           checked the copy (tools/backup/extras.cjs, backup.cjs). */
+        var kept = last.detail && last.detail.kept;
+        if (kept) {
+          fact('Also put back and compared', kept.old ? 'not in this copy (made before build 98)'
+            : num(kept.realtime) + ' live-update tables, ' + num(kept.rules) + ' picture-storage rules, pg_net ' +
+              (kept.pgNet ? 'put back' : 'recorded (the check’s plain PostgreSQL cannot load it; a real restore into Supabase does)'));
+        }
+        var pgv = last.detail && last.detail.postgres;
+        if (pgv) fact('PostgreSQL', 'Supabase ' + (pgv.live || '?') + ', tools ' + (pgv.tools || '?') + ', check ' + (pgv.check || '?'));
         if (!last.ok && good) fact('The last good copy', when(good.at) + ', ' + ago(good.at));
         var dayAgo = Date.now() - 86400000;
         var lastDay = copies.filter(function (r) { return new Date(r.at).getTime() > dayAgo; });

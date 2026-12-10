@@ -45,6 +45,9 @@
                   uses, the legacy pair or the newer keys, and the name of
                   the Netlify setting the secret one comes from. NEVER A
                   VALUE.
+     node         (build 98) the version of Node these functions run on,
+                  as Netlify chose it, for example "v22.12.0". Each deploy
+                  log names the version the build ran on (tools/build-site.cjs).
 
    It reads, and writes nothing. The public answer is kept for 30 seconds,
    so a flood of requests costs the database one read every 30 seconds.
@@ -176,6 +179,11 @@ const LATER = [
     probe: 'csp_reports?select=id&limit=0' },
   { file: 'supabase-monitor.sql',          build: 95, what: 'the record of each job\'s runs, and the alerts',
     probe: 'job_health?select=job&limit=0' },
+  /* Build 98: build 97's file, missing from this list until now. Every file,
+     the older ones included, is in supabase-status.sql's report, which each
+     backup copy asks of the database (Admin > Infrastructure Health). */
+  { file: 'supabase-agreement.sql',        build: 97, what: 'the checkout agreement and the welcome email\'s record',
+    probe: 'orders?select=agreed_at&limit=0' },
 ];
 async function probe(q) {
   try { await P.svc('GET', q); return true; } catch (e) {
@@ -316,6 +324,7 @@ exports.handler = async function (event) {
     policy: scriptsReportOnly() ? 'report-only' : (wholeEnforced() ? 'whole policy enforced' : 'scripts enforced'),
     jobs: await jobsList(db),            // build 95
     keys: keysInUse(),                   // build 95 (D12)
+    node: process.version,               // build 98: the Node these functions run on
   });
 };
 

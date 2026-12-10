@@ -61,6 +61,7 @@
     return m >= 1440 ? 'once a day' : m === 60 ? 'every hour' : m >= 60 ? 'every ' + (m / 60) + ' hours' : 'every ' + m + ' minutes';
   }
   function badge(word, kind) { return el('span', 'ih-badge ih-' + kind, word); }
+  function nodeMajor(v) { var m = /^v?(\d+)\./.exec(String(v || '')); return m ? Number(m[1]) : 0; }
   function facts(rows) {
     var dl = el('dl', 'bk-facts');
     rows.forEach(function (r) {
@@ -148,11 +149,15 @@
           rows(sb.rpc('monitor_slow')),
           priv('pay-health'), priv('mail-health'), priv('monitor'), priv('monitor-state'),
           store && store.load ? store.load('notifications').catch(function () { return null; }) : Promise.resolve(null),
-          priv('key-check')
+          priv('key-check'),
+          /* Build 98: supabase-status.sql's report, as the newest backup copy
+             asked it of the database (tools/backup/status.cjs). */
+          rows(sb.from('backup_runs').select('at,detail->status').eq('kind', 'copy').not('detail->status', 'is', null)
+                 .order('at', { ascending: false }).limit(1))
         ]).then(function (got) {
           draw({ health: got[0], alerts: got[1], failed: got[2], backups: got[3], incidents: got[4], slow: got[5],
                  pay: got[6] || {}, mail: got[7] || {}, settings: got[8] || {}, state: got[9] || {}, notif: got[10] || {},
-                 keyCheck: got[11] || {} });
+                 keyCheck: got[11] || {}, dbStatus: got[12] || {} });
         });
       }
 
@@ -220,16 +225,23 @@
         else {
           var sqlFiles = h.sql || [];
           var notRun = sqlFiles.filter(function (f) { return f.run === false; });
+          var dbs = statusOf(d.dbStatus);
           site.appendChild(facts([
             ['The website', h.status === 'working' ? 'answering' : 'NOT WORKING', h.status === 'working' ? 'ih-good' : 'ih-bad'],
             ['The database', h.database && h.database.answered ? 'answered in ' + h.database.ms + ' ms' : 'did not answer' + (h.database && h.database.why ? ' (' + h.database.why + ')' : ''),
              h.database && h.database.answered ? 'ih-good' : 'ih-bad'],
             ['SQL files', sqlFiles.length ? (sqlFiles.length - notRun.length) + ' of ' + sqlFiles.length + ' run' +
               (notRun.length ? ' (not yet: ' + notRun.map(function (f) { return f.file; }).join(', ') + ')' : '') : 'not known'],
+            dbs.fact,
             ['Checks before each deploy', h.deployChecks === 'paused' ? 'PAUSED (VBP_DEPLOY_GATE is set in Netlify)' : 'on', h.deployChecks === 'paused' ? 'ih-bad' : ''],
             ['Security policy', h.policy || 'not known'],
+            /* Build 98: the version of Node the functions run on, as Netlify
+               chose it. The website needs 18 or later. */
+            ['Node, for the functions', h.node ? String(h.node).replace(/^v/, '') + (nodeMajor(h.node) < 18 ? ' (TOO OLD: the website needs 18 or later)' : '')
+              : 'not known (shown from build 98)', h.node && nodeMajor(h.node) < 18 ? 'ih-bad' : ''],
             ['Outside monitor', 'watches the shop and /api/health from outside (SETUP.md, “The site is down”): it is the one that can tell you the whole site is down']
           ]));
+          if (dbs.list) site.appendChild(dbs.list);
           drawKeys(h.keys, d.keyCheck);
         }
 
@@ -503,6 +515,45 @@
           });
           jobs.appendChild(det);
         }
+      }
+
+      /* Build 98: what the database has, every SQL file and the parts a
+         restore of an older copy can leave out: supabase-status.sql's own
+         report, as the newest backup copy asked it of the database. The
+         lines that are not present come word for word, with what to run. */
+      function statusOf(r) {
+        var row = r && !r.error && r.data && r.data[0];
+        var st = row && row.status;
+        var fact;
+        if (!st) {
+          fact = ['All SQL files', r && r.error && !/backup_runs|does not exist|schema cache|PGRST20[25]/i.test(String(r.error.message || ''))
+            ? 'could not be read: ' + (r.error.message || '')
+            : 'asked by each backup copy, once the backups are set up (Settings > Backups). Until then, run supabase-status.sql in the SQL Editor: it only reads.'];
+        } else if (st.error) {
+          fact = ['All SQL files', 'the copy made ' + at(st.at || row.at) + ' could not ask: ' + st.error + '. Run supabase-status.sql in the SQL Editor.', 'ih-bad'];
+        } else {
+          var all = st.present === st.files;
+          var restore = 'live updates ' + (st.realtime || []).join(' of ') + ', picture-storage rules ' + (st.rules || []).join(' of ') + ', pg_net ' + st.pgNet;
+          var gaps = (st.lines || []).length > 0;
+          fact = ['All SQL files',
+            (all ? 'all ' + st.files + ' present' : st.present + ' of ' + st.files + ' present: ' + st.missing + ' missing, ' + st.partial + ' part missing') +
+            '; ' + restore + ' · as the copy made ' + at(st.at || row.at) + ' found (supabase-status.sql)',
+            all && !gaps ? 'ih-good' : 'ih-bad'];
+        }
+        var det = null;
+        if (st && st.lines && st.lines.length) {
+          det = el('details', 'rk-table ih-status');
+          det.open = true;
+          det.appendChild(el('summary', null, 'Not present (' + st.lines.length + '): what to run, in this order'));
+          st.lines.forEach(function (l) {
+            var p = el('p', 'ih-gone');
+            p.appendChild(el('strong', null, (l.n ? l.n + '. ' : '') + l.area));
+            p.appendChild(document.createTextNode(' — ' + l.item + ' — ' + l.status));
+            p.appendChild(el('span', 'ih-todo', l.todo));
+            det.appendChild(p);
+          });
+        }
+        return { fact: fact, list: det };
       }
 
       function drawBackups(b) {

@@ -315,7 +315,7 @@ async function signIn(page, email) {
     const onwy = card('VB-ONWY1');
     is(/^On its way$/i.test(onwy.badge.trim()) && onwy.steps[2].done && /With Courier X/.test(onwy.steps[2].t),
        'on its way: the step done, with the shop\'s note', J(onwy.steps[2]));
-    is(/It will be marked delivered on \d+ \w{3} \d{4}, \d\d:\d\d unless you confirm first\./.test(onwy.text)
+    is(/It will be marked delivered on \d+ \w{3,4} \d{4}, \d\d:\d\d unless you confirm first\./.test(onwy.text)
        && /You can ask for 3 more days, 2 times\./.test(onwy.text),
        'it says the day it will be marked delivered, and the time still to ask for', onwy.text);
     is(J(onwy.buttons) === J(['Confirm delivery', 'Ask for more time']),
@@ -333,7 +333,7 @@ async function signIn(page, email) {
        'an order still to go is not called completed: "Rung up at the shop"', prepTxt);
     const rf = card('VB-RFND1');
     is(/^Delivered$/i.test(rf.badge.trim()) && /marked automatically when the days ran out/.test(rf.text)
-       && /Refunded: K\s?1,200(\.00)? on \d+ \w{3} \d{4}, \d\d:\d\d \(reference FLW-RF-77\)\./.test(rf.text),
+       && /Refunded: K\s?1,200(\.00)? on \d+ \w{3,4} \d{4}, \d\d:\d\d \(reference FLW-RF-77\)\./.test(rf.text),
        'delivered by the days running out, and a refund, with its reference', rf.text);
     const open = card('VB-OPEN1');
     /* Website 86: "Pending" became "Requested", the first of the five words the
@@ -347,7 +347,7 @@ async function signIn(page, email) {
     c = await cards(page);
     is(CALLS.some(x => x.fn === 'order_extend_delivery' && x.as === 'buyer@example.com' && x.body.p_id === 'o-onwy'),
        'Ask for more time asks the database, as the signed-in customer, for that order', J(CALLS));
-    is(/Done: 3 more days\. It will now be marked delivered on \d+ \w{3} \d{4}, \d\d:\d\d\./.test(card('VB-ONWY1').text)
+    is(/Done: 3 more days\. It will now be marked delivered on \d+ \w{3,4} \d{4}, \d\d:\d\d\./.test(card('VB-ONWY1').text)
        && /once more\./.test(card('VB-ONWY1').text), 'it says so, with the new day, and once more left', card('VB-ONWY1').text);
     await page.click('.ac-order[data-ref="VB-ONWY1"] .pg-confirm');
     await page.waitForFunction(() => /^Delivered$/i.test(((document.querySelector('.ac-order[data-ref="VB-ONWY1"] .ac-status') || {}).textContent || '').trim()), null, { timeout: 10000 });

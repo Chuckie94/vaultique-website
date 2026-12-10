@@ -284,7 +284,16 @@ const server = http.createServer((req, res) => {
       await page.click('text=Save new password');
       await page.waitForTimeout(500);
       const up = await page.evaluate(() => window.__calls.update);
-      is(up.length === 1 && up[0].password === 'NewPassword1', 'the new password is saved');
+      /* Build 98: once the password is saved, the dashboard drawn after it
+         records the account's first visit to the portal (portal_since), a
+         save of its own. So: the password is the first save, it carries
+         nothing else, it is made once, and any later save carries only that
+         time. (Until build 98 this asked for exactly one save.) */
+      const onlyKeys = (o, k) => !!o && typeof o === 'object' && Object.keys(o).join() === k;
+      is(up.length >= 1 && onlyKeys(up[0], 'password') && up[0].password === 'NewPassword1' &&
+         up.filter(u => u && 'password' in u).length === 1 &&
+         up.slice(1).every(u => onlyKeys(u, 'data') && onlyKeys(u.data, 'portal_since')),
+         'the new password is saved, first and once (the dashboard after it only records the first visit)', JSON.stringify(up));
       const after = await page.evaluate(() => ({ text: document.getElementById('accountBody').textContent, url: location.href }));
       is(/new password is saved/.test(after.text) && !/Choose a new password/.test(after.text), 'and the account page carries on as normal', after.text.slice(0, 120));
       is(!/reset=1/.test(after.url) && /\/account$/.test(after.url), 'at a tidy address', after.url);

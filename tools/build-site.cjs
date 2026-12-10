@@ -123,8 +123,21 @@
         both. Back: delete HSTS_PRELOAD and deploy again (browsers that saw
         it keep to HTTPS until its max-age runs out). SETUP.md, "HSTS".
 
+    11. BUILD 98 · REFUSES TO PUBLISH A FUNCTION THAT DOES NOT CHECK ITS
+        CALLERS AS CALLERS.md SAYS. CALLERS.md lists each function in
+        netlify/functions/ once, with who may call it and the code that
+        checks. The deploy stops, publishing nothing, if a function is not
+        on it, does not contain each check listed for it, or is scheduled
+        other than as listed (tools/callers.cjs; tests/callers.test.cjs
+        also calls each function that needs a sign-in, a signature or a key
+        without one). It reads files only, so VBP_DEPLOY_GATE does not pause
+        it. A copy of the site built by one of the checks (VBP_IN_GATE) is
+        not a deploy, and skips it, as it skips step 6.
+
    It changes nothing outside dist/, reads nothing from the internet, and
-   needs nothing installed but Node itself.
+   needs nothing installed but Node itself. From build 98 the deploy log
+   names the version of Node it ran on ("Node: v22.12.0"); Admin >
+   Infrastructure Health shows the one the functions run on.
 
    By hand, from the website folder:   node tools/build-site.cjs
    The tests point it elsewhere:       --root <folder> --out <folder>/dist
@@ -411,6 +424,30 @@ function runChecks() {
   return 'passed';
 }
 
+/* ------------------------- step 11 (build 98): who may call each function */
+
+function checkCallers() {
+  if (process.env.VBP_IN_GATE === '1') return 'inside';
+  if (!fs.existsSync(path.join(ROOT, 'netlify', 'functions'))) {
+    say('Who may call each function: there is no netlify/functions/ folder here, so nothing to check.');
+    return 'none';
+  }
+  const tool = path.join(ROOT, 'tools', 'callers.cjs');
+  if (!fs.existsSync(tool)) {
+    stop('tools/callers.cjs is missing from the repository. It checks every function against\n' +
+         'CALLERS.md, the list of who may call each one. Upload the whole build folder again.');
+  }
+  const r = require(tool).check(ROOT);
+  if (r.problems.length) {
+    stop('the functions do not agree with CALLERS.md, the list of who may call each function:\n' +
+         r.problems.map((p) => '    - ' + p).join('\n') + '\n' +
+         'Each function is on that list once, with the code that checks who is calling. A change\n' +
+         'to a function\'s check comes with the change to its line there, in the same upload.');
+  }
+  say('Who may call each function: all ' + r.rows.length + ' check their callers as CALLERS.md lists.');
+  return 'checked';
+}
+
 /* ----------------------------------------------------------------- files */
 
 function removeTree(dir) {
@@ -652,6 +689,7 @@ function noSecretsNoCardFields(dir) {
   const supabase = readConfig();
   checkImagesLine(supabase.origin);
   checkPlatformKey();
+  checkCallers();
   const checks = runChecks();
 
   removeTree(OUT);
@@ -751,6 +789,10 @@ function noSecretsNoCardFields(dir) {
   }
   say('Checked: no secret key and no card field in anything published.');
   say('Supabase: ' + supabase.origin);
+  /* Build 98: the version of Node this deploy ran on, and where it came from. */
+  const nodeSet = String(process.env.NODE_VERSION || '').trim().slice(0, 20);
+  say('Node: ' + process.version + (nodeSet ? ' (NODE_VERSION = ' + nodeSet + ')' : '') +
+      '. Admin > Infrastructure Health shows the version the functions run on.');
   if (warnings) say(warnings + ' thing' + (warnings === 1 ? '' : 's') + ' worth knowing, above. None stops the deploy.');
   if (checks === 'paused') console.log('\n  !!! ' + PAUSED_WORDS);
   console.log('');

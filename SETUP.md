@@ -78,6 +78,18 @@ You will do five short steps. It takes about 10 minutes.
 >                                  then supabase-hardening.sql once more
 > ```
 >
+> **Build 98, on a shop already running:** upload. There is no SQL file to
+> run, and nothing is set in Netlify. New in this build:
+> `supabase-status.sql`, a report you may run at any time in the SQL Editor
+> (paste it, Run). It only reads, and changes nothing. It shows every file
+> above as *present*, *MISSING* or *PART MISSING*, in this order, and for
+> each that is not present, what to run (`supabase-safety-check.sql` is
+> listed too, as not needed).
+> Under *After a restore* it shows the live-update list, the picture-storage
+> rules and pg_net, each with the one statement that puts it back if it is
+> missing. Once the backups are set up, each copy asks the same, and Admin ›
+> Infrastructure Health shows what the newest copy found.
+>
 > **Build 97, on a shop already running:** upload, then run
 > `supabase-agreement.sql` once (44 in the list above), pasted from the chat.
 > The hardening is not run again, and nothing is set in Netlify. The welcome
@@ -178,7 +190,9 @@ You will do five short steps. It takes about 10 minutes.
 > Upload the website **before** running `supabase-hardening.sql`, and wait for
 > Netlify to say Published: the admin pages from before build 76 would take the
 > database's new two-factor questions for a refusal. (`supabase-safety-check.sql`,
-> from build 74, is not in the list: the hardening's report replaces it.)
+> from build 74, is not in the list: the hardening's report replaces it. Nor
+> is `supabase-status.sql`, from build 98: it only reads, and may be run at
+> any time.)
 
 > ### Netlify's variables, all of them (build 79)
 >
@@ -2184,7 +2198,10 @@ Good to know:
 - **A copy holds** the shop's tables with all their rules, the customers'
   and the team's logins (passwords stay as Supabase keeps them, encrypted;
   sign-in sessions are not copied), the pictures' records, and the pictures.
-  Analytics and chats are tables like any other, and are in it.
+  Analytics and chats are tables like any other, and are in it. From build
+  98 it also records the live-update list, the picture-storage rules and
+  pg_net, which a copy of the tables does not carry; the check puts them
+  back and compares them (RECOVERY.md).
 - **A public repository** has its scheduled jobs paused by GitHub after 60
   days without a change to it; GitHub emails first, and Actions › Backup ›
   *Enable workflow* starts them again.

@@ -1312,6 +1312,89 @@ html.vbp-gated, html.vbp-gated body { background: var(--navy); overflow: hidden;
   .oj li{font-size:10.5px}
 }
 @media (max-width:340px){ .pt-grid,.pt-rows{grid-template-columns:minmax(0,1fr)} }
+/* ---- BUILD 98 · the portal on a computer, and its text boxes ------------
+   The owner, 9 December: "fix the fit especially on desktop for customer
+   portal, it should fit the screen."
+   Measured on build 97 at 1440 x 900: the portal was a 720-pixel column
+   in the middle of the screen, 118 pixels below the header (room kept
+   from when the header floated over the page; it is sticky now and takes
+   its own room), and the dashboard ran to 1.7 screens.
+   From 1024 pixels wide the dashboard takes the site's full width: the
+   figures sit beside the greeting and the three groups stand side by
+   side, so the whole dashboard is in view without scrolling in a browser
+   on a 1366 x 768 laptop (a window about 1366 x 640). The list
+   pages (orders, returns, recently viewed, recently purchased, alerts)
+   take a wider column with the list in two; the forms keep the reading
+   width. A phone keeps its layout, with a smaller gap at the top.
+   The account pages' text boxes had no style of their own and were drawn
+   as the browser's bare boxes; they are now drawn as the order form's
+   are. :where() keeps the rule as weak as one class, so the boxes that
+   already have a style of their own (the return form, the gift list, the
+   password box's room for its eye button) keep it. */
+.account-view{padding-top:20px}
+.account-view :where(input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=password],
+  input[type=search],input[type=url],input[type=number],input[type=date],textarea,select){
+  box-sizing:border-box;padding:11px 13px;border:1px solid var(--line);border-radius:var(--radius-md);
+  background:var(--surface);font-family:var(--font-body);font-size:14px;line-height:1.4;color:var(--ink);outline:none;
+  transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+.account-view :where(input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=password],
+  input[type=search],input[type=url],input[type=number],input[type=date],textarea,select):focus{
+  border-color:var(--gold);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.18)}
+.account-view :where(textarea){resize:vertical;min-height:44px}
+@media (max-width:560px){
+  /* 16 pixels, so a phone does not zoom in when a box is tapped. */
+  .account-view :where(input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=password],
+    input[type=search],input[type=url],input[type=number],input[type=date],textarea,select){font-size:16px}
+}
+@media (min-width:1024px){
+  .account-view .wrap.ac-dash{max-width:1240px}
+  .account-view .wrap.ac-wide{max-width:1040px}
+  .ac-wide .ac-list{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+
+  /* The top: the greeting on the left, the three figures on the right. */
+  .ac-dash .pt{margin-bottom:0}
+  .ac-dash .pt-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+    grid-template-areas:"top top" "hello tiles" "sub tiles";column-gap:40px;padding:16px 28px 18px}
+  .ac-dash .pt-top{grid-area:top}
+  .ac-dash .pt-welcome{grid-area:hello;align-self:end;margin:8px 0 4px;font-size:38px}
+  .ac-dash .pt-sub{grid-area:sub;align-self:start;margin:0}
+  .ac-dash .pt-tiles{grid-area:tiles;align-self:end;margin-top:10px}
+  .ac-dash .pt-tile{min-height:68px;padding:10px 14px 9px;gap:6px}
+
+  /* The three groups side by side; the sign-out under the third. */
+  .ac-dash .pt-body{padding:18px 28px 20px}
+  .ac-dash .pt-cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.9fr);
+    grid-template-rows:auto 1fr;grid-template-areas:"shop vault safe" "shop vault foot";column-gap:32px;align-items:start}
+  .ac-dash .pt-rule{display:none}
+  .ac-dash .pt-sec-shop{grid-area:shop}
+  .ac-dash .pt-sec-vault{grid-area:vault}
+  .ac-dash .pt-sec-safe{grid-area:safe}
+  .ac-dash .pt-h{margin:0 0 10px}
+  .ac-dash .pt-grid{gap:8px}
+  .ac-dash .pt-card{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:12px;row-gap:2px;
+    align-content:center;min-height:0;padding:10px 14px}
+  .ac-dash .pt-card .pt-ic{grid-column:1;grid-row:1 / span 2;align-self:center;margin:0}
+  .ac-dash .pt-card .pt-t,.ac-dash .pt-card .pt-s{grid-column:2}
+  .ac-dash .pt-card .pt-t{font-size:14.5px}
+  .ac-dash .pt-card .pt-s{font-size:12px}
+  .ac-dash .pt-rows{grid-template-columns:minmax(0,1fr);gap:6px}
+  .ac-dash .pt-row{padding:8px 14px}
+  .ac-dash .pt-list{gap:8px}
+  .ac-dash .pt-li{font-size:14.5px}
+  /* Left-aligned, one above the other and the address on a line of its
+     own, so the chat buttons that float at the bottom right of the
+     screen stay clear of them. */
+  .ac-dash .pt-foot{grid-area:foot;align-self:end;flex-direction:column;align-items:flex-start;
+    justify-content:flex-end;gap:8px;margin-top:14px;padding-top:12px}
+  .ac-dash .pt-who-mail{display:block}
+  .ac-dash .pt-out{padding:10px 22px}
+}
+/* Narrower computers and a tablet on its side: the third column is too
+   near the chat buttons there, so the sign-out goes under My Vault. */
+@media (min-width:1024px) and (max-width:1279px){
+  .ac-dash .pt-cols{grid-template-areas:"shop vault safe" "shop foot safe"}
+  .ac-dash .pt-foot{align-self:start}
+}
 /* The consent box before any order is sent. */
 .od-consent{display:flex;gap:10px;align-items:flex-start;margin:16px 0 2px;padding:12px 14px;
   border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--paper);cursor:pointer;

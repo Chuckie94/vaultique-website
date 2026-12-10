@@ -58,6 +58,9 @@ async function whoIs(event) {
       lastSignInAt: u.last_sign_in_at || null,
       name: typeof meta.name === 'string' ? meta.name : null,
       consentAt: typeof meta.consent_at === 'string' ? meta.consent_at : null,
+      /* Build 98: the time of the account's first visit to the portal,
+         which the portal keeps on the account for its greeting. */
+      portalSince: typeof meta.portal_since === 'string' ? meta.portal_since : null,
     };
   } catch (e) {
     return null;
@@ -212,6 +215,7 @@ async function data(who) {
     account: {
       email: who.email, created_at: who.createdAt, email_confirmed_at: who.confirmedAt,
       last_sign_in_at: who.lastSignInAt, name_given_at_sign_up: who.name, consent_given_at: who.consentAt,
+      first_portal_visit_at: who.portalSince,
     },
     details: profile[0] || null,
     addresses,

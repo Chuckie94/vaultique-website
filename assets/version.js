@@ -27,8 +27,8 @@
      notes     one line on what changed, shown in the deployment history
    ===================================================================== */
 window.VBP_VERSION = {
-  version: '1.67.0',
-  build: 97,
-  builtAt: '2026-12-04T08:49:00Z',
-  notes: 'The welcome email, and the checkout agreement. The welcome email is now sent by itself to each new subscriber (the homepage, the tick when opening an account, the account page) within 5.5 seconds; each try is recorded on the subscriber and shown in Admin > Subscribers, and one that could not go is tried again by the product-alerts job (three tries in all, within two days); at most 30 an hour go by themselves; Settings > Newsletter switches it off. Send welcome answers in words within eight seconds and asks before sending again; a goodbye the mail server dropped after taking the email no longer counts as a failure. Each order (WhatsApp, the cart, paid online) keeps the checkout agreement, written once by the website: when the box was ticked (worked out on the website\'s clock), when the order arrived, the IP address and the shop\'s words at that moment; shown in Admin > Orders in Lusaka time, and in the customer\'s data download. PayGate left as it is. One SQL file, supabase-agreement.sql.'
+  version: '1.68.0',
+  build: 98,
+  builtAt: '2026-12-10T02:14:00Z',
+  notes: 'The review\'s fixes, and the customer portal\'s greeting and fit. The portal says "Welcome" on an account\'s first visit, for the whole of that visit, and "Welcome back" after it, with the customer\'s first name; the account keeps the time of its first visit (portal_since), so devices agree. From 1,024 pixels wide the dashboard uses the site\'s width, the figures beside the greeting and the three groups side by side, the lists in two columns. Each backup copy records the live-update list, the picture-storage rules and pg_net, and the restore check puts them back and compares; supabase-status.sql (it only reads) says what the database has, file by file, and each copy asks it, shown in Infrastructure Health. CALLERS.md lists who may call each of the 39 functions; the deploy stops if one is missing or no longer checks its caller as listed. Node 22 named in netlify.toml (the version already in use), in the deploy log and in Infrastructure Health. Measured, nothing changed: the shop on a slowed phone, the town lists\' first answer. No SQL to run.'
 };

@@ -52,7 +52,7 @@ const SUPA = `
   var GONE = function (t) { return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public." + t + "' in the schema cache" } }; };
   function answer(st) {
     if (st.table === 'admins') return { data: [{ id: 'u1' }], error: null };
-    if (st.op === 'select') window.__reads.push({ table: st.table, eq: st.eqs, or: st.or });
+    if (st.op === 'select') window.__reads.push({ table: st.table, eq: st.eqs, or: st.or, sel: st.sel });
     if (st.table === 'site_settings' || st.table === 'site_settings_private') {
       var rows = DB[st.table];
       if (st.op === 'upsert') {
@@ -69,15 +69,18 @@ const SUPA = `
     if (st.op !== 'select') window.__writes.push({ table: st.table, op: st.op, row: copy(st.row) });
     if (st.table === 'monitor_alerts') return S.missing ? GONE('monitor_alerts') : { data: copy(S.alerts || []), error: null };
     if (st.table === 'job_runs') return S.missing ? GONE('job_runs') : { data: copy(S.failed || []), error: null };
+    /* build 98: the newest copy's supabase-status.sql report, asked for apart from the runs */
+    if (st.table === 'backup_runs' && /detail->status/.test(st.sel || '')) return S.backupMissing ? GONE('backup_runs') : { data: copy(S.statusRuns || []), error: null };
     if (st.table === 'backup_runs') return S.backupMissing ? GONE('backup_runs') : { data: copy(S.runs || []), error: null };
     return { data: st.one ? null : [], error: null, count: 0 };
   }
   function from(table) {
-    var st = { table: table, op: 'select', key: null, row: null, one: false, eqs: [], or: null };
+    var st = { table: table, op: 'select', key: null, row: null, one: false, eqs: [], or: null, sel: '' };
     var b = {};
     ['select','neq','gt','gte','lt','lte','order','limit','range','is','not','ilike','like','match','filter','contains','in']
       .forEach(function (k) { b[k] = function () { return b; }; });
     b.or = function (x) { st.or = x; return b; };
+    b.select = function (c) { st.sel = String(c || ''); return b; };
     b.eq = function (col, val) { if (col === 'key') st.key = val; st.eqs.push([col, val]); return b; };
     b.single = b.maybeSingle = function () { st.one = true; return b; };
     b.upsert = function (row) { st.op = 'upsert'; st.row = row; return b; };
@@ -200,9 +203,11 @@ function health(o) {
     scripts: 'enforced', policy: 'scripts enforced',
     jobs: { known: true, list: M.jobStates(jobRows(rows, began), Date.now()) },
     keys: { public: 'publishable', service: 'secret', serviceFrom: 'SUPABASE_SECRET_KEY', pair: 'newer', wrong: [] },
+    node: 'v22.12.0',                    // build 98
   }, o);
 }
 const OWNER = { is_admin: true, is_owner: true, active: true, must_change_password: false };
+const STATUS_ALL = { at: iso(30 * MIN), files: 45, present: 45, missing: 0, partial: 0, realtime: [6, 6], rules: [9, 9], pgNet: 'present', lines: [] };
 const MAIL_ON = { emailEnabled: true, smtpHost: 'smtp.example.com', senderEmail: 'shop@example.com' };
 function setup(o) {
   return Object.assign({
@@ -212,6 +217,8 @@ function setup(o) {
     alerts: [], failed: [],
     runs: [{ at: iso(30 * MIN), kind: 'copy', ok: true, checked: 61, problems: [] },
            { at: iso(20 * DAY), kind: 'drill', ok: true, checked: 61, problems: [] }],
+    /* build 98: what the newest copy found the database has (tools/backup/status.cjs) */
+    statusRuns: [{ at: iso(30 * MIN), status: STATUS_ALL }],
     incidents: { days: 7, signins: 0, signinsNew: 0, signinsNewLast: null, riskHigh: 0, riskHeld: 0, riskWaiting: 0,
                  noticeErrors: 0, noticesNotOurs: 0, noticeErrorLast: null, policyReports: 0, policyReportLast: null },
     slow: { available: true, slowest: [], at: new Date().toISOString() },
@@ -263,7 +270,10 @@ function setup(o) {
     await page.addStyleTag({ content: '.top{position:static !important}' }).catch(() => {});
     await page.locator('#tab-health ' + sel).screenshot({ path: path.join(SHOTS, name) }).catch((e) => console.log('    (picture ' + name + ' not kept: ' + e.message + ')'));
   }
-  const WHEN = /\w{3} \d{1,2} \w{3}, \d\d:\d\d/.source;   // as Lusaka keeps time: "Tue 1 Dec, 10:00"
+  /* As Lusaka keeps time: "Tue 1 Dec, 10:00". A month is three letters,
+     or four for September ("Tue 1 Sept, 00:41"), as en-GB writes it
+     (build 98: the check of a drill 100 days old failed from 10 December). */
+  const WHEN = /\w{3} \d{1,2} \w{3,4}, \d\d:\d\d/.source;
   let ctx, page, t, f, v;
 
   try {
@@ -334,8 +344,16 @@ function setup(o) {
     is(f['The website'] && f['The website'][0] === 'answering' && /ih-good/.test(f['The website'][1]) && f['The database'][0] === 'answered in 38 ms' &&
        f['SQL files'][0] === '2 of 2 run' && f['Checks before each deploy'][0] === 'on' && f['Security policy'][0] === 'scripts enforced',
        'the website and its database: answering, how fast, the SQL files, the checks before each deploy, the security policy', J(f));
+    is(f['Node, for the functions'] && f['Node, for the functions'][0] === '22.12.0' && !/ih-bad/.test(f['Node, for the functions'][1] || ''),
+       'build 98: the version of Node the functions run on', J(f['Node, for the functions']));
     is(f['Outside monitor'] && /watches the shop and \/api\/health from outside .*it is the one that can tell you the whole site is down/.test(f['Outside monitor'][0]),
        'and the outside monitor, the one that can tell when the whole site is down', J(f['Outside monitor']));
+    is(f['All SQL files'] && new RegExp('^all 45 present; live updates 6 of 6, picture-storage rules 9 of 9, pg_net present · as the copy made ' + WHEN +
+       ' \\(30 minutes ago\\) found \\(supabase-status\\.sql\\)$').test(f['All SQL files'][0]) && /ih-good/.test(f['All SQL files'][1]),
+       'BUILD 98: every SQL file, as the newest backup copy found them (supabase-status.sql): all present, and when', J(f['All SQL files']));
+    is(!(await page.$('#tab-health .ih-status')), 'BUILD 98: nothing missing, so no list of what to run');
+    const sr = (await page.evaluate(() => window.__reads)).filter(r => r.table === 'backup_runs' && /detail->status/.test(r.sel || ''))[0];
+    is(!!sr && J(sr.eq) === J([['kind', 'copy']]), 'BUILD 98: asked of the copies\' runs, apart from the list of runs', J(sr));
     f = await facts(page, '.ih-keys');
     is(f['In use'] && f['In use'][0] === 'Supabase\'s newer keys' && f['The pages (config.js)'][0] === 'a publishable key (sb_publishable_…)' &&
        f['The server (Netlify)'][0] === 'a secret key (sb_secret_…), from SUPABASE_SECRET_KEY' && !f['The pages (config.js)'][1] && !f['The server (Netlify)'][1],
@@ -457,7 +475,7 @@ function setup(o) {
     const W1 = 'SUPABASE_SECRET_KEY holds a publishable key, so it is not used: put the secret key (sb_secret_…) there, or delete it.';
     const W2 = 'The service key in Netlify is a public key, so the server cannot do its work: put the secret one there.';
     const busyHealth = () => health({
-      deployChecks: 'paused', policy: 'whole policy enforced',
+      deployChecks: 'paused', policy: 'whole policy enforced', node: 'v16.20.2',
       sql: [{ file: 'supabase-limits.sql', build: 94, what: 'the limits', run: false }, { file: 'supabase-monitor.sql', build: 95, what: 'the monitor', run: true }],
       keys: { public: 'legacy anon', service: 'publishable', serviceFrom: 'SUPABASE_SERVICE_ROLE_KEY', pair: 'mixed', wrong: [W1, W2] },
       began: 10 * MIN,
@@ -507,6 +525,8 @@ function setup(o) {
     is(f['SQL files'] && f['SQL files'][0] === '1 of 2 run (not yet: supabase-limits.sql)', 'the SQL files: which is not run yet', J(f['SQL files']));
     is(f['Checks before each deploy'] && f['Checks before each deploy'][0] === 'PAUSED (VBP_DEPLOY_GATE is set in Netlify)' && /ih-bad/.test(f['Checks before each deploy'][1]) &&
        f['Security policy'][0] === 'whole policy enforced', 'the checks before each deploy paused: said so, and by what; the policy as Netlify holds it', J(f));
+    is(f['Node, for the functions'] && f['Node, for the functions'][0] === '16.20.2 (TOO OLD: the website needs 18 or later)' &&
+       /ih-bad/.test(f['Node, for the functions'][1]), 'build 98: a version of Node older than the website needs: said so, in red', J(f['Node, for the functions']));
     f = await facts(page, '.ih-keys');
     is(f['In use'] && f['In use'][0] === 'one of each, while changing over (KEYS.md, part 3)' && f['The pages (config.js)'][0] === 'the legacy anon key' &&
        f['The server (Netlify)'][0] === 'a publishable key (sb_publishable_…), from SUPABASE_SERVICE_ROLE_KEY' && /ih-bad/.test(f['The server (Netlify)'][1]),
@@ -780,6 +800,38 @@ function setup(o) {
     s = await page.evaluate(() => { const e = document.querySelector('#tab-health .ih-alerts .rk-said'); return [e.textContent, e.className]; });
     is(s[0] === 'Not saved: new row violates row-level security policy for table "site_settings_private"' && /err/.test(s[1]),
        'the database refusing the save: "Not saved", in its words, never "Saved"', J(s));
+    await ctx.close();
+
+    /* ------------------------------------------------------------------ */
+    console.log('\nWhat the database has (build 98: supabase-status.sql, as the newest copy found it)');
+    const STATUS_GAPS = { at: iso(90 * MIN), files: 45, present: 44, missing: 1, partial: 0, realtime: [5, 6], rules: [9, 9], pgNet: 'present',
+      lines: [
+        { n: '17', area: 'supabase-chat-photos.sql', item: 'Live chat: customers may send a photo', status: 'MISSING',
+          todo: 'It refuses to run now that supabase-hardening.sql has. Only if it was never run here, or only in an older version: paste it and Run; it stops, and its HINT gives one line to run first. Run that line, then supabase-chat-photos.sql, then supabase-hardening.sql again.' },
+        { n: '', area: 'Live updates', item: 'chat_messages: Live chat: a new message shows at once, on both sides', status: 'MISSING',
+          todo: 'In a new query, run:  alter publication supabase_realtime add table public.chat_messages;' }] };
+    ({ ctx, page } = await open(setup({ statusRuns: [{ at: iso(90 * MIN), status: STATUS_GAPS }] })));
+    f = await facts(page, '.ih-site');
+    is(f['All SQL files'] && f['All SQL files'][0].indexOf('44 of 45 present: 1 missing, 0 part missing; live updates 5 of 6, picture-storage rules 9 of 9, pg_net present · as the copy made ') === 0 &&
+       /ih-bad/.test(f['All SQL files'][1]), 'one file missing, one live-update table missing: said, in red', J(f['All SQL files']));
+    t = await T(page, '.ih-status');
+    is(/^Not present \(2\): what to run, in this order/.test(t) &&
+       t.indexOf('17. supabase-chat-photos.sql — Live chat: customers may send a photo — MISSING') > -1 &&
+       t.indexOf(STATUS_GAPS.lines[0].todo) > -1 && t.indexOf('Live updates — chat_messages: Live chat: a new message shows at once, on both sides — MISSING') > -1 &&
+       t.indexOf('In a new query, run: alter publication supabase_realtime add table public.chat_messages;') > -1,   // T() folds spaces
+       'each line that is not present, word for word, with what to run', t);
+    is(await page.$eval('#tab-health .ih-status', d => d.open), 'the list is open, not folded away');
+    await shot(page, '.ih-site', 'health-8-database-files.png');
+    await ctx.close();
+    ({ ctx, page } = await open(setup({ statusRuns: [] })));
+    f = await facts(page, '.ih-site');
+    is(f['All SQL files'] && f['All SQL files'][0] === 'asked by each backup copy, once the backups are set up (Settings > Backups). Until then, run supabase-status.sql in the SQL Editor: it only reads.',
+       'no copy has asked yet: where it will come from, and what to run meanwhile', J(f['All SQL files']));
+    await ctx.close();
+    ({ ctx, page } = await open(setup({ statusRuns: [{ at: iso(2 * 60 * MIN), status: { at: iso(2 * 60 * MIN), error: 'A question to the database failed: permission denied' } }] })));
+    f = await facts(page, '.ih-site');
+    is(f['All SQL files'] && new RegExp('^the copy made ' + WHEN + ' \\(2 hours ago\\) could not ask: A question to the database failed: permission denied\\. Run supabase-status\\.sql in the SQL Editor\\.$').test(f['All SQL files'][0]) &&
+       /ih-bad/.test(f['All SQL files'][1]), 'a copy that could not ask: said, with why, in red', J(f['All SQL files']));
     await ctx.close();
 
     /* ------------------------------------------------------------------ */
