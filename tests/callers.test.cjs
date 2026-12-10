@@ -266,7 +266,7 @@ function wrote(calls, counts) {
   /* ------------------------------------------- 4. the deploy, step 11 */
   console.log('\n4. The deploy itself (tools/build-site.cjs, step 11), on a copy');
   const SITE = fs.mkdtempSync(path.join(os.tmpdir(), 'vbp-callers-site-'));
-  for (const n of ['index.html', 'admin.html', 'sw.js', 'manifest.webmanifest', 'netlify.toml', 'CALLERS.md']) fs.copyFileSync(path.join(ROOT, n), path.join(SITE, n));
+  for (const n of ['index.html', 'admin.html', 'offline.html', 'sw.js', 'manifest.webmanifest', 'customer-manifest.webmanifest', 'netlify.toml', 'CALLERS.md']) fs.copyFileSync(path.join(ROOT, n), path.join(SITE, n));
   for (const d of ['assets', 'images', path.join('netlify', 'functions')]) copyTree(path.join(ROOT, d), path.join(SITE, d));
   fs.mkdirSync(path.join(SITE, 'tools'), { recursive: true });
   for (const f of ['build-site.cjs', 'callers.cjs']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(SITE, 'tools', f));

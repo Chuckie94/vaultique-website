@@ -41,13 +41,14 @@ database, from their role's ticks and two-factor, not by which tabs the page
 draws (`supabase-hardening.sql`).
 
 **What Netlify publishes.** Netlify runs `tools/build-site.cjs` on every
-deploy. It copies `index.html`, `admin.html`, `config.js`, `sw.js`,
-`manifest.webmanifest`, `assets/` and `images/` into `dist/`, and Netlify
+deploy. It copies `index.html`, `admin.html`, `offline.html`, `config.js`,
+`sw.js` (with its version written in, build 99), `manifest.webmanifest`,
+`customer-manifest.webmanifest`, `assets/` and `images/` into `dist/`, and Netlify
 publishes `dist/` alone, so nothing else in the folder can be served, whatever
 it is called. The same step stops the deploy if `config.js` is missing or still
 holds the example's placeholders, or if Netlify still holds the platform's
 secret key; puts a fingerprint (`?v=…`) on every script and stylesheet address
-in the two pages; and writes the Content Security Policy (report-only for now)
+in the pages; and writes the Content Security Policy (report-only for now)
 into `dist/_headers` (the scripts part enforced since build 88; the whole of
 it once Netlify holds `CSP_ENFORCE` = `on`, build 94). Never upload a `dist/`
 folder.
@@ -91,7 +92,7 @@ longer contains the check listed for it (`tools/build-site.cjs`, step 11).
 | `chat-push` | A customer's chat message buzzes the staff's phones |
 | `visit-where`, `places` | Where a visit came from, and the town lists for "Where are you browsing from?" |
 | `site-prune` | Every night: throws away raw analytics nobody will read again |
-| `robots`, `sitemap`, `manifest`, `social-image` | `/robots.txt`, `/sitemap.xml`, the installed app's name, and the picture on a shared link |
+| `robots`, `sitemap`, `manifest`, `social-image` | `/robots.txt`, `/sitemap.xml`, the installed apps' details (the Shop Desk's at `/manifest.webmanifest`; from build 99 the customer app's at `/customer-manifest.webmanifest`), and the picture on a shared link |
 | `csp-report` | Receives the security policy's reports, for the function log and, from build 94, kept seven days in the database for Admin > Settings > Security |
 | `_limits.js` | The limits on the website's open doors, in one place (build 94): each door's most from one connection, counted by the database's `throttle()`, and each scheduled job's least gap between two runs. The full table: SETUP.md, "Every door" |
 | `monitor` | Every fifteen minutes (build 95): reads each job's record, the payment webhooks, email, the backups, errors and the slowest database requests, asks each gateway that is switched on about once an hour, writes down each problem, and sends the alerts (email, the owner's phone, the daily summary). It changes nothing in the shop |
@@ -139,11 +140,16 @@ Changing each key, step by step: `KEYS.md` (build 94).
 
 ```
 index.html, admin.html     the storefront and the admin
+offline.html               the customer app's page for no connection (build 99)
 config.js                  this site's Supabase address and public key (yours; never in a zip)
-sw.js, manifest.webmanifest  the installable app
+sw.js                      the one worker: notifications, and from build 99 the customer app's
+                           offline copies, only while Settings > Shop app is on
+manifest.webmanifest       the Shop Desk's details (the admin's app; its fallback file)
+customer-manifest.webmanifest  the customer app's details, Vaultique (build 99; its fallback file)
 assets/                    the scripts and styles; assets/admin/ the admin's, one file per Settings category
                            in assets/admin/settings/; assets/vendor/ the Supabase library and Leaflet, kept here
-images/                    optional photos (see images/README.txt)
+images/                    optional photos, and the app's own pictures: icons, the badge, images/launch/
+                           (the iPhone launch pictures, build 99); see images/README.txt
 netlify.toml               Netlify: the build step, addresses, headers, scheduled functions
 netlify/functions/         the functions (above)
 supabase-*.sql             the website's database: the 28 files and supabase-hardening.sql (SETUP.md);

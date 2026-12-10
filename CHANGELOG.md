@@ -8,6 +8,78 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 99 · 1.69.0 · the customer app, Vaultique (App 1)
+
+- **Settings › Shop app** (`assets/admin/settings/shop-app.js`, new; the
+  row `app` in `site_settings`, no SQL): *Let the shop install as an app*,
+  off as delivered, and *Invite customers to install it*, on. Recorded in
+  the activity record as *Settings · Shop app*. The shop treats anything
+  but a saved "on" as off.
+- **The customer app's details** (`netlify/functions/manifest.js`, the
+  same function as the desk's; fallback `customer-manifest.webmanifest`,
+  new): id, start and scope `/`, standalone, the shop's colour, name and
+  icons, shortcuts Shop (`/shop`), Orders (`/account/orders`) and
+  Wishlist (`/wishlist`), nothing naming the admin. `netlify.toml` sends
+  `/customer-manifest.webmanifest` to the function (`?app=shop`); the
+  function also recognises the path. Both apps now read the shop's name
+  from `businessName`, which Settings › General saves (it asked for
+  `shopName`, which nothing saves), then `shopName`.
+- **The Shop Desk** (`manifest.js`, `manifest.webmanifest`, `admin.html`):
+  short name *Shop Desk*, scope `/admin.html`, id `/admin.html` written out
+  (what browsers worked out before, so installs keep their identity);
+  `apple-mobile-web-app-title` *Shop Desk*.
+- **Which window this is** (`assets/app-window.js`, new, in the `<head>` of
+  both pages): while the switch is on (remembered as `localStorage`
+  `vbp_app`) the shop gets the manifest link, Apple's home-screen tags,
+  twelve launch pictures (`images/launch/`, new) and `viewport-fit=cover`;
+  never with the switch off, not even before it is read. Each installed
+  window remembers in `sessionStorage` `vbp_window` whether it began as
+  the shop or the desk; the admin in a window that began as the shop goes
+  back to `/` with a note.
+- **The customer app in the page** (`assets/shop-app.js`, new): reads the
+  switch on every visit, registers `sw.js` and tells it the switch; the
+  install offer after a second visit or an order, never in checkout, the
+  account, an order or a payment, not again once dismissed; the iPhone
+  guide, never inside Facebook's or Instagram's browser; Account's line
+  (`accountLine()`, with an empty place until the switch is read); *A new
+  version is ready · Refresh*, never a reload; turning off empties the
+  stores from the page as well. Styles: `assets/styles.css`, "Build 99 ·
+  the customer app" (safe areas, the navy strip, the sheet).
+- **The worker** (`sw.js`): offline copies only while the switch is on,
+  in stores named by the build's version (`vbp-files-…`, `vbp-pages-…`;
+  pictures in `vbp-pictures-1`; the switch in `vbp-switch`). Pages from
+  the network, the copy offline only; fingerprinted files kept once their
+  SHA-256 matches; the product list and pictures (the shop's own project,
+  product buckets, no cookies, at most 100) the network first. Never the
+  admin, the account, an order's link, a gift list, a payment's return,
+  functions, Supabase, a signed-in request, `no-store` or `private`, chat
+  photos. Every write through `whileOn()`, and switching off waits for
+  writes under way before emptying the stores. Notifications carry a type
+  (`chat`, `mention`, `monitor`: the admin; `chat-reply`, `shipment-…`:
+  the shop's pages), each destination checked against its side's list.
+  `tools/build-site.cjs` writes the version (`const BUILD`), worked out
+  from the shop side's published files, and the deploy log says it.
+- **The way back** (`tools/build-site.cjs`, RECOVERY.md case 11, SETUP.md):
+  the switch off; or Netlify's `VBP_WORKER` = `98`, which publishes build
+  98's worker (`tests/sw-build98.js`, only if its SHA-256 is build 98's,
+  otherwise the deploy stops) in place of `sw.js`, with a `!` line in every
+  deploy's log until it is deleted. The checks still test the folder's
+  own `sw.js`, so putting build 98's file there by hand would stop the
+  deploy; this is the way to do it.
+- **`offline.html`** and `assets/offline.js` (new): *You are offline*,
+  *Try again*, and the page asked for opens by itself once the connection
+  is back. `X-Robots-Tag: noindex`.
+- `netlify/functions/chat-push.js` and the monitor mark each notification's
+  type. `assets/account.js` shows the app's line above *Signed in as*.
+- **`tools/live-check.cjs`, section 11** (new): both apps' details, the
+  worker's version, the offline page, and whether the switch is on.
+- Tests: `customer-app.test.cjs` (239), `customer-app.browser.cjs` (96),
+  `live-check-apps.test.cjs` (14), new; more in `pwa-icons.cjs`,
+  `build-site.test.cjs`, `chat-push.test.cjs`, `monitor.test.cjs` and
+  `portal.browser.cjs`; changed checks named in
+  WEBSITE-99-CUSTOMER-APP.md, section 12. SECURITY-REVIEW.md, item 14.
+  No SQL file to run.
+
 ## Build 98 · 1.68.0 · the review's fixes, and the portal's greeting and fit
 
 - **The portal's greeting** (`assets/account.js`): "Welcome back" only to

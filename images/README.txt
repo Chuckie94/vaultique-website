@@ -55,3 +55,24 @@ the site, and adjust the filename until it appears.
 
 All of these fall back to a navy/gold treatment when missing.
 None of these images touch the POS in any way.
+
+------------------------------------------------------------------
+5) THE APP'S OWN PICTURES  (part of the website: keep them)
+------------------------------------------------------------------
+Unlike the photos above, these are not optional. Do not delete or rename
+them; the website names each one exactly.
+
+  images/icon-192.png, icon-512.png, icon-maskable-512.png
+      The app icon (the Shop Desk's and, from build 99, the customer
+      app's), and the picture on the iPhone home screen. A shop can upload
+      its own square icon in Settings > Branding, used in front of these.
+  images/badge-96.png
+      The small mark on Android's notification bar. The offline page also
+      asks for it to tell whether the connection is back.
+  images/logo.png, logo-sm.png
+      The shop's mark in the header and the browser tab.
+  images/launch/launch-WIDTHxHEIGHT.png   (twelve, build 99)
+      What an iPhone shows while the customer app opens: the app icon on
+      navy, one picture per iPhone screen size. Added to the page only
+      while Settings > Shop app is on, and fetched only by an iPhone
+      adding the app to its home screen (assets/app-window.js lists them).

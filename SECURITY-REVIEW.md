@@ -3,6 +3,9 @@
 *Brought up to date in build 95: row 12 of the table below, and rows 13
 and 14, found on GitHub after build 94; items 11 and 13.*
 
+*Brought up to date in build 99 (the customer app): item 14, what a phone
+keeps, and row 16, found by the build's own tests before delivery.*
+
 The brief's §3.3, item by item: what could go wrong, what was checked and
 how, what was found, and what keeps it checked from now on.
 
@@ -34,6 +37,7 @@ review does not cover" at the end.
 | 13 | The backup workflow named its database container through the `job` context in the job's own settings, which GitHub allows only in steps, so GitHub refused the whole file from build 92 on: no backup ran (found on GitHub after build 94). | `.github/workflows/backup.yml` | Build 95: set in each step. `tests/workflows.test.cjs` reads every expression in every workflow against GitHub's rules for where it stands. |
 | 14 | Two of Leaflet's files come from npm with Windows line endings; Git on Windows converted them as it committed build 94, so the served copies no longer matched their sha256, the checks failed and the deploy stopped (found on GitHub after build 94). | `assets/vendor/leaflet-1.9.4/` | Build 95: kept with plain line endings, the new sha256 in `assets/vendor/README.txt`; `dependencies.test.cjs` names any file in `assets/vendor` with Windows line endings. |
 | 15 | Build 95's first upload was stopped by GitHub's push protection: a test held the example secret key Supabase's local tool prints for everybody (not the shop's key; GitHub took nothing). A key in a real one's shape has no place in the folder, whoever's it is. | `tests/supabase-keys.test.cjs`, `tests/secure-publish.test.cjs` | Build 95, sent again: the tests' stand-in keys are put together as they run; `secure-publish.test.cjs` reads every file an upload carries for a Supabase secret key or access token, a Flutterwave secret key or a private key, in a real one's shape. |
+| 16 | Build 99, before delivery: a page, file or picture that the customer app's worker was still keeping when Settings › Shop app was turned off could make its store again just after the stores were emptied, so "every store is emptied" did not always hold (the build's browser test caught it). Nothing kept was used: with the switch off the worker answers nothing. | `sw.js` | Every write goes through one place and starts only while the app is on; switching off waits for the writes under way, then empties the stores; looking for a kept copy no longer makes a store. Three checks in `customer-app.test.cjs`, each failing on the worker as it was; three drills. |
 
 Each of 1 to 4 is a check in `tests/security-scan.test.cjs`, which fails if
 the fault comes back. 5 to 10 are checked by the privacy proof in
@@ -41,7 +45,7 @@ the fault comes back. 5 to 10 are checked by the privacy proof in
 
 ---
 
-## The thirteen items
+## The items (thirteen from build 94; the fourteenth from build 99)
 
 ### 1. Injection
 
@@ -325,6 +329,74 @@ exact commit; Dependabot keeps them current.
 *Kept checked by:* `dependencies.test.cjs`, `vendor-npm.test.cjs`, and from
 build 95 `workflows.test.cjs`.
 
+### 14. What a phone keeps (the customer app, build 99)
+
+*Could go wrong:* the customer app's worker (`sw.js`) keeps copies on the
+phone so the shop opens without a connection. It could keep something
+personal (the account, an order, a payment's return, a chat photo) where the
+next person to pick up the phone sees it; keep something the admin loads;
+show an old or altered file after an upload; keep the site's answer for a
+missing file as if it were a picture or a script; open another site from a
+notification; or go on keeping after the switch is turned off.
+
+*Checked, and how:*
+- **Off as delivered.** With Settings › Shop app off the worker keeps
+  nothing and answers nothing: the browser fetches everything itself, as
+  with build 98's worker. The switch is the row `app` in `site_settings`,
+  which anybody can read, like every row there, and only staff with
+  Settings can change: the privacy proof shows both for the table.
+- **A list, not a guess.** Kept: the home, shop, product, policies,
+  compare, wishlist and FAQ pages (each is the same public `index.html`),
+  the offline page, the scripts and styles, `config.js` (public), the
+  public product list and product pictures. Never kept, and mostly never
+  even answered: the account's pages, an order's page, a gift list, a
+  payment's return, the admin and everything it loads (told apart by its
+  address, by the page that asked and by the window that asked), every
+  server function except the public product list and the picture service,
+  the product list's preview, anything sent with a sign-in (`Authorization`
+  or `apikey`), part of a file, and anything marked `no-store` or `private`.
+- **Checked before it is kept.** A whole answer (200), from this site or
+  openly from the picture store, never an opaque one. A page must be a page
+  and a picture a picture, so Netlify's answer for a missing file (the
+  shop's page) is never kept as one. A file whose address carries a
+  fingerprint is kept only if its SHA-256 matches.
+- **Pictures** only from the shop's own Supabase project (the one
+  `config.js` names), only from the product buckets, never the chat's,
+  and fetched without cookies.
+- **Limits:** 30 pages besides the home page, 100 pictures.
+- **Uploads.** Each deploy gives the worker a version worked out from the
+  shop's files. A new version empties the old stores, carrying over only
+  what cannot have changed, and the page says "A new version is ready ·
+  Refresh"; it never reloads by itself.
+- **Switched off,** every store is emptied: by the worker, which first lets
+  any write under way finish and starts none after (row 16), and by the
+  page itself, which also works with build 98's worker put back.
+- **Build 98's worker put back** (RECOVERY.md, case 11) is a Netlify
+  setting, `VBP_WORKER` = `98`, not a file changed by hand. The deploy
+  publishes `tests/sw-build98.js` in place of `sw.js` only if its SHA-256
+  is that of build 98's worker, and stops otherwise, so the setting cannot
+  publish any other file as the worker; every deploy's log says so while it
+  is set. The checks before each deploy never see the setting.
+- **Notifications** carry a type. The admin's open `/admin.html` only; the
+  customer's open only the shop's own pages. An address on another site,
+  or not on its side's list, is refused.
+- **The admin opened inside the customer app** goes back to the shop with a
+  note. That is a convenience, not a lock: the admin still asks for its
+  sign-in and two-step code, as before.
+- **Nothing new leaves the phone.** The count of visits used to decide when
+  to offer the app stays in the browser.
+- **No script written into a page.** The new code is in files
+  (`app-window.js`, `shop-app.js`, `offline.js`), allowed by the enforced
+  script policy, and builds the page with `textContent` and `setAttribute`
+  only. No new secret, and no new input on the server: the manifest
+  function chooses between two fixed sets of details.
+
+*Kept checked by:* `customer-app.test.cjs` (the worker, run with an
+in-memory store and network), `customer-app.browser.cjs` (in Chromium, with
+a phone's and an iPhone's sizes), `pwa-icons.cjs`, `build-site.test.cjs`,
+`portal.browser.cjs` (section 10), `chat-push.test.cjs`, `monitor.test.cjs`,
+`csp.browser.cjs`, `live-check-apps.test.cjs`; and the build's drills.
+
 ---
 
 ## What this review does not cover
@@ -345,3 +417,7 @@ build 95 `workflows.test.cjs`.
 - **The accounts that hold the keys** (Netlify, GitHub, Supabase, the
   gateways, AWS, Backblaze, the domain): each needs a strong password and
   two-factor sign-in. Not checked here.
+- **Real phones** (build 99). The customer app was tried in Chromium at a
+  phone's and an iPhone's sizes; Safari on a real iPhone and Chrome on a
+  real Android phone were not. The build's notes list what only a phone
+  can show.

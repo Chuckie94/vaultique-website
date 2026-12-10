@@ -35,6 +35,11 @@
         least a year), and whether the shop's own domain is ready for the
         browsers' preload list, which is optional (tools/hsts.cjs; SETUP.md,
         "HSTS"). Run with the https:// address.
+    11. THE TWO APPS (build 99): the Shop Desk's details (/manifest.webmanifest:
+        "Shop Desk", reaching the admin page only), the customer app's
+        (/customer-manifest.webmanifest: the shop's own pages, nothing that
+        names the admin), the worker's version for this deploy, the offline
+        page, and whether Settings > Shop app is on.
 
    READ ONLY. Ordinary GET requests to your own site; nothing is changed
    anywhere. The list of files comes from this folder, so it always checks
@@ -385,6 +390,57 @@ async function checkHealth() {
   else ok('it tells anybody nothing more');
 }
 
+/* 11. BUILD 99: the two apps (netlify/functions/manifest.js, sw.js,
+   offline.html) and Settings > Shop app. Read only, like the rest. */
+async function checkApps() {
+  console.log('\n11. The two apps: the Shop Desk and the customer app (build 99)');
+  const v = await json('/assets/version.js');
+  const live = v.status === 200 ? buildIn(v.text) : 0;
+  if (!live) { note('which build is live is not known (section 8), so the two apps were not checked'); return; }
+  if (live < 99) { note('the live site is build ' + live + ', older than build 99: there is no customer app yet'); return; }
+
+  const desk = await json('/manifest.webmanifest');
+  const d = desk.body || {};
+  if (desk.status === 200 && d.short_name === 'Shop Desk' && d.scope === '/admin.html' && d.id === '/admin.html') {
+    ok('the Shop Desk: "Shop Desk" on the home screen, reaching the admin page only (' + (d.name || 'no name') + ')');
+  } else {
+    fail('/manifest.webmanifest is not build 99\'s Shop Desk (short name ' + JSON.stringify(d.short_name) + ', reach ' +
+         JSON.stringify(d.scope) + '): netlify/functions/manifest.js or netlify.toml was not uploaded with build 99');
+  }
+
+  const app = await json('/customer-manifest.webmanifest');
+  const a = app.body;
+  if (app.status === 200 && a && a.id === '/' && a.start_url === '/' && a.scope === '/') {
+    ok('the customer app: "' + (a.short_name || '') + '", opening the shop\'s home page (' + (a.name || 'no name') + ')');
+    if (/\/admin/i.test(JSON.stringify(a))) fail('the customer app\'s details name the admin: they must not (netlify/functions/manifest.js)');
+    else ok('nothing in the customer app\'s details names the admin');
+  } else if (app.status === 200 && /^\s*(<!doctype html|<html)/i.test(app.text || '')) {
+    fail('/customer-manifest.webmanifest is answered with the shop\'s page: netlify.toml and customer-manifest.webmanifest ' +
+         'were not uploaded with build 99');
+  } else {
+    fail('/customer-manifest.webmanifest answered ' + (app.status || app.error) + ' without the customer app\'s details');
+  }
+
+  const w = await json('/sw.js');
+  const line = /^const BUILD = '([^'\n]*)';$/m.exec(w.text || '');
+  if (w.status !== 200) fail('/sw.js answered ' + (w.status || w.error));
+  else if (line && /^[0-9a-f]{10}$/.test(line[1])) ok('the worker carries this deploy\'s version (' + line[1] + '), so phones are told of each new upload');
+  else if (line) fail('the worker says "' + line[1] + '" rather than a version: Netlify published the folder without running tools/build-site.cjs');
+  else note('/sw.js is an older worker (build 98\'s, put back as RECOVERY.md describes?): the customer app keeps nothing until build 99\'s is back');
+
+  const off = await json('/offline.html');
+  if (off.status === 200 && /You are offline/.test(off.text || '')) ok('the offline page is there');
+  else fail('/offline.html is not the offline page (answered ' + (off.status || off.error) + '): offline.html was not uploaded');
+
+  const sb = await webSupabase();
+  if (!sb) { note('could not read the Supabase address from /config.js, so Settings > Shop app was not asked'); return; }
+  const st = await askSupabase(sb, 'site_settings?key=eq.app&select=data');
+  if (!Array.isArray(st.body)) { note('Settings > Shop app could not be read (' + (st.status || st.error) + ')'); return; }
+  const on = st.body[0] && st.body[0].data && st.body[0].data.enabled === true;
+  if (on) plain('Settings > Shop app is on' + (st.body[0].data.installOffer === false ? ', without the invitation to install' : ', inviting returning customers to install it'));
+  else plain('Settings > Shop app is off (as delivered): the shop is not offered as an app, and the worker keeps nothing');
+}
+
 /* 10. BUILD 94: HSTS, how long and the preload list (tools/hsts.cjs). */
 async function checkHsts() {
   console.log('\n10. HSTS: how long browsers keep to HTTPS, and the preload list (build 94)');
@@ -438,6 +494,7 @@ async function checkHsts() {
   await checkVersion();
   await checkHealth();
   await checkHsts();
+  await checkApps();
   console.log('\n  ' + (fails ? fails + ' to fix' : 'nothing to fix') + (notes ? ', ' + notes + ' worth knowing' : '') + '\n');
   process.exit(fails ? 1 : 0);
 })();

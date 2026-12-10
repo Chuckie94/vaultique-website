@@ -54,7 +54,7 @@ function copy(from, to) {
 function site(name, runner) {
   const dir = path.join(TMP, name);
   fs.rmSync(dir, { recursive: true, force: true });
-  for (const n of ['index.html', 'admin.html', 'sw.js', 'manifest.webmanifest', 'assets', 'images']) copy(path.join(ROOT, n), path.join(dir, n));
+  for (const n of ['index.html', 'admin.html', 'offline.html', 'sw.js', 'manifest.webmanifest', 'customer-manifest.webmanifest', 'assets', 'images']) copy(path.join(ROOT, n), path.join(dir, n));
   copy(BUILD, path.join(dir, 'tools', 'build-site.cjs'));
   fs.writeFileSync(path.join(dir, 'config.js'), CONFIG);
   if (runner) {

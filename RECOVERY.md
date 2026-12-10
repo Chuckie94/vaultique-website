@@ -130,7 +130,7 @@ checks out in Admin › Settings › Backups.
 
 ---
 
-## The ten cases
+## The eleven cases
 
 ### 1. A database failure
 
@@ -270,6 +270,34 @@ checks out.
 
 ---
 
+### 11. The customer app (build 99)
+
+*You see*: something wrong in the installed app, Vaultique (a page that
+looks out of date, the offline page when there is a connection), or you
+simply want the app gone for now.
+
+*Do*: Admin › Settings › Shop app, turn *Let the shop install as an app*
+off, and press *Save changes*. Each phone that opens the shop afterwards
+empties what the app kept, nothing offers to install it any more, and an
+installed app opens the website. Nothing in the database changes.
+
+If the worker itself is at fault (the shop misbehaves even with the
+switch off), or the admin cannot be reached, the other way, in Netlify:
+Site configuration › Environment variables › Add a variable, Key
+`VBP_WORKER`, Value `98`; then Deploys › Trigger deploy › Deploy site.
+That deploy publishes build 98's worker in place of build 99's (it is
+kept in the folder as `tests/sw-build98.js`, and published only if it is
+exactly that file). Browsers fetch the worker afresh on the next visit
+(`netlify.toml` forbids keeping it); build 98's worker keeps nothing and
+answers no request, so the app's copies are no longer used. Every
+deploy's log says "Worker: build 98's, put back" until you delete
+`VBP_WORKER` and deploy again. Everything else in build 99 stays as it
+is. Send me the deploy log and what went wrong.
+
+*Done when*: the shop on your phone shows no invitation to install, and
+`node tools/live-check.cjs`, section 11, says the switch is off (for the
+second way: that the worker has no version line).
+
 ## The drill, every three months
 
 So a restore is never tried for the first time in an emergency.
@@ -317,6 +345,7 @@ never missing from it.
 | `HSTS_PRELOAD` | `on` only for the browsers' HSTS preload list (build 94, SETUP.md, "HSTS") |
 | `ANALYTICS_KEEP_DAYS`, `LOW_STOCK_AT` | optional figures (SETUP.md) |
 | `VBP_DEPLOY_GATE`, `VBP_IN_GATE` | the deploy step's own; never set by hand |
+| `VBP_WORKER` | `98` only for case 11 (the customer app's worker at fault), then deleted (build 99) |
 | `URL` | set by Netlify itself |
 
 **GitHub** (Settings › Secrets and variables › Actions), for the copies:

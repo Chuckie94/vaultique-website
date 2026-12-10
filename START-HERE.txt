@@ -1,4 +1,4 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 98
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 99
 ====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
@@ -13,54 +13,70 @@ door, the security policy's week, and the proof of privacy), build 95
 (monitoring and alerts, and Infrastructure Health), build 96 (scale,
 measured: the product list under load, photos at the size the shop
 shows them, busy days), build 97 (the welcome email sent by itself
-to each new subscriber, and the checkout agreement kept on each order)
-and build 98 (the customer portal's greeting and its fit on a computer,
+to each new subscriber, and the checkout agreement kept on each order),
+build 98 (the customer portal's greeting and its fit on a computer,
 restores that bring back everything, a report of what the database
-has, and who may call each function). Upload this and you are up to
-date. Upload 98 only: it holds 97 back to 84.
+has, and who may call each function) and build 99 (the customer app,
+Vaultique, switched off until you turn it on, and the admin's app
+renamed Shop Desk). Upload this and you are up to date. Upload 99
+only: it holds 98 back to 84.
 
-BUILD 98 HAS NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 97
-is live and its steps are done: do A, L and Z3 below, and Z's part 1
+BUILD 99 HAS NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 98
+is live and its steps are done: do A, L and Z4 below, and Z's part 1
 again if you had done step Z (every upload brings back netlify.toml's
-placeholder). About fifteen minutes.
+placeholder). About twenty-five minutes, most of it trying the app on
+two phones (Z4). The customer app is switched off as delivered: until
+you switch it on in Z4, the shop is exactly the website it was.
 
 IF GITHUB DESKTOP STILL HOLDS A COMMIT OF BUILD 95'S FIRST COPY that was
 never pushed (the one stopped with "Push blocked: secret detected"),
 take it back first (History, right-click the top commit, Undo commit),
 then upload this as step A says: GitHub reads every commit waiting to
-go up, so that one would stop this upload too. Build 98, like 97 and
-96, holds the copy of 95 sent again, which has no such key.
+go up, so that one would stop this upload too. Build 99, like 98, 97
+and 96, holds the copy of 95 sent again, which has no such key.
 
 FIRST, SEE WHICH BUILD IS LIVE: open
 https://vaultiqueboutique.com/api/health.
+  It says "build":98 and you ran build 97's eleven SQL files (build 98
+  added none): steps B to K2 are done. Do A, L and Z4, and any of M to
+  Z3 not done yet. If you did step Z, do its part 1 again after this
+  upload (every upload brings back netlify.toml's placeholder; the
+  deploy log says so); its parts 2 to 4 stay done.
   It says "build":97 and you ran its eleven SQL files: steps B to K2
-  are done. Do A, L and Z3, and any of M to Z2 not done yet. If you did
+  are done. Do A, L, Z3 and Z4, and any of M to Z2 not done yet. If you did
   step Z with build 96 or 97, do its part 1 again after this upload
   (every upload brings back netlify.toml's placeholder; the deploy log
   says so); its parts 2 to 4 stay done.
   It says "build":96 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, L, X and Z2, and any of M to Y not done yet. If you
-  did step Z with build 96, do its part 1 again after this upload (every
+  done. Do A, K2, L, X, Z2, Z3 and Z4, and any of M to Y not done yet.
+  If you did step Z with build 96, do its part 1 again after this upload (every
   upload brings back netlify.toml's placeholder; the deploy log says
   so); its parts 2 to 4 stay done. If you did not, do all of step Z.
   It says "build":95 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, L, X, Z and Z2, and any of M to Y not done yet.
+  done. Do A, K2, L, X, Z, Z2, Z3 and Z4, and any of M to Y not done
+  yet.
   It says "build":94 and you ran its nine SQL files: steps B to J are
-  done. Do A, then K to Z2.
+  done. Do A, then K to Z4.
   It says "build":93 and you ran build 93's eight SQL files: steps B to I
-  are done. Do A, then J to Z2. If you already ran supabase-limits.sql
+  are done. Do A, then J to Z4. If you already ran supabase-limits.sql
   (step J) while build 93 was live, that is fine: nothing to undo, and
   step J is done too. (Build 94 most likely never went live: GitHub
   Desktop changed two of its files on the way up, its checks failed and
   Netlify stopped it; WHAT CHANGED IN 95, last part.)
-(Build 98 adds one step and moves no letter: Z3, trying the portal's
-greeting, Infrastructure Health's new lines and the database report,
-about ten minutes, after Z2. Build 97 added K2, its one SQL file, after
-K, and Z2, trying the welcome email and the checkout agreement, after
-Z. Build 96 added step Z.)
+(Build 99 adds one step and moves no letter: Z4, the customer app,
+switched on and tried on an Android phone and an iPhone, about fifteen
+minutes, after Z3. Build 98 added Z3, trying the portal's greeting,
+Infrastructure Health's new lines and the database report, after Z2.
+Build 97 added K2, its one SQL file, after K, and Z2, trying the
+welcome email and the checkout agreement, after Z. Build 96 added step
+Z. Build 98's copy of this list left Z3 out of the lines for builds 93
+to 96; it is in them now.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
-that way). BUILD 98 HAS NONE TO RUN. It brings one report,
+that way). BUILD 99 HAS NONE TO RUN: the customer app's switch is kept
+in the shop's settings table, which every visitor may read and only
+the owner, or staff allowed Settings, may change, as for every other
+setting. BUILD 98 HAD NONE EITHER. It brought one report,
 supabase-status.sql, which only reads: what your database has, file by
 file (step Z3, 4); it is in the message that came with build 98.
 BUILD 97 HAS ONE, supabase-agreement.sql (step K2), in the
@@ -76,12 +92,12 @@ The files of the same names in this folder are exactly the latest
 copies in the chat; they are here for the website's own checks, and
 you never need to open them.
 
-NEW IN 84 TO 98 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 99 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
 THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, LIMITS,
 THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, MONITORING AND
-ALERTS, SCALE, THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT, AND THE
-REVIEW'S FIXES WITH THE PORTAL'S GREETING.
+ALERTS, SCALE, THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT, THE
+REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP.
   ELEVEN SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
@@ -94,9 +110,9 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING.
   and the outside monitor (step W, about twenty minutes), photos at the
   size the shop shows them and busy days (step Z, about fifteen
   minutes), trying the welcome email and the checkout agreement
-  (step Z2, about five minutes), and trying build 98 (step Z3, about
-  ten minutes). Do these in order. Each one says how you know it is
-  done.
+  (step Z2, about five minutes), trying build 98 (step Z3, about ten
+  minutes), and the customer app (step Z4, about fifteen minutes). Do
+  these in order. Each one says how you know it is done.
 
   A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. With
      GitHub Desktop, one commit; in the browser, six drags. If GitHub
@@ -107,13 +123,17 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING.
      (HOW-TO-UPLOAD.txt, A): GitHub took nothing.
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 61 of 63 files passed, 2 skipped, ... before publishing.
+       Checks: node: 63 of 65 files passed, 2 skipped, ... before publishing.
      (of the two skipped, one needs a database and runs on GitHub's
      database job; the other compares assets/vendor with npm's own
      files, which Netlify does not install, and runs on GitHub)
      and further down:
        Who may call each function: all 39 check their callers as
        CALLERS.md lists.
+       Worker: version 3f9a1c07be. The customer app's offline copies
+       follow it (Settings > Shop app).
+     (ten letters and digits, different with each upload that changes
+     the shop's files)
        Scripts: enforced. Only this site, its own inline scripts and
        Lenco's card window may run scripts.
        Checked: no secret key and no card field in anything published.
@@ -236,7 +256,7 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING.
      Admin > Orders and Admin > Subscribers say nothing about them.
 
   L. OPEN https://vaultiqueboutique.com/api/health on your phone.
-     Done when: it says "status":"working" and "build":98. Fifteen
+     Done when: it says "status":"working" and "build":99. Fifteen
      minutes after step K it also says "monitor":"on time" ("not set up"
      until then).
 
@@ -656,6 +676,98 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING.
      Done when: the test account said Welcome and then Welcome back,
      the dashboard fits the laptop's screen, and Infrastructure Health
      shows Node 22.
+
+  Z4. THE CUSTOMER APP, VAULTIQUE (about fifteen minutes: a laptop,
+     then an Android phone and an iPhone). It is switched off as
+     delivered: until part 1, the shop is exactly the website it was,
+     and nothing on a phone offers to install it.
+     1. SWITCH IT ON, on the laptop: Admin > Settings > Shop app. Turn
+        on "Let the shop install as an app"; "Invite customers to
+        install it" appears under it, already on. Press Save changes.
+        It says each phone picks this up the next time the shop is
+        opened on it. Only the owner, or staff allowed Settings, can
+        change it, as with every setting.
+     2. ON THE ANDROID PHONE, in Chrome: open
+        https://vaultiqueboutique.com and look at two or three pieces.
+        Close the tab, then open the shop again. A strip at the foot of
+        the screen says "Install the Vaultique app" (never on a first
+        visit, and never in checkout, the account or an order's page).
+        Press Install, then open Vaultique from the home screen: it
+        opens full screen, with navy under the clock and battery. At
+        the foot of your account's dashboard, above "Signed in as": "The
+        Vaultique app", "Installed on this phone". If no strip appears,
+        Chrome's menu (the three dots) has
+        Install app or Add to Home screen; Chrome alone decides when it
+        may offer.
+     3. ON THE IPHONE, in Safari: the same two visits. The strip says
+        "Tap Share, then Add to Home Screen". Do that, then open
+        Vaultique from the home screen: a navy launch picture with the
+        app icon, then the shop full screen, the clock and battery over
+        navy, nothing hidden by the notch or the bar at the bottom.
+     4. OFFLINE, on either phone, in the app: open a piece's page, then
+        turn on airplane mode. The pages you saw open again. Any other
+        page says "You are offline", with Try again. Turn airplane mode
+        off: within about fifteen seconds the page you asked for opens
+        by itself.
+     5. THE SHOP DESK (the admin's app). Installed from now on, it is
+        called Shop Desk and opens Live chats. One installed before
+        this build keeps its old name on an iPhone (an iPhone keeps the
+        name it was added with: remove it and add it again from
+        /admin.html to see Shop Desk); on Android it takes the new name
+        when Chrome next refreshes the app's details, which it does when
+        the app is opened, and may ask first. The admin itself is
+        unchanged and still
+        asks for a staff sign-in. The customer app never links to it,
+        and an admin address opened inside the customer app goes back to
+        the shop, which says the admin opens in a browser or the Shop
+        Desk.
+     6. FROM THE LAPTOP, if you use it: node tools/live-check.cjs.
+        Section 11 checks both apps' details, the worker's version, the
+        offline page, and says whether the switch is on.
+     THE WAY BACK, AT ANY TIME: Admin > Settings > Shop app, turn "Let
+     the shop install as an app" off and press Save changes. Each phone
+     that opens the shop afterwards empties what the app kept, the
+     install offer stops, and an installed app opens the website.
+     RECOVERY.md, case 11, has the other way, for a day when the app's
+     worker itself is at fault: one Netlify setting, VBP_WORKER = 98,
+     publishes build 98's worker in its place.
+     Done when: Vaultique opened full screen from the home screen of both
+     phones, Account said it is installed, and a page seen before opened
+     in airplane mode.
+
+  WHAT CHANGED IN 99
+    * THE CUSTOMER APP, VAULTIQUE. With Admin > Settings > Shop app on,
+      the shop installs on a phone's home screen as Vaultique: full
+      screen, the shop's app icon, a navy launch picture and a navy
+      status bar, laid out around the notch and the bar at the bottom.
+      Android is invited to install it after a second visit or an
+      order, never in checkout or the account, and not again once
+      dismissed; an iPhone is shown the two taps instead. Account says
+      whether it is installed on that phone. It is off as delivered.
+    * PAGES ALREADY SEEN OPEN WITHOUT A CONNECTION; any other shows "You
+      are offline" with Try again, and carries on by itself when the
+      connection is back. Kept on the phone: the shop's pages, their
+      scripts and styles, the public product list and up to 100 product
+      pictures. Never kept: the admin, a customer's account, orders,
+      laybys, payments, chat photos, or anything from a sign-in.
+    * A NEW UPLOAD IS ANNOUNCED, never loaded by itself: "A new version
+      is ready", with Refresh. What the phone kept is replaced, and the
+      pages seen are carried over.
+    * TURNED OFF, EVERYTHING GOES: each phone empties what it kept the
+      next time it opens the shop, and the shop is the website again.
+    * THE ADMIN'S APP IS NOW SHOP DESK: the same app, renamed, reaching
+      only /admin.html. The customer app never links to the admin, and
+      the admin opened inside the customer app's window is sent back to
+      the shop with a note. The checks before each deploy fail if the
+      shop's pages, its scripts or the customer app's details link to
+      the admin.
+    * NOTIFICATIONS OPEN ONLY THEIR OWN PLACE: a customer's opens a page
+      of the shop, never the admin; staff alerts open the admin.
+    * tools/live-check.cjs, section 11, checks both apps from outside.
+    * No SQL to run, and nothing to set in Netlify. Payments,
+      Flutterwave and Lenco did not change. WEBSITE-99-CUSTOMER-APP.md
+      has the whole account, the tests, and what only a real phone can
+      show.
 
   WHAT CHANGED IN 98
     * THE PORTAL'S GREETING. Until this build the dashboard said

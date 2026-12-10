@@ -117,6 +117,7 @@ const server = http.createServer((req, res) => {
     const said = open(first.body);
     is(said.title === 'Precious wrote to the shop' && /black tote/.test(said.body) && said.tag === 'chat-c1',
        'and it still opens, with the phone\'s own key, to what the customer wrote', JSON.stringify(said));
+    is(said.type === 'chat', 'build 99: marked as the admin\'s chat, so a tap opens the admin (sw.js) and nothing else', said.type);
 
     console.log('\nThe same customer again, and somebody else');
     await call({ kind: 'message', conversation: 'c1', message: 'm2' });
@@ -129,6 +130,7 @@ const server = http.createServer((req, res) => {
     const m = pushes[3] || { headers: {} };
     is(m.headers.urgency === 'high' && m.headers.topic && m.headers.topic !== first.headers.topic,
        'is urgent too, and not swallowed by the customer\'s next message', JSON.stringify(m.headers.topic));
+    is(open(m.body).type === 'mention', 'build 99: marked as a mention, the admin\'s side', open(m.body).type);
 
     console.log('\nWith previews switched off');
     chatSettings = { pushPreview: false };
@@ -152,6 +154,7 @@ const server = http.createServer((req, res) => {
        says.url === '/?chat=open' && says.tag === 'reply-r1',
        'that the shop has replied, opening the chat when tapped', JSON.stringify(says));
     is(!/black tote/.test(JSON.stringify(says)), 'and never what was said: it shows on a locked screen');
+    is(says.type === 'chat-reply', 'build 99: marked as the customer\'s, so a tap opens the shop\'s own pages and never the admin', says.type);
 
     console.log('\nWithin the hour, as the owner asked');
     lastCustomerAt = new Date(Date.now() - 90 * 60000).toISOString();     // an hour and a half ago

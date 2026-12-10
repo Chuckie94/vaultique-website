@@ -134,6 +134,29 @@
         it. A copy of the site built by one of the checks (VBP_IN_GATE) is
         not a deploy, and skips it, as it skips step 6.
 
+    12. BUILD 99 · GIVES THE WORKER ITS VERSION, AND PUBLISHES THE CUSTOMER
+        APP'S FILES. dist/sw.js gets a version worked out from every file
+        published for the shop's side (the folder's own copy says 'dev'),
+        so the customer app's offline stores change with every upload that
+        changes one of them, and the worker empties the old ones when it
+        takes over. offline.html (the page the app shows with no network)
+        is prepared like the other two pages, and
+        customer-manifest.webmanifest is published beside
+        manifest.webmanifest. A worker without the line keeps nothing, and
+        the log says so.
+
+        Netlify environment variable, for a day when the customer app's
+        worker itself is at fault (RECOVERY.md, case 11):
+          VBP_WORKER = 98   publish build 98's worker in place of sw.js. It
+                            is kept in tests/sw-build98.js and published
+                            only if its SHA-256 is that of build 98's
+                            sw.js; otherwise the deploy stops. It keeps
+                            nothing and answers no request, so the customer
+                            app's copies are no longer used. Never quietly:
+                            every deploy's log says so until the setting is
+                            deleted. The checks still test the folder's
+                            own sw.js.
+
    It changes nothing outside dist/, reads nothing from the internet, and
    needs nothing installed but Node itself. From build 98 the deploy log
    names the version of Node it ran on ("Node: v22.12.0"); Admin >
@@ -169,8 +192,9 @@ const GATE = process.argv.indexOf('--root') < 0 || process.argv.indexOf('--gate'
 /* THE WEBSITE. Nothing else is published. A new page or a new top-level
    folder has to be added here, and the build says so (see "left out"
    below) rather than leaving it to be found missing on the live site. */
-const PAGES = ['index.html', 'admin.html'];
-const FILES = PAGES.concat(['config.js', 'sw.js', 'manifest.webmanifest']);
+const PAGES = ['index.html', 'admin.html', 'offline.html'];   // build 99: the customer app's offline page
+const FILES = PAGES.concat(['config.js', 'sw.js', 'manifest.webmanifest',
+  'customer-manifest.webmanifest']);                              // build 99: the customer app's details
 const FOLDERS = ['assets', 'images'];
 
 /* Files another service sometimes asks a shop to put at the top of its
@@ -604,6 +628,61 @@ function preparePage(page) {
   fs.writeFileSync(file, out);
 }
 
+/* ------------------------------------------ build 99: the worker's version */
+/* sw.js keeps the customer app's offline copies (pages, scripts, the
+   product list and pictures) in stores named after the build they came
+   from, and empties every other store when it takes over, so a new upload
+   never serves anything kept from an old one. The version is worked out
+   here from every file this deploy publishes for the shop's side, so it
+   changes whenever one of them changes and at no other time. The admin's
+   files (admin.html and assets/admin/) are left out: the app never keeps
+   them, and an upload that changes only the admin should not tell every
+   customer's phone that a new version is ready. The folder's own sw.js
+   says 'dev'. A worker without the line (build 98's, put back) keeps
+   nothing, and the build goes on. */
+const WORKER_LINE = /^const BUILD = '[^'\n]*';$/m;
+function shopSide(rel) {
+  return rel !== 'sw.js' && rel !== '_headers' && rel !== 'admin.html' && rel.indexOf('assets/admin/') !== 0;
+}
+/* The way back (RECOVERY.md, case 11). VBP_WORKER = 98 publishes build
+   98's worker, kept in tests/sw-build98.js, in place of sw.js: the exact
+   file, checked by its SHA-256, or the deploy stops. Any other word is
+   named and ignored. */
+const SW98_SHA256 = '0cd04f2532cc4695e89b53ed084f26871f6afc13677adb7efacd4eaad507f4a0';
+function workerPutBack() {
+  const word = String(process.env.VBP_WORKER || '').trim();
+  if (!word) return false;
+  if (word !== '98') {
+    warn('VBP_WORKER = ' + word.slice(0, 20) + ' is not understood (98, or delete it). The worker in the folder is published.');
+    return false;
+  }
+  const from = path.join(ROOT, 'tests', 'sw-build98.js');
+  const buf = fs.existsSync(from) ? fs.readFileSync(from) : null;
+  if (!buf || crypto.createHash('sha256').update(buf).digest('hex') !== SW98_SHA256) {
+    stop('VBP_WORKER = 98, but tests/sw-build98.js is ' + (buf ? 'not build 98\'s worker' : 'missing') +
+         '. Put the file back as it came in the zip, or delete VBP_WORKER in Netlify.');
+  }
+  fs.writeFileSync(path.join(OUT, 'sw.js'), buf);
+  return true;
+}
+
+function stampWorker() {
+  const file = path.join(OUT, 'sw.js');
+  const text = fs.readFileSync(file, 'utf8');
+  if (!WORKER_LINE.test(text)) return null;
+  const h = crypto.createHash('sha256');
+  const rels = filesUnder(OUT).map((f) => path.relative(OUT, f).split(path.sep).join('/'))
+    .filter(shopSide).sort();
+  for (const rel of rels) {
+    h.update(rel + '\0');
+    h.update(fs.readFileSync(path.join(OUT, rel)));
+    h.update('\0');
+  }
+  const v = h.digest('hex').slice(0, 10);
+  fs.writeFileSync(file, text.replace(WORKER_LINE, "const BUILD = '" + v + "';"));
+  return v;
+}
+
 /* --------------------------------------------- step 8: secrets, card fields */
 function filesUnder(dir) {
   const out = [];
@@ -731,6 +810,8 @@ function noSecretsNoCardFields(dir) {
   }
 
   for (const p of PAGES) preparePage(p);
+  const putBack = workerPutBack();
+  const workerVersion = putBack ? null : stampWorker();
   noSecretsNoCardFields(OUT);
 
   POLICY['script-src'] = POLICY['script-src'].concat(hashes, LENCO_ORIGINS);   // build 88: Lenco's card window, after the hashes
@@ -772,6 +853,14 @@ function noSecretsNoCardFields(dir) {
 
   say(copied + ' files published (' + (bytes / 1048576).toFixed(1) + ' MB); nothing else in the folder is published.');
   say(stamped + ' script and stylesheet addresses fingerprinted.');
+  if (putBack) {
+    warn('Worker: build 98\'s, put back (VBP_WORKER = 98). It keeps nothing, so the customer app\'s offline copies are ' +
+         'no longer used. Delete VBP_WORKER in Netlify and deploy again to end this.');
+  } else {
+    say(workerVersion
+      ? 'Worker: version ' + workerVersion + '. The customer app\'s offline copies follow it (Settings > Shop app).'
+      : 'Worker: sw.js has no version line, so it keeps nothing for offline use (an older worker).');
+  }
   say('Security policy: ' + (enforceAll ? 'ENFORCED, the whole of it (CSP_ENFORCE)' : 'report-only') + ', ' +
       hashes.length + ' inline scripts allowed by their contents, ' +
       (reports ? 'reports to ' + REPORT_TO : 'reports switched off (CSP_REPORTS)') + '.');

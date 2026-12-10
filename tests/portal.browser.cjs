@@ -105,6 +105,9 @@ const who = req => TOKENS[String(req.headers.authorization || '').replace(/^Bear
 const at = (min) => new Date(Date.now() - min * 60000).toISOString();
 const buyer = USERS['buyer@example.com'].id;
 let ORDERS, AUTH, PORTAL, REWARDS_ASKED, NEWS, PASSWORDS_SET;
+/* Build 99: Settings > Shop app (key app), off unless a check turns it on,
+   and how long its answer takes, so Account can be drawn before it comes. */
+let APP_SETTING = null, APP_SLOW = 0;
 function seed() {
   const o = (x) => Object.assign({ currency: 'ZMW', customer_id: buyer, name: 'Test Buyer', phone: '0977000001', address: null,
     pos_receipt: null, pos_receipt_no: null, pos_completed_at: null, pos_sale_id: null, paid_at: null,
@@ -188,6 +191,10 @@ const server = http.createServer((req, res) => {
       if (key === 'eq.customer-accounts') return send(200, [{ data: { accountsEnabled: true, orderHistory: true, guestCheckout: true } }]);
       if (key === 'eq.shopping') return send(200, [{ data: { rewardsOnline: true, wishlist: true } }]);
       if (key === 'eq.general') return send(200, [{ data: { businessName: 'Vaultique Boutique Point' } }]);
+      if (key === 'eq.app') {
+        const rows = APP_SETTING ? [{ data: APP_SETTING }] : [];
+        return APP_SLOW ? setTimeout(() => send(200, rows), APP_SLOW) : send(200, rows);
+      }
       return send(200, []);
     }
     if (p === '/web/rest/v1/customers') {
@@ -645,6 +652,46 @@ const hello = (page) => page.evaluate(() => {
     is(box2 === '16px' && phone.stacked && phone.fits && phone.rules === 2,
        'on a phone: the boxes at 16 pixels (no zooming in when tapped), and the dashboard one group under the next, as before', J({ box2, phone }));
     await ctx2.close();
+
+    /* ------------------------------------------------------------------ 10 */
+    console.log('\n10. The customer app in Account (build 99)');
+    const ctx3 = await context(browser);
+    const ap = await ctx3.newPage(); watch(ap);
+    await signIn(ap, 'buyer@example.com');
+    await ap.goto(base + '/account', { waitUntil: 'networkidle' });
+    await ap.waitForSelector('.pt-hero', { timeout: 15000 });
+    await ap.waitForTimeout(400);
+    const appOff = await ap.evaluate(() => document.querySelectorAll('.pt-foot .pt-app').length);
+    is(appOff === 0, 'with Settings > Shop app off, as delivered, Account says nothing about an app', String(appOff));
+    /* Switched on, and its answer slow: Account is drawn first, as on a
+       first visit over a slow connection, and the line fills in after. */
+    APP_SETTING = { enabled: true, installOffer: true };
+    APP_SLOW = 2500;
+    await ap.evaluate(() => localStorage.setItem('vbp_app_offer', 'installed'));
+    await ap.goto(base + '/account', { waitUntil: 'load' });
+    await ap.waitForSelector('.pt-hero', { timeout: 15000 });
+    const early = await ap.evaluate(() => {
+      const l = document.querySelector('.pt-foot .pt-app');
+      return l ? { app: l.getAttribute('data-app'), hidden: l.hidden } : null;
+    });
+    await until(ap, () => !!document.querySelector('.pt-foot .pt-app[data-app="installed"]'));
+    const appOn = await ap.evaluate(() => {
+      const l = document.querySelector('.pt-foot .pt-app');
+      const who = document.querySelector('.pt-foot .pt-who');
+      return l && { app: l.getAttribute('data-app'), text: l.innerText.replace(/\s+/g, ' ').trim(), hidden: l.hidden,
+                    above: !!who && !!(l.compareDocumentPosition(who) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    });
+    is(!!early && early.app === 'waiting' && early.hidden, 'drawn before the setting arrives, Account keeps an empty place for the line', J(early));
+    is(!!appOn && appOn.app === 'installed' && !appOn.hidden && /Installed on this computer/.test(appOn.text) && appOn.above,
+       'which then says "Installed on this computer", above "Signed in as"', J(appOn));
+    APP_SETTING = null;
+    APP_SLOW = 0;
+    await ap.goto(base + '/account', { waitUntil: 'networkidle' });
+    await ap.waitForSelector('.pt-hero', { timeout: 15000 });
+    await until(ap, () => !document.querySelector('.pt-foot .pt-app'));
+    const appAgain = await ap.evaluate(() => ({ lines: document.querySelectorAll('.pt-foot .pt-app').length, remembered: localStorage.getItem('vbp_app') }));
+    is(appAgain.lines === 0 && appAgain.remembered === null, 'switched off again, the line goes', J(appAgain));
+    await ctx3.close();
     is(errors.length === 0, 'no script error on any page', errors.join(' | '));
   } catch (e) {
     is(false, 'the test itself broke', e && e.stack);

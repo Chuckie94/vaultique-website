@@ -1712,6 +1712,15 @@
     secSafe.appendChild(ul);
 
     var foot = el('div', 'pt-foot');
+    /* BUILD 99 · the customer app on this phone, while Settings > Shop app
+       is on: "Installed on this phone", or an offer to install it, where
+       the browser can tell (assets/shop-app.js). Nothing otherwise. */
+    if (window.VBP_APP && typeof window.VBP_APP.accountLine === 'function') {
+      try {
+        var appLine = window.VBP_APP.accountLine();
+        if (appLine) foot.appendChild(appLine);
+      } catch (e) { /* the dashboard draws without it */ }
+    }
     /* The address in a span of its own, so a computer can give it a line
        of its own (styles.css, "the portal on a computer"). */
     var who = el('span', 'pt-who', 'Signed in as ');

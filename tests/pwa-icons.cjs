@@ -124,7 +124,7 @@ function fullyOpaque(img) {
 /* The manifest function, rendered with its settings answered from
    memory rather than from the shop's database. */
 const realLoad = Module._load;
-function renderManifest(store) {
+function renderManifest(store, event) {
   Module._load = function (req, parent) {
     if (parent && parent.filename && parent.filename.indexOf('functions' + path.sep + 'manifest.js') !== -1 &&
         req === './_seo-data') {
@@ -136,7 +136,7 @@ function renderManifest(store) {
   delete require.cache[require.resolve(file)];
   const fn = require(file);
   Module._load = realLoad;
-  return fn.handler({ headers: {} });
+  return fn.handler(event || { headers: {} });
 }
 
 const THE_THREE = [
@@ -221,7 +221,9 @@ const THE_THREE = [
       favicon: 'https://xyz.supabase.co/storage/v1/object/public/brand/fav.png',
       primaryColour: '#101820'
     },
-    general: { shopName: 'Kabwe Couture House' }
+    /* Build 99: businessName is the key Settings > General saves. Until
+       build 99 this read shopName, which nothing saves. */
+    general: { businessName: 'Kabwe Couture House' }
   });
   let live = JSON.parse(res.body);
 
@@ -235,12 +237,18 @@ const THE_THREE = [
 
   group('While the name, the colours and the window are still the shop’s');
   ok('the shop is named on the home screen', live.name === 'Kabwe Couture House — Shop Desk');
-  ok('the short name is its first word', live.short_name === 'Kabwe');
+  /* Build 99, the owner: "You can change it to shop desk so that the
+     customer app becomes Vaultique." Until build 99 this was the shop's
+     first word, which is now the customer app's. */
+  ok('the desk\'s short name is Shop Desk', live.short_name === 'Shop Desk', live.short_name);
+  ok('and it has an identity of its own, the admin page', live.id === '/admin.html', live.id);
   ok('the splash sits on the shop’s own primary colour', live.background_color === '#101820',
      live.background_color);
   ok('and so does the title bar', live.theme_color === '#101820', live.theme_color);
   ok('it still opens on the chats screen', live.start_url === '/admin.html#/chats');
-  ok('scope unchanged', live.scope === '/');
+  /* Build 99: "It's reach should only be for admin login or authorised
+     logins." Until build 99 the desk's reach was the whole site ('/'). */
+  ok('its reach is the admin page only', live.scope === '/admin.html', live.scope);
   ok('display unchanged', live.display === 'standalone');
   ok('orientation unchanged', live.orientation === 'any');
   ok('both shortcuts still there',
@@ -285,7 +293,7 @@ const THE_THREE = [
   group('A shop that has saved nothing gets the static file back, to the letter');
   res = await renderManifest({});
   live = JSON.parse(res.body);
-  ['icons', 'shortcuts', 'name', 'short_name', 'description', 'start_url',
+  ['id', 'icons', 'shortcuts', 'name', 'short_name', 'description', 'start_url',
    'scope', 'display', 'orientation', 'theme_color', 'background_color'].forEach(function (k) {
     ok('same ' + k, JSON.stringify(live[k]) === JSON.stringify(STATIC[k]),
        JSON.stringify(live[k]) + '  vs  ' + JSON.stringify(STATIC[k]));
@@ -308,6 +316,49 @@ const THE_THREE = [
   ok('and the name it ships with', live.name === 'Vaultique Boutique — Shop Desk');
 
   /* ---------------------------------------------------------------- */
+  group('Build 99: the customer app\'s details, from the same function');
+
+  const CUSTOMER = JSON.parse(fs.readFileSync(R('customer-manifest.webmanifest'), 'utf8'));
+  const asShop = [{ headers: {}, queryStringParameters: { app: 'shop' } }, { headers: {}, path: '/customer-manifest.webmanifest' },
+                  { headers: {}, path: '/.netlify/functions/manifest/shop' }, { headers: {}, rawUrl: 'https://shop.example/customer-manifest.webmanifest' }];
+  for (const ev of asShop) {
+    res = await renderManifest({}, ev);
+    ok('asked for as ' + JSON.stringify(ev.queryStringParameters || ev.path || ev.rawUrl) + ': the customer app\'s file, to the letter',
+       res.body.trim() === JSON.stringify(CUSTOMER, null, 2).trim() || JSON.stringify(JSON.parse(res.body)) === JSON.stringify(CUSTOMER),
+       res.body.slice(0, 120));
+  }
+  res = await renderManifest({}, { headers: {}, path: '/.netlify/functions/manifest/shopx' });
+  ok('anything else is the desk\'s', JSON.parse(res.body).id === '/admin.html');
+  ok('the customer app: id and reach are the shop, it opens on the home page',
+     CUSTOMER.id === '/' && CUSTOMER.scope === '/' && CUSTOMER.start_url === '/', JSON.stringify([CUSTOMER.id, CUSTOMER.scope, CUSTOMER.start_url]));
+  ok('named Vaultique on the home screen', CUSTOMER.short_name === 'Vaultique' && CUSTOMER.name === 'Vaultique Boutique',
+     JSON.stringify([CUSTOMER.name, CUSTOMER.short_name]));
+  ok('full screen, with the shop\'s navy', CUSTOMER.display === 'standalone' && CUSTOMER.theme_color === '#0B1F3A' &&
+     CUSTOMER.background_color === '#0B1F3A');
+  ok('the same three tiles as the desk', JSON.stringify(CUSTOMER.icons) === JSON.stringify(THE_THREE));
+  ok('shortcuts Shop, Orders and Wishlist, each to the shop\'s own page',
+     JSON.stringify(CUSTOMER.shortcuts.map((x) => [x.name, x.url])) === JSON.stringify([['Shop', '/shop'], ['Orders', '/account/orders'], ['Wishlist', '/wishlist']]));
+  ok('and nothing in it names the admin', JSON.stringify(CUSTOMER).indexOf('admin') === -1);
+  ok('the two apps are two: different ids', CUSTOMER.id !== STATIC.id && STATIC.id === '/admin.html', STATIC.id);
+
+  res = await renderManifest({ branding: { primaryColour: '#7A1F3D' }, general: { businessName: 'Kabwe Couture House' } },
+                             { headers: {}, queryStringParameters: { app: 'shop' } });
+  live = JSON.parse(res.body);
+  ok('with the shop\'s settings: its name, and its first word under the icon', live.name === 'Kabwe Couture House' && live.short_name === 'Kabwe',
+     JSON.stringify([live.name, live.short_name]));
+  ok('its colour', live.theme_color === '#7A1F3D' && live.background_color === '#7A1F3D');
+  ok('and still the shop\'s identity and reach', live.id === '/' && live.scope === '/' && live.start_url === '/');
+  ok('served as a manifest, kept no longer than the desk\'s',
+     res.headers['Content-Type'] === 'application/manifest+json; charset=utf-8' && res.headers['Cache-Control'] === 'public, max-age=300');
+  res = await renderManifest({ general: { shopName: 'Old Key Boutique' } }, { headers: {}, queryStringParameters: { app: 'shop' } });
+  ok('a row saved under the old key is still read', JSON.parse(res.body).name === 'Old Key Boutique');
+  res = await renderManifest({ general: { businessName: 'A Very Long Shop Name That Keeps Going And Going Further' } },
+                             { headers: {}, queryStringParameters: { app: 'shop' } });
+  live = JSON.parse(res.body);
+  ok('a long name is cut to fit (45), and the word under the icon to 12', live.name.length <= 45 && live.short_name.length <= 12,
+     JSON.stringify([live.name, live.short_name]));
+
+  /* ---------------------------------------------------------------- */
   group('The worker buzzes with the app’s icon, not a logo');
 
   const sw = fs.readFileSync(R('sw.js'), 'utf8');
@@ -315,7 +366,12 @@ const THE_THREE = [
      /const ICON = '\/images\/icon-192\.png';/.test(sw));
   ok('the badge is still the badge', /const BADGE = '\/images\/badge-96\.png';/.test(sw));
   ok('no website logo is named anywhere in it', sw.indexOf('/images/logo') === -1);
-  ok('it still caches nothing', sw.indexOf("addEventListener('fetch'") === -1);
+  /* Until build 99: "it still caches nothing" (no fetch handler at all).
+     Build 99's worker keeps the customer app's offline copies, and only
+     while Settings > Shop app is on (tests/customer-app.test.cjs tries it
+     rule by rule). */
+  ok('it keeps nothing unless Settings > Shop app is on: with the switch off, every request passes',
+     /if \(state && !state\.on\) return;/.test(sw) && /if \(!s\.on\) return fetch\(req\);/.test(sw));
   ok('and still takes over at once', /skipWaiting\(\)/.test(sw) && /clients\.claim\(\)/.test(sw));
 
   /* ---------------------------------------------------------------- */
@@ -342,9 +398,12 @@ const THE_THREE = [
   ok('the desk still asks for the manifest',
      /<link rel="manifest" href="\/manifest\.webmanifest"/.test(admin));
 
-  group('And the storefront is left out of it altogether');
+  group('The storefront\'s own markup: a logo for its tab, and no app tags written in');
   const index = fs.readFileSync(R('index.html'), 'utf8');
-  ok('the shop front does not install itself as an app',
+  /* Build 99: the shop installs as the customer app while Settings >
+     Shop app is on; the link is added by assets/app-window.js then, never
+     written into the page. */
+  ok('the shop front\'s markup has no manifest link: it is added only while the switch is on',
      index.indexOf('rel="manifest"') === -1);
   ok('and its tab picture is a logo, as it always was',
      /<link rel="icon" href="\/images\/logo-sm\.png"/.test(index));

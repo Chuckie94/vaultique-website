@@ -224,7 +224,7 @@ let base = '';
 
   /* The repository as the shop has it, with a config.js pointing at this
      test's own Supabase; then the build, exactly as Netlify runs it. */
-  for (const n of ['index.html', 'admin.html', 'sw.js', 'manifest.webmanifest', 'assets', 'images']) copy(path.join(ROOT, n), path.join(SITE, n));
+  for (const n of ['index.html', 'admin.html', 'offline.html', 'sw.js', 'manifest.webmanifest', 'customer-manifest.webmanifest', 'assets', 'images']) copy(path.join(ROOT, n), path.join(SITE, n));
   copy(path.join(ROOT, 'tools', 'build-site.cjs'), path.join(SITE, 'tools', 'build-site.cjs'));
   fs.writeFileSync(path.join(SITE, 'config.js'),
     "window.VBP_CONFIG = {\n  SUPABASE_URL: '" + base + "',\n  SUPABASE_ANON_KEY: 'test-anon-key',\n  IMAGE_BUCKET: 'product-images'\n};\n");

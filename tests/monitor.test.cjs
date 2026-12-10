@@ -818,6 +818,7 @@ const keysIn = (text) => KEYS.filter((k) => String(text).indexOf(k) > -1);
     is(rcpts(SMTP.seen[0]).join() === OWNER.email && mailSubject(SMTP.seen[0]) === 'Test alert (Vaultique Boutique Point)'
        && /This is a test alert from the shop's monitor/.test(mailText(SMTP.seen[0])) && tp && tp.title === 'Test alert' && tp.tag === 'monitor-test',
        'the email and the phone both say it is a test', mailSubject(SMTP.seen[0]) + ' ' + J(tp));
+    is(tp && tp.type === 'monitor', 'build 99: the test alert is the monitor\'s too, and opens the admin', tp && tp.type);
     is(!/@/.test(r.raw), 'the answer says how many, never an address');
     DB.priv.monitor = { to: 'ops@shop.test second@shop.test' };
     DB.subs = [];
@@ -869,6 +870,7 @@ const keysIn = (text) => KEYS.filter((k) => String(text).indexOf(k) > -1);
     is(o.sent === 1 && DB.personAsked[0] === 'in.(' + OWNER.id + ')' && op && op.title === 'Alert: something' && op.body === 'what'
        && op.url === '/admin.html#/health' && op.tag === 'monitor',
        'the owner\'s phone: only the owner\'s devices are asked for, and the push opens to what was sent', J(o) + ' ' + J(DB.personAsked));
+    is(op && op.type === 'monitor', 'build 99: marked as the monitor\'s, the admin\'s side (sw.js)', op && op.type);
     DB.subs = [phone(8, 'gone-phone')];
     o = await CP.toOwners({ title: 't', body: 'b' });
     is(o.sent === 0 && o.dropped === 1 && o.why === 'the push service did not take it', 'a phone that has gone (410): dropped, and said', J(o));

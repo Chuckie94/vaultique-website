@@ -301,7 +301,10 @@ async function replyToCustomer(s, serviceKey, keys, conversationId) {
     title: shop,
     body: 'We have replied to your message. Tap to read it.',
     url: '/?chat=open',
-    tag: 'reply-' + conv.id
+    tag: 'reply-' + conv.id,
+    /* Build 99: what kind of notification this is, so the phone's worker
+       (sw.js) opens it on the shop's side and only on the shop's side. */
+    type: 'chat-reply'
   }, keys);
   return json(200, out);
 }
@@ -445,7 +448,9 @@ exports.handler = async function (event) {
     /* One notification per conversation rather than a pile of them: a
        second message from the same person replaces the first. A mention
        has its own, so it is not swallowed by the customer's next message. */
-    tag: (body.kind === 'mention' ? 'mention-' : 'chat-') + conv.id
+    tag: (body.kind === 'mention' ? 'mention-' : 'chat-') + conv.id,
+    /* Build 99: the admin's side (sw.js). */
+    type: body.kind === 'mention' ? 'mention' : 'chat'
   };
 
   return json(200, await sendAll(s, serviceKey, 'chat_push', subs, payload, keys));
@@ -477,6 +482,7 @@ async function toOwners(payload) {
       body: String(payload.body || '').slice(0, 240),
       url: payload.url || '/admin.html#/health',
       tag: payload.tag || 'monitor',
+      type: 'monitor',                       // build 99: the admin's side (sw.js)
     }, keys);
     return out.sent ? out : Object.assign({ why: 'the push service did not take it' }, out);
   } catch (e) {

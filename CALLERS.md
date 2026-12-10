@@ -51,7 +51,7 @@ When a function's check changes, its line here changes in the same upload.
 | `csp-report` | anyone | Anyone's browser, sending the security policy's reports. Limited per connection. | `if (await LIM.over(event, 'csp_report')) return DONE;` |
 | `health` | anyone, staff | Anyone, for the short answer the outside monitor reads (kept 30 seconds); signed-in administrators for the whole answer. | `if (PUBLIC && Date.now() - PUBLIC_AT < 30000) return PUBLIC;` · `if (!(await P.callerIsAdmin(token))) return P.json(403, { error: 'Administrators only.' });` |
 | `lenco-webhook` | gateway | Lenco, with its signature. Anything unsigned, or signed with anything else, is refused, and limited per connection. | `const mode = L.signedBy(raw, h['x-lenco-signature']);` · `if (await LIM.over(event, 'lenco_unsigned'))` · `return { statusCode: 401, body: '' };` |
-| `manifest` | anyone | Anyone: the installed app's name and colour. | None: it writes nothing (checked). |
+| `manifest` | anyone | Anyone: the installed apps' details, the Shop Desk's and (build 99) the customer app's: name, colour, icons. | None: it writes nothing (checked). |
 | `monitor` | schedule | Netlify's clock, every fifteen minutes. | `M.recorded('monitor', async function () {` · `tooSoon('monitor')` |
 | `monitor-test` | staff | The owner, or a role with Settings ticked (`may_monitor`). Limited. | `P.callerMay(token, 'may_monitor')` · `if (await LIM.over(event, 'monitor_test')) {` |
 | `newsletter` | anyone | Anyone, joining the newsletter; the database limits joining per connection. The confirm link: whoever holds it. | `const client = P.clientAddr(event);` · `P.svc('POST', 'rpc/newsletter_join', { p_email: email, p_client: client })` |

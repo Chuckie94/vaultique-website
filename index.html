@@ -4,6 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0B1F3A" />
+<!-- Build 99: the customer app's home-screen details, added only while
+     Settings > Shop app is on (assets/app-window.js says how). -->
+<script src="/assets/app-window.js"></script>
 <link rel="icon" href="/images/logo-sm.png" />
 
 <!-- ==================== THE SHOP'S OWN MARK, BEFORE ANYTHING IS DRAWN ====
@@ -722,6 +725,10 @@
      it does. Nothing is sent from here. -->
 <script>window.VBP_TRACK=window.VBP_TRACK||{q:[],event:function(k,d){if(this.q.length<10)this.q.push([k,d]);}};</script>
 <script src="/assets/progress.js"></script>
+<!-- Build 99: the customer app (Settings > Shop app, off as delivered).
+     Before account.js, whose dashboard shows the app's line. With the
+     switch off it does nothing a visitor can see. -->
+<script src="/assets/shop-app.js"></script>
 <script src="/assets/account.js"></script>
 <script src="/assets/rewards.js"></script>
 <script src="/assets/where.js"></script>

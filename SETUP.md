@@ -226,6 +226,7 @@ You will do five short steps. It takes about 10 minutes.
 > | `CSP_REPORTS` | no | `off` stops the security policy's reports; the policy stays | the build step |
 > | `CSP_SCRIPTS` | **no**: only if the scripts policy ever blocks something it should not | `report` puts the scripts part of the policy back to report-only (build 88). The deploy log and the health check say so | the build step; `health.js` |
 > | `VBP_DEPLOY_GATE` | **no**: only for a day when a check is wrong, then deleted | `paused` publishes without running the checks first (build 84). The deploy log says so first and last, and the health check says so to anybody | the build step; `health.js` |
+> | `VBP_WORKER` | **no**: only for a day when the customer app's worker itself is at fault, then deleted | `98` publishes build 98's worker in place of `sw.js` (build 99, RECOVERY.md, case 11): it keeps nothing, so the customer app's copies are no longer used. The deploy log says so on every deploy until it is deleted | the build step |
 > | `URL` | never: Netlify sets it | The site's main address | sign-up links, the page after paying |
 > | `FLW_API_BASE` | **never** | Where Flutterwave's API is; only the tests point it elsewhere | the payment functions |
 > | `POS_SUPABASE_KEY` | **must not be there** | The platform's **secret** key, unused since build 77. Netlify will not publish the website while it holds one. | the build step (to refuse it); `rewards-check.js` (to say so) |

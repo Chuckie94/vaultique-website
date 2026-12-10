@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0B1F3A" />
+<meta name="robots" content="noindex" />
+<title>You are offline · Vaultique</title>
+<link rel="icon" href="/images/logo-sm.png" />
+<!-- ==================== BUILD 99 · THE CUSTOMER APP'S OFFLINE PAGE ====
+     sw.js keeps a copy of this page while Settings > Shop app is on, and
+     shows it when the phone has no connection and the page asked for has
+     no copy on the phone: one never opened, or one that is never kept
+     (the account, an order's private link, a gift list, a payment's
+     return). It is shown at whatever address was asked for, so every file
+     it names is named from the top of the site, and its looks are written
+     here: the shop's stylesheet may not be on the phone.
+
+     It tries again by itself once the connection is back
+     (assets/offline.js), and the visitor can ask it to. Nobody is meant to
+     open it directly; search engines are told to leave it out. -->
+<style>
+  :root{--navy:#0B1F3A;--gold:#C8A24A;--cream:#F4EEDF}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{min-height:100%;display:flex;align-items:center;justify-content:center;text-align:center;
+    padding:calc(28px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-right,0px))
+            calc(28px + env(safe-area-inset-bottom,0px)) calc(24px + env(safe-area-inset-left,0px));
+    background:var(--navy);color:var(--cream);line-height:1.6;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .off{max-width:440px}
+  .off img{display:block;width:96px;height:96px;border-radius:20px;margin:0 auto 26px}
+  h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:30px;color:#fff;margin-bottom:12px}
+  p{font-size:15px;color:rgba(244,238,223,.86);margin-bottom:26px}
+  .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .btns button,.btns a{font:inherit;font-size:13px;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;
+    padding:12px 22px;cursor:pointer;text-decoration:none}
+  .btns button{background:var(--gold);color:var(--navy);border:none;font-weight:600}
+  .btns a{color:var(--cream);border:1px solid rgba(200,162,74,.6)}
+  .btns button:focus-visible,.btns a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+  .wait{display:block;margin-top:18px;min-height:1.6em;font-size:12.5px;color:rgba(244,238,223,.72)}
+</style>
+</head>
+<body>
+<main class="off">
+  <img src="/images/icon-192.png" alt="" width="96" height="96" />
+  <h1>You are offline</h1>
+  <p>There is no connection, and this page has no copy on this phone. The shop's pages you have already seen still open.</p>
+  <div class="btns">
+    <button type="button" id="offTry">Try again</button>
+    <a href="/">The shop's home page</a>
+  </div>
+  <span class="wait" id="offWait" role="status" aria-live="polite"></span>
+</main>
+<script src="/assets/offline.js"></script>
+</body>
+</html>

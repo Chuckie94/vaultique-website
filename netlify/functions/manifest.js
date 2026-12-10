@@ -39,6 +39,39 @@
    These are the same three files, in the same order, as the static
    manifest.webmanifest that stands in when this function is not running.
    If one list changes the other has to change with it.
+
+   BUILD 99 · TWO APPS FROM THIS ONE FUNCTION.
+   ---------------------------------------------------------------------
+   The owner, 9 December: "You can change it to shop desk so that the
+   customer app becomes Vaultique. Its reach should only be for admin
+   login or authorised logins. The customer app shouldn't link to
+   vaultiqueboutique.com/admin.html".
+
+   /manifest.webmanifest is the Shop Desk, as before, with two changes:
+   its short name (the words under its icon) is "Shop Desk", and its
+   reach (scope) is /admin.html alone, so a link to the shop opened from
+   the desk shows as an outside page rather than as part of the desk.
+   Its id is written out as /admin.html, which is what a browser worked
+   out for it before (the start address without its #), so a phone that
+   has the desk installed keeps it as the same app.
+
+   /customer-manifest.webmanifest is the customer app, Vaultique. It
+   opens the shop's home page, reaches the whole site, and has its own
+   id (/), so a phone with both keeps them as two apps. Its shortcuts
+   are the shop's own pages: Shop, Orders and Wishlist. Nothing in it
+   names the admin. index.html links to it only while Settings > Shop
+   app is on (assets/app-window.js and assets/shop-app.js).
+
+   netlify.toml sends /customer-manifest.webmanifest here as
+   /.netlify/functions/manifest/shop. Which of the two addresses a
+   function is told it was called by is Netlify's business, so either is
+   recognised, and so is ?app=shop. Anything else is the desk, as before.
+
+   THE SHOP'S NAME. Settings > General saves it as businessName. This
+   asked for shopName, which nothing has ever saved, so the desk was
+   always called "Vaultique Boutique — Shop Desk" whatever the shop was
+   called. businessName is read first now; shopName is still read after
+   it, so nothing that was answered before is answered differently.
    ===================================================================== */
 const { settings } = require('./_seo-data');
 
@@ -84,7 +117,17 @@ function safeColour(v) {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s : null;
 }
 
-exports.handler = async function () {
+/* BUILD 99 · which of the two apps is being asked for. */
+function whichApp(event) {
+  const e = event || {};
+  const q = e.queryStringParameters || {};
+  if (String(q.app || '').trim().toLowerCase() === 'shop') return 'shop';
+  const asked = String(e.path || '') + ' ' + String(e.rawUrl || '');
+  return /\/customer-manifest\.webmanifest|\/\.netlify\/functions\/manifest\/shop(?![\w.-])/i.test(asked) ? 'shop' : 'desk';
+}
+
+exports.handler = async function (event) {
+  const app = whichApp(event);
   /* Branding is read for the shop's colour and nothing else now. A
      failure is not worth a broken manifest — an install check that gets
      an error here simply stops offering to install — so both reads fall
@@ -94,7 +137,10 @@ exports.handler = async function () {
   let general = {};
   try { general = (await settings('general')) || {}; } catch (e) { general = {}; }
 
-  const shop = String(general.shopName || 'Vaultique Boutique').slice(0, 45);
+  /* Build 99: businessName is what Settings > General saves (see the top
+     of this file). */
+  const named = String(general.businessName || general.shopName || '').trim();
+  const shop = (named || 'Vaultique Boutique').slice(0, 45);
   /* The same navy the tiles are drawn on, when the shop has chosen
      nothing else. */
   const colour = safeColour(brand.primaryColour) || '#0B1F3A';
@@ -131,12 +177,33 @@ exports.handler = async function () {
        { src: own, sizes: '512x512', type: 'image/png', purpose: 'any' }].concat(PWA_ICONS)
     : PWA_ICONS;
 
-  const body = {
-    name: shop + ' — Shop Desk',
+  /* Build 99: the Shop Desk's short name is "Shop Desk" and it reaches
+     the admin page alone; the customer app is the shop's own (top of
+     this file). Both keep the shop's name, colour and icons. */
+  const body = app === 'shop' ? {
+    id: '/',
+    name: shop,
     short_name: shop.split(/\s+/)[0].slice(0, 12),
+    description: 'Shop the collection, follow your orders and keep a wishlist.',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    orientation: 'any',
+    background_color: colour,
+    theme_color: colour,
+    icons: icons,
+    shortcuts: [
+      { name: 'Shop', url: '/shop', icons: [icons[0]] },
+      { name: 'Orders', url: '/account/orders', icons: [icons[0]] },
+      { name: 'Wishlist', url: '/wishlist', icons: [icons[0]] }
+    ]
+  } : {
+    id: '/admin.html',
+    name: shop + ' — Shop Desk',
+    short_name: 'Shop Desk',
     description: 'Answer customers, take orders and watch the shop.',
     start_url: '/admin.html#/chats',
-    scope: '/',
+    scope: '/admin.html',
     display: 'standalone',
     orientation: 'any',
     background_color: colour,

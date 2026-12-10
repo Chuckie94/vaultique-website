@@ -46,7 +46,7 @@ function copy(from, to) {
 function freshSite() {
   fs.rmSync(SITE, { recursive: true, force: true });
   fs.mkdirSync(SITE, { recursive: true });
-  for (const n of ['index.html', 'admin.html', 'sw.js', 'manifest.webmanifest', 'assets', 'images']) copy(path.join(ROOT, n), path.join(SITE, n));
+  for (const n of ['index.html', 'admin.html', 'offline.html', 'sw.js', 'manifest.webmanifest', 'customer-manifest.webmanifest', 'assets', 'images']) copy(path.join(ROOT, n), path.join(SITE, n));
   copy(BUILD, path.join(SITE, 'tools', 'build-site.cjs'));
   fs.writeFileSync(path.join(SITE, 'config.js'), config(ANON));
 }

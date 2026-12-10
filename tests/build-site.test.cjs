@@ -49,7 +49,7 @@ const read = (p) => fs.readFileSync(p, 'utf8');
 function freshSite() {
   fs.rmSync(SITE, { recursive: true, force: true });
   fs.mkdirSync(SITE, { recursive: true });
-  for (const n of ['index.html', 'admin.html', 'sw.js', 'manifest.webmanifest', 'assets', 'images',
+  for (const n of ['index.html', 'admin.html', 'offline.html', 'sw.js', 'manifest.webmanifest', 'customer-manifest.webmanifest', 'assets', 'images',
                    'netlify.toml', 'README.md', 'START-HERE.txt', 'HOW-TO-UPLOAD.txt', 'supabase-setup.sql',
                    'supabase-safety-check.sql']) copy(path.join(ROOT, n), path.join(SITE, n));
   copy(BUILD, path.join(SITE, 'tools', 'build-site.cjs'));
@@ -70,7 +70,8 @@ function freshSite() {
 function build(extraEnv, args) {
   const r = spawnSync(process.execPath, [path.join(SITE, 'tools', 'build-site.cjs')].concat(args || []),
     { cwd: SITE, encoding: 'utf8', env: Object.assign({}, process.env, { CSP_REPORTS: '', CSP_SCRIPTS: '', CSP_ENFORCE: '', HSTS_PRELOAD: '', POS_SUPABASE_KEY: '', VBP_IN_GATE: '1',
-      NODE_VERSION: '' /* build 98: Netlify may set it while these checks run in a deploy */ }, extraEnv || {}) });
+      NODE_VERSION: '' /* build 98: Netlify may set it while these checks run in a deploy */,
+      VBP_WORKER: '' /* build 99: the same, for the way back */ }, extraEnv || {}) });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
 
@@ -243,8 +244,9 @@ try {
   r = build();
   is(r.code === 0, 'a real config.js: the build finishes', r.out.trim().split('\n').slice(-6).join(' | '));
   const top = fs.readdirSync(DIST).sort();
-  const expected = ['.well-known', '_headers', 'admin.html', 'assets', 'config.js', 'google0123456789abcdef.html',
-                    'images', 'index.html', 'manifest.webmanifest', 'sw.js'];
+  // Build 99: the customer app's offline page and its own manifest.
+  const expected = ['.well-known', '_headers', 'admin.html', 'assets', 'config.js', 'customer-manifest.webmanifest',
+                    'google0123456789abcdef.html', 'images', 'index.html', 'manifest.webmanifest', 'offline.html', 'sw.js'];
   is(JSON.stringify(top) === JSON.stringify(expected), 'dist/ holds the website and nothing else', top.join(' '));
   const all = walk(DIST);
   is(!all.some((f) => /\.(sql|md)$|^tools\/|^tests\/|^netlify|START-HERE|HOW-TO-UPLOAD|\.env$|notes-to-self/.test(f)),
@@ -271,19 +273,23 @@ try {
   const srcFiles = walk(path.join(SITE, 'assets')).filter((f) => !/(^|\/)\./.test(f)).map((f) => 'assets/' + f)
     .filter((f) => !isLeftover(f))
     .concat(walk(path.join(SITE, 'images')).map((f) => 'images/' + f))
-    .concat(['config.js', 'sw.js', 'manifest.webmanifest']);
+    .concat(['config.js', 'sw.js', 'manifest.webmanifest', 'customer-manifest.webmanifest']);
+  /* Build 99: sw.js goes out with its version written in (below), and is
+     otherwise the file as it is in the folder. */
+  const asPublished = (f, buf) => f === 'sw.js'
+    ? Buffer.from(buf.toString('utf8').replace(/^const BUILD = '[0-9a-f]{10}';$/m, "const BUILD = 'dev';"), 'utf8') : buf;
   const same = srcFiles.filter((f) => fs.existsSync(path.join(DIST, f)) &&
-    sha(fs.readFileSync(path.join(DIST, f))).equals(sha(fs.readFileSync(path.join(SITE, f)))));
+    sha(asPublished(f, fs.readFileSync(path.join(DIST, f)))).equals(sha(fs.readFileSync(path.join(SITE, f)))));
   const leftOutToo = leftovers.filter((n) => fs.existsSync(path.join(DIST, 'assets', 'vendor', n)));
   is(same.length === srcFiles.length && leftOutToo.length === 0,
-     'every file of assets/ and images/, config.js, sw.js and the manifest, byte for byte' +
+     'every file of assets/ and images/, config.js, sw.js (apart from its version line) and both manifests, byte for byte' +
        (leftovers.length ? ' (passed over, and not published: ' + leftovers.join(', ') + ', an older library copy left by an upload)' : ''),
      same.length + ' of ' + srcFiles.length + (leftOutToo.length ? '; published although passed over: ' + leftOutToo.join(', ') : ''));
 
   /* --------------------------------------------------------- fingerprints */
   console.log('\nScript and stylesheet addresses carry a fingerprint of the file');
   let stamps = 0, wrong = [];
-  for (const page of ['index.html', 'admin.html']) {
+  for (const page of ['index.html', 'admin.html', 'offline.html']) {
     const html = read(path.join(DIST, page));
     html.replace(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"]+)"/g, (all, v) => {
       if (!/^\/?assets\//.test(v)) return all;
@@ -302,13 +308,67 @@ try {
   // assets/admin/settings/risk.js (its settings).
   // 66 since build 92: the admin loads assets/admin/settings/backups.js.
   // 67 since build 95: the admin loads assets/admin/infra.js (Infrastructure Health).
-  is(stamps === 67 && wrong.length === 0, 'all 67 in the two pages, each matching its file', stamps + ' / ' + wrong.slice(0, 3).join(', '));
-  is(/67 script and stylesheet addresses fingerprinted/.test(r.out), 'and the deploy log says how many');
+  // 72 since build 99: both pages load assets/app-window.js, the shop
+  // assets/shop-app.js, the admin assets/admin/settings/shop-app.js, and the
+  // new offline page assets/offline.js.
+  is(stamps === 72 && wrong.length === 0, 'all 72 in the three pages, each matching its file', stamps + ' / ' + wrong.slice(0, 3).join(', '));
+  is(/72 script and stylesheet addresses fingerprinted/.test(r.out), 'and the deploy log says how many');
   const unstamp = (s) => s.replace(/\?v=[0-9a-f]{10}"/g, '"');
   is(unstamp(read(path.join(DIST, 'index.html'))) === read(path.join(SITE, 'index.html')),
      'index.html: nothing else in the page is changed');
   is(unstamp(read(path.join(DIST, 'admin.html'))) === read(path.join(SITE, 'admin.html')),
      'admin.html: nothing else either');
+  is(unstamp(read(path.join(DIST, 'offline.html'))) === read(path.join(SITE, 'offline.html')),
+     'offline.html (build 99): nor there');
+
+  /* -------------------------------------------- build 99: the worker's version */
+  console.log('\nBuild 99: the worker carries the version of the shop\'s side of the website');
+  const versionOf = () => (/^const BUILD = '([^']*)';$/m.exec(read(path.join(DIST, 'sw.js'))) || [])[1];
+  const v1 = versionOf();
+  is(/^[0-9a-f]{10}$/.test(v1 || ''), 'dist/sw.js names its version, ten characters of a fingerprint', v1);
+  is(/const BUILD = 'dev';/.test(read(path.join(SITE, 'sw.js'))), 'the folder\'s own copy still says dev');
+  const shopSide = walk(DIST).filter((f) => f !== 'sw.js' && f !== '_headers' && f !== 'admin.html' && f.indexOf('assets/admin/') !== 0).sort();
+  const hv = crypto.createHash('sha256');
+  for (const f of shopSide) { hv.update(f + '\0'); hv.update(fs.readFileSync(path.join(DIST, f))); hv.update('\0'); }
+  is(hv.digest('hex').slice(0, 10) === v1, 'worked out from every file published for the shop\'s side (' + shopSide.length + ' files)');
+  is(new RegExp('Worker: version ' + v1).test(r.out), 'and the deploy log says it');
+  fs.appendFileSync(path.join(SITE, 'assets', 'admin', 'shell.js'), '\n/* an admin-only change */\n');
+  r = build();
+  is(r.code === 0 && versionOf() === v1, 'an upload that changes only the admin keeps the version: no customer is told of a new one', versionOf());
+  fs.appendFileSync(path.join(SITE, 'assets', 'app.js'), '\n/* a change on the shop\'s side */\n');
+  r = build();
+  const v2 = versionOf();
+  is(r.code === 0 && /^[0-9a-f]{10}$/.test(v2 || '') && v2 !== v1, 'a change on the shop\'s side gives a new one', v1 + ' -> ' + v2);
+  fs.writeFileSync(path.join(SITE, 'sw.js'), read(path.join(SITE, 'sw.js')).replace(/^const BUILD = 'dev';$/m, '// no version line'));
+  r = build();
+  is(r.code === 0 && read(path.join(DIST, 'sw.js')) === read(path.join(SITE, 'sw.js')) && /has no version line/.test(r.out),
+     'a worker without the line (build 98\'s, put back) is published as it is, and the log says so', r.out.trim().split('\n').slice(-4).join(' | '));
+
+  /* Build 99: the way back for a day when the worker itself is at fault
+     (RECOVERY.md, case 11). The checks go on testing the folder's sw.js;
+     only what is published changes. */
+  console.log('\nBuild 99: the way back, build 98\'s worker published in place of sw.js (VBP_WORKER = 98)');
+  freshSite();
+  const SW98_FILE = path.join(ROOT, 'tests', 'sw-build98.js');
+  copy(SW98_FILE, path.join(SITE, 'tests', 'sw-build98.js'));
+  r = build({ VBP_WORKER: '98' });
+  is(r.code === 0 && sha(fs.readFileSync(path.join(DIST, 'sw.js'))).equals(sha(fs.readFileSync(SW98_FILE))) &&
+     /^const BUILD = 'dev';$/m.test(read(path.join(SITE, 'sw.js'))),
+     'VBP_WORKER = 98: build 98\'s worker is published, byte for byte, and the folder\'s own sw.js is left as it is',
+     r.out.trim().split('\n').slice(-3).join(' | '));
+  is(/! Worker: build 98's, put back \(VBP_WORKER = 98\)\. .*Delete VBP_WORKER/.test(r.out), 'and the log says so, with how to end it');
+  fs.appendFileSync(path.join(SITE, 'tests', 'sw-build98.js'), '\n// changed\n');
+  r = build({ VBP_WORKER: '98' });
+  is(r.code === 1 && /BUILD STOPPED: VBP_WORKER = 98, but tests\/sw-build98\.js is not build 98's worker/.test(r.out),
+     'a changed copy is never published as build 98\'s worker: the deploy stops', r.out.trim().split('\n').slice(0, 3).join(' | '));
+  fs.unlinkSync(path.join(SITE, 'tests', 'sw-build98.js'));
+  r = build({ VBP_WORKER: '98' });
+  is(r.code === 1 && /tests\/sw-build98\.js is missing/.test(r.out), 'and nor is a missing one taken for it', r.out.trim().split('\n').slice(0, 3).join(' | '));
+  r = build({ VBP_WORKER: 'yes' });
+  is(r.code === 0 && /! VBP_WORKER = yes is not understood/.test(r.out) && /^const BUILD = '[0-9a-f]{10}';$/m.test(read(path.join(DIST, 'sw.js'))),
+     'a word it does not understand: the folder\'s worker is published, with its version, and a ! says so');
+  freshSite();
+  r = build();
   is(/<script src="\/config\.js"><\/script>/.test(read(path.join(DIST, 'index.html'))),
      'config.js is left as it is: it is never stored, so it needs no fingerprint');
 

@@ -1,9 +1,10 @@
 {
+  "id": "/admin.html",
   "name": "Vaultique Boutique — Shop Desk",
-  "short_name": "Vaultique",
+  "short_name": "Shop Desk",
   "description": "Answer customers, take orders and watch the shop.",
   "start_url": "/admin.html#/chats",
-  "scope": "/",
+  "scope": "/admin.html",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0B1F3A",

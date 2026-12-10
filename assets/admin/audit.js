@@ -49,6 +49,7 @@
     payments: 'Settings · Payments',
     'customer-accounts': 'Settings · Customer Accounts',
     notifications: 'Settings · Notifications',
+    app: 'Settings · Shop app',                       // build 99
     seo: 'Settings · SEO',
     homepage: 'Settings · Homepage',
     'customer-care': 'Settings · Customer Care',

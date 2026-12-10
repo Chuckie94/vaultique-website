@@ -2164,3 +2164,92 @@ html.vbp-gated, html.vbp-gated body { background: var(--navy); overflow: hidden;
   .pr-who{text-align:left}
   .cmp-bar{left:12px;bottom:12px}
 }
+
+/* =====================================================================
+   Build 99 · the customer app
+   ---------------------------------------------------------------------
+   Only while Settings > Shop app is on (html.vbp-app, set by
+   assets/app-window.js), and in a window opened as the installed app
+   (html.vbp-installed, which has vbp-app as well). With the switch off
+   neither class is set and nothing here applies: the website is laid out
+   exactly as in build 98.
+
+   The page then reaches under the notch and the home bar
+   (viewport-fit=cover), so what is fixed to an edge of the screen keeps
+   clear of them. env(safe-area-inset-…) is 0 wherever there is nothing
+   to keep clear of, a computer included. Fixed buttons are moved with a
+   margin rather than a new position, so every position the rules above
+   give them (phones, the chat, the delivery-area panel) still holds.
+   ===================================================================== */
+html.vbp-app body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+
+/* The installed app on an iPhone draws under the status bar
+   (black-translucent): a navy strip sits behind the clock and battery,
+   and the page starts below it. On Android the status bar is the app's
+   own, navy from the manifest, and the inset is 0. */
+html.vbp-installed body{padding-top:env(safe-area-inset-top,0px)}
+html.vbp-installed body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);
+  background:var(--navy);z-index:2147483000;pointer-events:none}
+html.vbp-installed header.site{top:env(safe-area-inset-top,0px)}
+
+/* Full-screen layers: their content keeps clear of the edges. A
+   transparent border lets each layer's own background show under it. */
+html.vbp-installed .mobile-menu,html.vbp-installed .search-overlay,html.vbp-installed .lightbox,
+html.vbp-installed .modal,html.vbp-installed .gate{border-top:env(safe-area-inset-top,0px) solid transparent}
+html.vbp-app .mobile-menu,html.vbp-app .search-overlay,html.vbp-app .lightbox,html.vbp-app .modal,html.vbp-app .gate{
+  border-bottom:env(safe-area-inset-bottom,0px) solid transparent;
+  border-left:env(safe-area-inset-left,0px) solid transparent;
+  border-right:env(safe-area-inset-right,0px) solid transparent}
+html.vbp-app .modal-card{max-height:calc(90vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+html.vbp-app .lightbox img{max-height:calc(88vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+@media(max-width:860px){
+  html.vbp-app .modal-card{max-height:calc(92vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+}
+
+/* What floats at the foot of the screen stays above the home bar. */
+html.vbp-app .fab,html.vbp-app .to-top,html.vbp-app .chat-fab,html.vbp-app .chat-toast,
+html.vbp-app .cart-toast,html.vbp-app .wq,html.vbp-app .cmp-bar{margin-bottom:env(safe-area-inset-bottom,0px)}
+html.vbp-app .fab,html.vbp-app .to-top,html.vbp-app .chat-fab,html.vbp-app .chat-toast{margin-right:env(safe-area-inset-right,0px)}
+html.vbp-app .cmp-bar{margin-left:env(safe-area-inset-left,0px)}
+@media(min-width:561px){
+  html.vbp-app .chat-panel{margin-bottom:env(safe-area-inset-bottom,0px);margin-right:env(safe-area-inset-right,0px)}
+}
+@media(max-width:560px){
+  html.vbp-app .chat-panel{border-bottom:env(safe-area-inset-bottom,0px) solid transparent}
+  html.vbp-installed .chat-panel{border-top:env(safe-area-inset-top,0px) solid transparent}
+}
+
+/* The app's one bar (assets/shop-app.js): the invitation to install, the
+   iPhone guide, "A new version is ready" and the admin note. Bottom
+   left, clear of the chat and WhatsApp buttons in the right-hand corner
+   (--vbp-corner is measured from them), and below anything the shop
+   opens over the page. */
+.vbp-sheet{position:fixed;left:calc(16px + env(safe-area-inset-left,0px));right:var(--vbp-corner,96px);
+  bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:126;max-width:460px;
+  display:flex;align-items:center;gap:12px;padding:12px 8px 12px 12px;
+  background:var(--navy);color:#fff;border:1px solid rgba(var(--gold-rgb),.45);border-radius:16px;
+  box-shadow:0 18px 40px -14px rgba(0,0,0,.45);font-size:13px;line-height:1.45;
+  animation:vbp-sheet-in .3s var(--ease) both}
+.vbp-sheet img{width:44px;height:44px;border-radius:10px;flex:0 0 auto}
+.vbp-sheet .vs-words{flex:1 1 auto;min-width:0}
+.vbp-sheet .vs-t{font-weight:500;font-size:14px;color:#fff}
+.vbp-sheet .vs-s{color:rgba(255,255,255,.82);font-size:12.5px;overflow-wrap:anywhere}
+.vbp-sheet .vs-share{display:inline-block;width:15px;height:15px;margin-left:5px;vertical-align:-2px;
+  fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vbp-sheet .vs-go{flex:0 0 auto;border:none;border-radius:999px;background:var(--gold);color:var(--navy);
+  padding:9px 14px;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;font-family:var(--font-body)}
+.vbp-sheet .vs-go:hover{background:#d6b25c}
+.vbp-sheet .vs-x{flex:0 0 auto;border:none;background:none;color:rgba(255,255,255,.75);font-size:22px;line-height:1;
+  padding:4px 7px;font-family:var(--font-body)}
+.vbp-sheet .vs-x:hover{color:#fff}
+@keyframes vbp-sheet-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(max-width:560px){
+  .vbp-sheet{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));gap:10px}
+  .vbp-sheet img{width:38px;height:38px}
+}
+@media(prefers-reduced-motion:reduce){.vbp-sheet{animation:none}}
+
+/* Account: the app's line at the foot of the dashboard. */
+.pt-app{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:var(--muted)}
+.pt-app[hidden]{display:none}
+.pt-app-t{color:var(--navy);font-weight:500}
