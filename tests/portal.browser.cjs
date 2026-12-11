@@ -396,7 +396,12 @@ const hello = (page) => page.evaluate(() => {
       await page.waitForTimeout(150);
       return page.evaluate(() => ({
         title: (document.querySelector('.pt-title') || {}).textContent,
-        rail: [...document.querySelectorAll('.oj li')].map(li => li.getAttribute('data-step') + (li.classList.contains('done') ? '+' : '-')).join(' '),
+        /* Build 100: the order's timeline (assets/progress.js) in place of
+           build 86's rail of five (.oj). + done, - still to come, * the step
+           reached; and whether each step done carries its date. */
+        rail: [...document.querySelectorAll('.otl li')].map(li => li.getAttribute('data-step') + (li.classList.contains('done') ? '+' : '-') + (li.classList.contains('now') ? '*' : '')).join(' '),
+        dated: [...document.querySelectorAll('.otl li.done')].filter(li => li.querySelector('.otl-at')).map(li => li.getAttribute('data-step')).join(' '),
+        oldRail: !!document.querySelector('.oj'),
         text: document.querySelector('.acd').innerText.replace(/\s+/g, ' '),
         back: (document.querySelector('.pt-back') || {}).textContent,
         ask: !!document.querySelector('.acd .ac-ask'),
@@ -404,24 +409,24 @@ const hello = (page) => page.evaluate(() => {
       }));
     }
     let x = await detail('VB-OPEN1');
-    is(x.title === 'Order VB-OPEN1' && x.rail === 'requested+ confirmed- paid- fulfilled- completed-' &&
+    is(x.title === 'Order VB-OPEN1' && x.rail === 'placed+* confirmed- onway- delivered-' && x.dated === 'placed' && !x.oldRail &&
        /You sent this order\. We confirm it with you on WhatsApp before anything is paid\./.test(x.text) && /On WhatsApp/.test(x.text),
-       'requested: the first step only, and what happens next', J(x));
+       'requested: the first step only, and what happens next (the timeline, build 100: no step promised that may never come)', J(x));
     is(!x.refunds && !/Refunded/i.test(x.text), 'no refund, so no Refunds part (build 89: it showed an empty "Refunded K0" line)', J(x));
     x = await detail('VB-WEBP1');
-    is(x.rail === 'requested+ confirmed+ paid+ fulfilled- completed-' && /On the website, paying online \(mobile money\)/.test(x.text) &&
+    is(x.rail === 'placed+ confirmed+ paid+* onway- delivered-' && x.dated === 'placed confirmed paid' && /On the website, paying online \(mobile money\)/.test(x.text) &&
        /Pieces K\s?1,400/.test(x.text) && /Delivery K\s?130/.test(x.text) && /Paid online K\s?1,530/.test(x.text) && /Plot 4, Stand-in Road/.test(x.text),
-       'paid online: three steps done; the pieces, the delivery, what was paid, how, and where it goes', J(x));
+       'paid online: three steps done, each dated (the timeline, build 100); the pieces, the delivery, what was paid, how, and where it goes', J(x));
     x = await detail('VB-RFND1');
-    is(x.rail === 'requested+ confirmed+ paid+ fulfilled+ completed+' && /Refunded/i.test(x.text) && /On its way to you/i.test(x.text) && /FLW-RF-77/.test(x.text)
+    is(x.rail === 'placed+ confirmed+ paid+ onway+ delivered+*' && x.dated === 'placed confirmed paid onway delivered' && /Refunded/i.test(x.text) && /On its way to you/i.test(x.text) && /FLW-RF-77/.test(x.text)
        && /Delivered \S+, confirmed by you/.test(x.text),
-       'delivered and part refunded: every step done, who confirmed it, both refunds as Flutterwave has them, with the reference', J(x));
+       'delivered and part refunded: every step done and dated (the timeline, build 100), who confirmed it, both refunds as Flutterwave has them, with the reference', J(x));
     is(x.back === 'My orders' && x.ask, 'the way back is to My orders, and "Ask about this order" is there', J(x));
     x = await detail('VB-DONE1');
-    is(x.rail === 'requested+ confirmed+ paid+ fulfilled+ completed+' && /Completed at the shop/.test(x.text),
-       'taken at the counter: completed, every step done', J(x));
+    is(x.rail === 'placed+ confirmed+ paid+ delivered+ completed+*' && /Completed at the shop/.test(x.text),
+       'taken at the counter: completed, every step done (the timeline, build 100)', J(x));
     x = await detail('VB-CANC1');
-    is(x.rail === 'requested+ cancelled+' && /This order was cancelled\./.test(x.text), 'cancelled: requested, then cancelled', J(x));
+    is(x.rail === 'placed+ cancelled+*' && /This order was cancelled\./.test(x.text), 'cancelled: placed, then cancelled (the timeline, build 100)', J(x));
     x = await detail('VB-THEIRS');
     is(/This order is not on your account\./.test(x.text), 'another customer\'s order, asked for by its number: not on your account', J(x));
     x = await detail('VB-ONWY1');

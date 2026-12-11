@@ -25,9 +25,13 @@
   var SEC = window.VBP_SECTIONS;
   if (!SEC) return;      // sections.js must load first
 
+  /* Build 100: the announcement bar starts off and empty. Until build 99
+     it started with "Nationwide delivery where possible · Shop & buy on
+     WhatsApp", which the owner asked to go; the strip carries only the
+     shop's own words now (assets/app.js, applyAnnounce). */
   var DEFAULTS = {
-    announceEnabled: true,
-    announceText: 'Nationwide delivery where possible · <b>Shop &amp; buy on WhatsApp</b>',
+    announceEnabled: false,
+    announceText: '',
 
     heroEnabled: true,
     heroImage1: '', heroImage2: '', heroImage3: '',
@@ -138,6 +142,39 @@
 
       var stored = null;   // the row as it was loaded, see beforeSave
 
+      /* BUILD 100 · WHAT IS ON THE SITE NOW. A shop that has never saved
+         the announcement here shows the strip the retired Site Content tab
+         held, if it held one (assets/app.js, applyAnnounce). So that this
+         section shows what customers see, those words are put in the
+         fields, with a line saying where they came from; Save makes them
+         this section's, and switching the bar off takes them down. */
+      function seedAnnounce(form) {
+        var sb = (ctx && ctx.sb) || A.sb;
+        if (!sb || typeof sb.from !== 'function') return;
+        Promise.all([
+          sb.from('site_settings').select('data').eq('key', 'homepage').maybeSingle(),
+          sb.from('site_content').select('data').eq('id', 1).maybeSingle()
+        ]).then(function (r) {
+          var row = r[0] && !r[0].error && r[0].data ? r[0].data.data : null;
+          if (row && typeof row === 'object' && ('announceEnabled' in row || 'announceText' in row)) return;
+          var old = r[1] && !r[1].error && r[1].data && r[1].data.data ? r[1].data.data.announce : '';
+          old = typeof old === 'string' ? old.trim() : '';
+          if (!old) return;
+          form.set('announceEnabled', true);
+          form.set('announceText', old);
+          var group = null, heads = host.querySelectorAll('h3');
+          for (var i = 0; i < heads.length; i++) {
+            if (/^\s*Announcement bar\s*$/.test(heads[i].textContent || '')) { group = heads[i].parentNode; break; }
+          }
+          if (!group || group.querySelector('.vbp-announce-was')) return;
+          var note = document.createElement('p');
+          note.className = 'grp-note vbp-announce-was';
+          note.textContent = 'These are the words on your site now, from the older Site Content tab. ' +
+            'Change them, or switch the bar off, then Save: from then on this section alone decides.';
+          group.insertBefore(note, group.children[2] || null);
+        }, function () { /* the fields keep what was loaded */ });
+      }
+
       function build(cats) {
       ctx.ui.form(host, {
         key: 'homepage',
@@ -146,7 +183,8 @@
         groups: [
           {
             title: 'Announcement bar',
-            note: 'The thin strip along the very top of every page.',
+            note: 'The thin strip along the very top of every page. Off, nothing is shown there; ' +
+                  'on, exactly the words below, until you change them.',
             fields: [
               { type: 'toggle', name: 'announceEnabled', label: 'Show the announcement bar' },
               { type: 'text', name: 'announceText', label: 'Announcement text',
@@ -328,6 +366,7 @@
 
         afterLoad: function (values, form) {
           stored = values;
+          seedAnnounce(form);
           /* The saved list is reconciled against the sections the site
              actually has, so a shop never sees one that has gone and
              always sees one that has arrived. */

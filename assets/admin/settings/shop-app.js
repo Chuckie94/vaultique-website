@@ -12,9 +12,12 @@
    - the site's worker (sw.js) keeps the shop's pages, scripts, product
      list and pictures already seen, so they open offline, and never keeps
      the admin, an account, an order, a payment or any Supabase answer;
-   - a phone left open is told when a new upload is live
-     ("A new version is ready · Refresh") and is never refreshed by itself
-     (assets/shop-app.js).
+   - build 99 told a phone left open when a new upload was live ("A new
+     version is ready · Refresh"); build 100 says nothing and loads the
+     new upload by itself at the next quiet moment: the next page the
+     customer opens, or their return after ten minutes away, never in
+     checkout, the account, an order or a payment's page, and never while
+     they are typing (assets/shop-app.js).
 
    WHAT "OFF" DOES. The page has no link to the app's details, so nothing
    offers to install it, and the worker empties its stores, keeps nothing
@@ -77,10 +80,32 @@
             fields: []
           },
           {
+            title: 'When you upload a new build',
+            note: 'Customers are not told and need do nothing. A phone with the shop open picks the new ' +
+                  'build up by itself: on the next page the customer opens, or when they come back to the ' +
+                  'shop after ten minutes or more away. Never during checkout, on an account, order or ' +
+                  'payment page, or while they are typing. Anyone opening the shop afresh gets the new ' +
+                  'build straight away. (Build 99 showed “A new version is ready · Refresh”; it is gone.)',
+            fields: []
+          },
+          {
             title: 'The Shop Desk',
             note: 'The admin’s own app is separate, and unchanged by this switch. It is called Shop Desk ' +
                   'on the home screen, opens Live chats, and reaches only the admin page, which asks for a ' +
                   'staff sign-in. The customer app never links to the admin.',
+            fields: []
+          },
+          {
+            title: 'A Shop Desk installed before build 99',
+            note: 'Before build 99 the admin’s app was called Vaultique and reached the whole site. A phone ' +
+                  'that still has that copy shows it as Vaultique, opens the admin from it, and is not offered ' +
+                  'the customer app, because Chrome counts the shop as already installed there. Customers’ ' +
+                  'phones without the admin are not affected. Chrome may update that copy by itself on a later ' +
+                  'day once it has been opened, and may ask first. To fix it now: remove it from the home ' +
+                  'screen (press and hold, then Uninstall or Remove), open vaultiqueboutique.com/admin.html in ' +
+                  'Chrome, sign in, and install it again from Chrome’s menu (⋮ › Install app, or Add to Home ' +
+                  'screen). It is then called Shop Desk and opens only the admin. Open the shop in a new Chrome ' +
+                  'tab on two separate visits and it offers the Vaultique app.',
             fields: []
           }
         ]

@@ -133,7 +133,7 @@
 
 <a class="skip" href="#view-home">Skip to content</a>
 
-<div class="announce" id="announceBar">Nationwide delivery where possible · <b>Shop &amp; buy on WhatsApp</b></div>
+<div class="announce hide" id="announceBar"></div>
 <div class="preview-banner" id="previewBanner">Preview mode: showing sample products. The live site loads real products from your POS.</div>
 
 <!-- ============================ HEADER ============================ -->
@@ -542,6 +542,13 @@
         <input id="shopSearch" type="text" placeholder="Search pieces…" aria-label="Search products" autocomplete="off" />
       </div>
       <div class="chips" id="chips"></div>
+      <!-- Build 100 · App 2: on a phone in the app, the filters and the sort
+           below open in a sheet from this button (assets/app.js, "the filter
+           sheet"). Hidden everywhere else (assets/styles.css). -->
+      <button type="button" class="refine-btn" id="refineBtn" aria-haspopup="dialog" aria-controls="refineSheet" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h4"/><path d="M12 12h8"/><circle cx="10" cy="12" r="2"/><path d="M4 18h12"/><circle cx="18" cy="18" r="2"/></svg>
+        <span>Filter and sort</span><span class="refine-n hide" id="refineN" aria-hidden="true"></span>
+      </button>
       <div class="filters">
         <select class="select" id="filterColor" aria-label="Filter by colour"><option value="All">All colours</option></select>
         <select class="select" id="filterSize" aria-label="Filter by size"><option value="All">All sizes</option></select>
@@ -654,6 +661,20 @@
   </div>
 </div>
 
+<!-- Build 100 · App 2: the shop's filters and sort, in a sheet from the
+     foot of the screen on a phone in the app. The controls themselves
+     are moved in while it is open, and back when it closes. -->
+<div class="modal refine-modal" id="refineSheet" role="dialog" aria-modal="true" aria-labelledby="refineTitle">
+  <div class="refine-card">
+    <div class="refine-head">
+      <h2 class="serif" id="refineTitle">Filter and sort</h2>
+      <button type="button" class="refine-x" id="refineClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="refine-body" id="refineBody"></div>
+    <div class="refine-foot"><button type="button" class="btn btn-gold" id="refineDone">Done</button></div>
+  </div>
+</div>
+
 <!-- ============================ FLOATING ============================ -->
 <!-- Live chat. Hidden until chat.js finds a website Supabase project to
      talk to, so a shop without one shows no button rather than a dead one. -->
@@ -699,6 +720,14 @@
   <svg viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163a11.867 11.867 0 01-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.817 11.817 0 018.413 3.488 11.824 11.824 0 013.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 01-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
 </a>
 <button class="to-top" id="toTop" aria-label="Back to top"><svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
+<!-- BUILD 100 · the customer app's tabs. Shown only with Settings > Shop app on, on a phone or in the installed app (styles.css); the tab of the page shown is marked by assets/app.js. -->
+<nav class="vbp-tabs" id="appTabs" aria-label="Shop sections">
+  <a href="/" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 10.5L12 4l8.5 6.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg><span>Home</span></a>
+  <a href="/shop" data-tab="shop"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 7h12l1 14H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span>Shop</span></a>
+  <a href="/wishlist" data-tab="wishlist"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/></svg><span>Wishlist</span></a>
+  <a href="/orders" data-tab="orders"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span>Orders</span></a>
+  <a href="/account" data-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Account</span></a>
+</nav>
 
 <script src="/config.js"></script>
 <!-- The traffic record, started as early as it can be. It used to be the

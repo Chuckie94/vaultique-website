@@ -15,9 +15,19 @@
    - The site's worker (sw.js) is registered, and told the switch is on.
      From then on it keeps the shop's pages, scripts, product list and
      pictures already seen, for reading offline, and nothing else.
-   - A phone left open is told when a new upload is live
-     ("A new version is ready · Refresh"). It is never refreshed by
-     itself, so nothing half done is lost.
+   - A NEW UPLOAD IS LOADED QUIETLY (build 100). Build 99 said "A new
+     version is ready · Refresh". The owner: "I don't want it to show on
+     customers, it should update automatically." Nothing is shown now.
+     Once a new upload is live, the page loads it by itself at the next
+     moment it cannot be noticed: the next time the customer moves to
+     another page of the shop (that page is loaded whole, from the site,
+     instead of being drawn by this one), or when they come back to the
+     shop after ten minutes or more away, on a page with nothing open and
+     nothing being typed. Never in checkout, the account, an order, a gift
+     list or a payment's page, never over anything open, and never while a
+     box is being typed in. The worker (sw.js) asks the shop's open pages
+     before a new version takes over, and this page answers that it
+     updates quietly (vbp-quiet).
    - Customers are invited to install it, if Settings says so: on
      Android, Chrome's own install window behind an "Install the
      Vaultique app" offer; on an iPhone or iPad, a short guide, since
@@ -58,6 +68,11 @@
   var deferred = null;      // Chrome's install window, kept for the shop's own offer
   var sheet = null;         // the one bar shown at a time
   var watching = false;
+  /* Build 100: a new upload is live and this page still runs the one
+     before; and the version this page was itself loaded with, when it
+     was already waiting as the page opened. */
+  var pending = false;
+  var fresh = null;
 
   function local(k, v) {
     try {
@@ -76,8 +91,31 @@
 
   var api = W.VBP_APP = {
     ready: null,            // the worker's answer, once told (for the checks)
-    accountLine: accountLine
+    accountLine: accountLine,
+    /* Build 100, for assets/app.js: asked as the customer moves to
+       another page of the shop. With a new upload waiting, and nothing
+       open or being typed, the page is loaded whole (the address given,
+       or the one already in the address bar after Back) and the answer
+       is true; otherwise false, and the shop draws the page itself. */
+    freshLoad: freshLoad,
+    updatePending: function () { return pending; },
+    /* Build 100, for assets/account.js: whether the switch is on (the
+       Account screen's rows for a guest), and installing from a row. */
+    on: function () { return settings ? settings.on : local('vbp_app') === '1'; }
   };
+
+  /* Build 100: the worker asks every open shop page before a new version
+     takes over (sw.js, QUIETLY). This page answers that it loads a new
+     version by itself, without a word, so the new one may take over now.
+     Answered whether the switch is on or off: neither shows anything. */
+  if (SW && SW.addEventListener) {
+    SW.addEventListener('message', function (e) {
+      var m = e.data || {};
+      if (m.type !== 'vbp-quiet?' || !e.ports || !e.ports[0]) return;
+      try { e.ports[0].postMessage({ type: 'vbp-quiet', quiet: true }); } catch (err) {}
+    });
+    try { if (SW.startMessages) SW.startMessages(); } catch (err) {}
+  }
 
   /* Chrome says the page can be installed, possibly before the switch has
      been read. Its own small banner is held back either way: the shop's
@@ -152,6 +190,7 @@
     local('vbp_app', '1');
     local('vbp_app_invite', settings.offer ? '1' : '0');
     AW.addTags();
+    mark(true);
     countVisit();
     if (SW && SW.register) {
       api.ready = SW.register('/sw.js', { scope: '/' }).then(function (reg) {
@@ -170,12 +209,26 @@
     deferred = null;
     closeSheet('install');
     AW.removeTags();
+    mark(false);
     emptyStores();
     if (!SW || !SW.getRegistration) return;
     api.ready = SW.getRegistration('/').then(function (reg) {
       var w = reg && (reg.active || reg.waiting || reg.installing);
       return w ? tell(w, false) : null;
     }).catch(function () { return null; });
+  }
+
+  /* Build 100: the page's mark that the switch is on (the app's tabs and
+     its way of moving between pages: styles.css, assets/app.js). Drawn
+     again by the shop when it changes, so a tab bar never outlives the
+     switch. */
+  function mark(on) {
+    var html = d.documentElement;
+    var was = html.classList.contains('vbp-app-on');
+    html.classList.toggle('vbp-app-on', !!on);
+    if (was !== !!on) {
+      try { W.dispatchEvent(new Event('vbp-app-mode')); } catch (e) {}
+    }
   }
 
   /* The worker empties the app's stores when it is told the switch is off.
@@ -193,18 +246,55 @@
   }
 
   /* ------------------------------------------- a new version, uploaded */
+  /* BUILD 100 · QUIETLY. Nothing is shown. A new upload is noted (pending)
+     when its worker is installed or takes over, and loaded at the next
+     quiet moment (freshLoad, and the return after ten minutes away). */
+  var AWAY = 10 * 60 * 1000;
   function watchForUpdates(reg) {
     if (!SW || watching) return;
     watching = true;
     SW.addEventListener('controllerchange', function () {
       if (!hadWorker) { hadWorker = true; return; }
-      showRefresh();
+      /* The version this page was loaded with, taking over at last: this
+         page is already that version. */
+      if (fresh && SW.controller === fresh) return;
+      pending = true;
     });
+    (reg ? Promise.resolve(reg) : SW.getRegistration('/')).then(function (r) {
+      if (!r) return;
+      /* Waiting when this page opened: this page was fetched from the
+         site, so it is that version already. It is asked to take over. */
+      if (r.waiting) { fresh = r.waiting; takeOver(r.waiting); }
+      /* And asked again once the page has settled, and each time it is
+         looked at again: a page still busy loading, or one closing just
+         then, can miss the first asking. */
+      var again = function () { if (r.waiting && d.visibilityState !== 'hidden') takeOver(r.waiting); };
+      if (d.readyState === 'complete') setTimeout(again, 3000);
+      else W.addEventListener('load', function () { setTimeout(again, 3000); });
+      d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'visible') again(); });
+      r.addEventListener('updatefound', function () {
+        var nw = r.installing;
+        if (!nw || !(r.active || SW.controller)) return;   // the first worker is not a new version
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'installed' || nw.state === 'activated') {
+            if (nw !== fresh) pending = true;
+            if (nw.state === 'installed') takeOver(nw);
+          }
+        });
+      });
+    }).catch(function () {});
     /* A phone left open asks again when it is looked at, at most every
-       half hour, rather than waiting for its next visit. */
+       half hour, rather than waiting for its next visit; and a page with
+       a new upload waiting is loaded again on the way back, after ten
+       minutes away, if nothing is open or being typed. */
     var asked = Date.now();
+    var hiddenAt = d.visibilityState === 'hidden' ? Date.now() : 0;
     d.addEventListener('visibilitychange', function () {
-      if (d.visibilityState !== 'visible' || Date.now() - asked < 30 * 60 * 1000) return;
+      if (d.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+      var away = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      if (pending && away >= AWAY && calm() && !typing()) { reloadHere(); return; }
+      if (Date.now() - asked < 30 * 60 * 1000) return;
       asked = Date.now();
       (reg ? Promise.resolve(reg) : SW.getRegistration('/')).then(function (r) {
         if (r && r.update) return r.update();
@@ -212,15 +302,49 @@
     });
   }
 
-  function showRefresh() {
-    openSheet({
-      kind: 'refresh',
-      role: 'status',
-      title: 'A new version is ready',
-      text: 'Refresh when it suits you; nothing you are doing is lost until then.',
-      go: 'Refresh',
-      onGo: function () { location.reload(); }
-    });
+  /* A waiting version is told it may take over; it does so only if every
+     shop page open answers that it updates quietly (sw.js). */
+  function takeOver(worker) {
+    try { worker.postMessage({ type: 'vbp-take-over' }); } catch (e) { /* it takes over once the pages close */ }
+  }
+
+  /* A box is being typed in. */
+  function typing() {
+    var a = d.activeElement;
+    if (!a || a === d.body) return false;
+    if (a.isContentEditable) return true;
+    var t = (a.tagName || '').toLowerCase();
+    if (t === 'textarea' || t === 'select') return true;
+    if (t !== 'input') return false;
+    return !/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(a.type || 'text');
+  }
+  /* Anything open over the page: a window, a sheet, the menu, the chat. */
+  function covered() {
+    return !!d.querySelector('.modal.open, .lightbox.open, .search-overlay.open, .mobile-menu.open, ' +
+                             '.chat-panel.open, body.wq-on');
+  }
+
+  /* Where the page is scrolled to, kept with its place in the history,
+     so Back, or the page loaded again, returns there (assets/app.js puts
+     it back). */
+  function keepPlace() {
+    try {
+      var st = W.history.state && typeof W.history.state === 'object' ? W.history.state : {};
+      W.history.replaceState(Object.assign({}, st, { vbpY: Math.round(W.scrollY || 0) }), '');
+    } catch (e) { /* the page starts at the top */ }
+  }
+  function reloadHere() {
+    keepPlace();
+    try { location.reload(); } catch (e) {}
+  }
+
+  function freshLoad(url) {
+    if (!pending || covered() || typing()) return false;
+    try {
+      pending = false;
+      if (url) { keepPlace(); location.assign(url); } else reloadHere();
+      return true;
+    } catch (e) { pending = true; return false; }
   }
 
   /* ------------------------------------------------- inviting customers */
@@ -330,8 +454,8 @@
   }
 
   function openSheet(o) {
-    /* One bar at a time; a new version outranks an invitation. */
-    if (sheet && sheet.kind === 'refresh' && o.kind !== 'refresh') return;
+    /* One bar at a time. (Build 99's "A new version is ready" outranked
+       an invitation; build 100 shows no such bar.) */
     closeSheet();
     var box = el('div', 'vbp-sheet vbp-sheet-' + o.kind);
     box.setAttribute('role', o.role || 'region');
@@ -360,26 +484,72 @@
       box.appendChild(x);
     }
     d.body.appendChild(box);
-    clearOfCorner(box);
     sheet = { kind: o.kind, box: box };
+    clearOfCorner(box);
+    watchCorner(box);
   }
 
-  /* The bar ends short of whatever sits in the bottom right-hand corner
-     (the chat button, the WhatsApp button), however wide it is drawn. */
+  /* BUILD 100 · WHERE THE BAR SITS. Build 99 ended it short of whatever
+     sits in the bottom right-hand corner (the chat button, the WhatsApp
+     button). On a phone, with the chat button drawn as a wide "Live chat"
+     pill, that left it a sliver one word wide (the owner's screenshot,
+     10 December). Now, wherever the room beside the corner is narrower
+     than the bar needs (MIN_SIDE), the bar takes the whole width of the
+     screen and sits just above the corner's buttons, with its button on a
+     line of its own; elsewhere (a computer, a tablet held wide) it keeps
+     its place in the bottom left-hand corner. Measured again whenever the
+     corner's buttons change size or the window does. */
+  var MIN_SIDE = 380;
   function clearOfCorner(box) {
-    var right = 0;
-    var els = d.querySelectorAll('.chat-fab, .fab');
+    var right = 0, top = W.innerHeight;
+    var els = d.querySelectorAll('.chat-fab, .fab, .to-top.show');
     for (var i = 0; i < els.length; i++) {
       var r = els[i].getBoundingClientRect();
-      if (r.width > 0 && r.height > 0 && r.top > W.innerHeight / 2) right = Math.max(right, W.innerWidth - r.left);
+      if (!(r.width > 0 && r.height > 0) || r.top < W.innerHeight / 2) continue;
+      if (W.getComputedStyle && W.getComputedStyle(els[i]).visibility === 'hidden') continue;
+      right = Math.max(right, W.innerWidth - r.left);
+      top = Math.min(top, r.top);
     }
-    if (right > 0) box.style.setProperty('--vbp-corner', Math.ceil(right + 12) + 'px');
+    var left = 16, room = W.innerWidth - left - (right > 0 ? right + 12 : 16);
+    var lift = room < MIN_SIDE;
+    box.classList.toggle('vs-lift', lift);
+    if (lift) {
+      box.style.removeProperty('--vbp-corner');
+      if (right > 0) box.style.setProperty('--vbp-lift', Math.ceil(W.innerHeight - top + 10) + 'px');
+      else box.style.removeProperty('--vbp-lift');   // the foot of the screen (styles.css)
+    } else {
+      box.style.removeProperty('--vbp-lift');
+      box.style.setProperty('--vbp-corner', right > 0 ? Math.ceil(right + 12) + 'px' : '16px');
+    }
+  }
+  var cornerWatch = null;
+  function watchCorner(box) {
+    unwatchCorner();
+    var again = function () { if (sheet && sheet.box === box) clearOfCorner(box); };
+    var ro = null;
+    if (typeof W.ResizeObserver === 'function') {
+      ro = new W.ResizeObserver(again);
+      var els = d.querySelectorAll('.chat-fab, .fab');
+      for (var i = 0; i < els.length; i++) ro.observe(els[i]);
+    }
+    W.addEventListener('resize', again);
+    /* The chat button can arrive, or widen into its pill, after the bar. */
+    var t1 = setTimeout(again, 700), t2 = setTimeout(again, 2500);
+    cornerWatch = function () {
+      if (ro) ro.disconnect();
+      W.removeEventListener('resize', again);
+      clearTimeout(t1); clearTimeout(t2);
+    };
+  }
+  function unwatchCorner() {
+    if (cornerWatch) { cornerWatch(); cornerWatch = null; }
   }
 
   function closeSheet(kind) {
     if (!sheet || (kind && sheet.kind !== kind)) return;
     if (sheet.box.parentNode) sheet.box.parentNode.removeChild(sheet.box);
     sheet = null;
+    unwatchCorner();
   }
 
   /* ------------------------------------------------- Account's line */

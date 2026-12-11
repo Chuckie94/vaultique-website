@@ -58,7 +58,9 @@
    /customer-manifest.webmanifest is the customer app, Vaultique. It
    opens the shop's home page, reaches the whole site, and has its own
    id (/), so a phone with both keeps them as two apps. Its shortcuts
-   are the shop's own pages: Shop, Orders and Wishlist. Nothing in it
+   are the shop's own pages: Shop, Orders and Wishlist (Orders opens
+   the app's Orders tab, /orders, from build 100: a customer's list when
+   signed in, and how to open an order from its email otherwise). Nothing in it
    names the admin. index.html links to it only while Settings > Shop
    app is on (assets/app-window.js and assets/shop-app.js).
 
@@ -194,7 +196,7 @@ exports.handler = async function (event) {
     icons: icons,
     shortcuts: [
       { name: 'Shop', url: '/shop', icons: [icons[0]] },
-      { name: 'Orders', url: '/account/orders', icons: [icons[0]] },
+      { name: 'Orders', url: '/orders', icons: [icons[0]] },
       { name: 'Wishlist', url: '/wishlist', icons: [icons[0]] }
     ]
   } : {

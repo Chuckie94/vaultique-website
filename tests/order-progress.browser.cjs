@@ -392,19 +392,24 @@ async function signIn(page, email) {
     const ctxL = await context(browser, { width: 390, height: 844 });
     const link = await ctxL.newPage(); watch(link);
     await link.goto(base + '/order/VB-GUEST?t=f00df00df00df00df00df00df00df00df00df00d', { waitUntil: 'networkidle' });
-    await link.waitForSelector('#orderModal.open .pg-step', { timeout: 15000 });
+    await link.waitForSelector('#orderModal.open .otl-step', { timeout: 15000 });
     const lk = await link.evaluate(() => {
       const m = document.querySelector('#orderModal'), card = m.querySelector('.modal-card');
       const W = document.documentElement.clientWidth, cr = card.getBoundingClientRect();
       return { text: m.innerText.replace(/\s+/g, ' ').trim(), head: (document.getElementById('olHead') || {}).textContent,
-               steps: [...m.querySelectorAll('.pg-step')].map(s => s.getAttribute('data-step') + (s.classList.contains('done') ? '+' : '-')).join(' '),
+               /* Build 100: the order's timeline (assets/progress.js) in place of
+                  the list of steps (.pg-step): + done, - to come, * reached. */
+               steps: [...m.querySelectorAll('.otl li')].map(s => s.getAttribute('data-step') + (s.classList.contains('done') ? '+' : '-') + (s.classList.contains('now') ? '*' : '')).join(' '),
+               dated: [...m.querySelectorAll('.otl li.done')].filter(s => s.querySelector('.otl-at')).length,
+               oldSteps: m.querySelectorAll('.pg-step').length,
                buttons: [...m.querySelectorAll('.pg-acts button')].map(b => b.textContent.trim()),
                fits: cr.left >= -0.5 && cr.right <= W + 0.5 && document.documentElement.scrollWidth <= W + 1 };
     });
     is(lk.head === 'VB-GUEST' && /Hello Guest\. Here is where your order is\./.test(lk.text) && /2 × Silk Scarf/.test(lk.text)
        && /Receipt RCT-0006/.test(lk.text), 'the order alone: its number, a greeting, the pieces and the receipt', lk.text);
-    is(lk.steps === 'placed+ preparing+ onway+ delivered-' && J(lk.buttons) === J(['Confirm delivery', 'Ask for more time'])
-       && /once more\./.test(lk.text), 'the same steps and buttons as the account page, with once more left', J(lk));
+    is(lk.steps === 'placed+ confirmed+ paid+ onway+* delivered-' && lk.dated === 4 && lk.oldSteps === 0
+       && J(lk.buttons) === J(['Confirm delivery', 'Ask for more time']) && /once more\./.test(lk.text),
+       'the order\'s timeline, each step done with its date (build 100, in place of the list of steps), and the same buttons as the account page, with once more left', J(lk));
     is(lk.fits && !/0977|Plot/.test(lk.text), 'it fits a phone, and shows no phone number or address', J(lk));
     CALLS = [];
     await link.click('#orderModal .pg-extend');

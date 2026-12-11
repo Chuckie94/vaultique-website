@@ -14,6 +14,10 @@
    The shape is what supabase-order-progress.sql hands out
    (order_progress_out); fromRow() turns an orders row, as the account
    page reads it, into the same shape.
+
+   BUILD 100 · THE TIMELINE (timeline(), below): every order, rung up at
+   the till or not, from the moment it was placed, on the order's own
+   page in the account and behind its private link alike.
    ===================================================================== */
 (function () {
   'use strict';
@@ -159,11 +163,14 @@
      opts.onExtend()      the same, for more time
      opts.after(answer, words)  once either has answered: the page redraws,
                           and shows the words on the order drawn again
-     opts.message         those words, on the order drawn again */
+     opts.message         those words, on the order drawn again
+     opts.steps           false: no steps of its own (build 100: the page
+                          shows the order's timeline above it instead) */
   function draw(host, p, opts) {
     opts = opts || {};
     var box = el('div', 'pg');
     var list = el('ol', 'pg-steps');
+    if (opts.steps === false) list.hidden = true;
     steps(p).forEach(function (st) {
       var li = el('li', 'pg-step' + (st.done ? ' done' : '') + (st.now ? ' now' : ''));
       li.setAttribute('data-step', st.key);
@@ -176,7 +183,7 @@
       li.appendChild(t);
       list.appendChild(li);
     });
-    box.appendChild(list);
+    if (opts.steps !== false) box.appendChild(list);
     var shipped = shipBlock(p);
     if (shipped) box.appendChild(shipped);
 
@@ -239,6 +246,142 @@
     return box;
   }
 
+  /* ---------------------------------------------------------------------
+     BUILD 100 · THE ORDER'S TIMELINE (PLAN-CUSTOMER-APP, section 6.3:
+     example 2's idea, in the shop's own colours). One line for each step
+     the order has passed or still has to pass, each with its date and
+     time where the order records one, the step it has reached marked
+     (aria-current, a ring and the word Now: not colour alone), and a
+     sentence under that one. Everything comes from what the order already
+     records; nothing is guessed, and a step with no date of its own shows
+     none:
+       Placed                 when it was placed
+       Confirmed              dated by the first payment, online or at
+                              the till (a payment is taken only for a
+                              confirmed order); a confirmation on
+                              WhatsApp has no date of its own
+       Paid                   only where a payment is recorded, or the
+                              order is paid online (a payment at the shop
+                              that nobody recorded is not shown as owing)
+       On its way             when it left, or Ready to collect; left out
+                              of an order that reached the customer without
+                              that step being recorded
+       Delivered, Collected   when, and who said so
+       Completed              when the till completed it, and only then:
+                              no order is shown a step it may never reach
+     A cancelled order: Placed, then Cancelled.
+
+     t: { status, fulfilment, createdAt, paid, paidAt, online, rungUp,
+          confirmedAt, dispatchedAt, readyAt, deliveredAt, deliveredBy,
+          completedAt, cancelledAt, note } (fromLink and the account page's
+          own reading make it). */
+  function timelineSteps(t) {
+    t = t || {};
+    var s = t.status || 'pending', collect = t.fulfilment === 'collection';
+    var completed = s === 'completed', reached = s === 'delivered' || completed;
+    var out = [{ key: 'placed', label: 'Placed', at: t.createdAt || null, done: true }];
+    if (s === 'cancelled') {
+      out.push({ key: 'cancelled', label: 'Cancelled', at: t.cancelledAt || null, done: true, stop: true });
+    } else {
+      var confirmed = s !== 'pending' || !!t.rungUp || !!t.paid;
+      out.push({ key: 'confirmed', label: 'Confirmed', at: confirmed ? (t.confirmedAt || null) : null, done: confirmed });
+      if (t.online || t.paid) out.push({ key: 'paid', label: 'Paid', at: t.paid ? (t.paidAt || null) : null, done: !!t.paid });
+      var gone = collect ? (s === 'ready' || !!t.readyAt) : (s === 'dispatched' || !!t.dispatchedAt);
+      if (gone || !reached) {
+        out.push(collect
+          ? { key: 'ready', label: 'Ready to collect', at: t.readyAt || null, done: gone || reached, note: gone ? t.note : null }
+          : { key: 'onway', label: 'On its way', at: t.dispatchedAt || null, done: gone || reached, note: gone ? t.note : null });
+      }
+      out.push({ key: 'delivered', label: collect ? 'Collected' : 'Delivered', at: t.deliveredAt || null, done: reached,
+                 by: reached ? (BY[t.deliveredBy] || '') : '' });
+      /* Completed is the till's word for an order finished at the shop. An
+         order is not shown a Completed step it may never reach: the steps
+         end at Delivered or Collected unless the shop has completed it. */
+      if (completed) out.push({ key: 'completed', label: 'Completed', at: t.completedAt || null, done: true });
+    }
+    var last = -1;
+    out.forEach(function (x, i) { if (x.done) last = i; });
+    if (last > -1) out[last].now = true;
+    return out;
+  }
+
+  /* What the step reached means, for the private link, which has no
+     sentence of its own (the account page passes its own). */
+  function sayFor(t) {
+    var s = (t && t.status) || 'pending', collect = t && t.fulfilment === 'collection';
+    if (s === 'cancelled') return 'This order was cancelled.';
+    if (s === 'completed') return 'Completed. Nothing is left to do.';
+    if (s === 'delivered') return collect ? 'You have collected it.' : 'Delivered.';
+    if (s === 'dispatched') return 'On its way to you.';
+    if (s === 'ready') return 'Ready for you to collect at the shop.';
+    if (s === 'confirmed') return t.rungUp ? 'Paid, and we are getting it ready' + (collect ? ' for you to collect.' : ' to send.')
+                                           : 'We have confirmed your order.';
+    return t && t.paid ? 'Paid. We are getting it ready.' : 'We have your order, and will confirm it with you.';
+  }
+
+  /* The earlier of two times (either may be missing). */
+  function earlier(a, b) {
+    var x = Date.parse(a || ''), y = Date.parse(b || '');
+    if (isNaN(x)) return isNaN(y) ? null : b;
+    if (isNaN(y)) return a;
+    return y < x ? b : a;
+  }
+
+  /* The private link's answer (order_progress_link: order and progress)
+     in the timeline's shape. Confirmed: as on the account's page, the
+     first payment (online, or at the till), since no order records
+     when it was confirmed. */
+  function fromLink(order, p) {
+    order = order || {}; p = p || {};
+    var status = p.status || 'pending';
+    return {
+      status: status,
+      fulfilment: p.fulfilment === 'collection' ? 'collection' : 'delivery',
+      createdAt: order.createdAt || null,
+      paid: !!p.paidAt, paidAt: p.paidAt || null, online: false,
+      rungUp: !!p.rungUp,
+      confirmedAt: earlier(p.paidAt, p.preparingAt),
+      dispatchedAt: p.dispatchedAt || null, readyAt: p.readyAt || null,
+      deliveredAt: p.deliveredAt || null, deliveredBy: p.deliveredBy || null,
+      completedAt: status === 'completed' && !p.deliveredAt ? (p.preparingAt || null) : null,
+      cancelledAt: null,
+      note: p.note || null
+    };
+  }
+
+  /* opts.say: the sentence under the step reached (sayFor otherwise). */
+  function timeline(host, t, opts) {
+    opts = opts || {};
+    var list = el('ol', 'otl');
+    list.setAttribute('aria-label', 'Where your order is');
+    var stepsNow = timelineSteps(t);
+    stepsNow.forEach(function (st) {
+      var li = el('li', 'otl-step' + (st.done ? ' done' : ' todo') + (st.now ? ' now' : '') + (st.stop ? ' stop' : ''));
+      li.setAttribute('data-step', st.key);
+      if (st.now) li.setAttribute('aria-current', 'step');
+      var dot = el('span', 'otl-dot');
+      dot.setAttribute('aria-hidden', 'true');
+      li.appendChild(dot);
+      var tx = el('div', 'otl-txt');
+      var row = el('div', 'otl-row');
+      row.appendChild(el('b', null, st.label));
+      if (st.now) row.appendChild(el('span', 'otl-now', 'Now'));
+      else if (!st.done) row.appendChild(el('span', 'otl-later', 'Still to come'));
+      tx.appendChild(row);
+      var at = st.done && st.at ? when(st.at) : '';
+      if (at || st.by) tx.appendChild(el('span', 'otl-at', at + (at && st.by ? ' · ' : '') + (st.by || '')));
+      if (st.note) tx.appendChild(el('p', 'otl-note', String(st.note)));
+      if (st.now) {
+        var said = opts.say != null ? String(opts.say) : sayFor(t);
+        if (said) tx.appendChild(el('p', 'otl-say', said));
+      }
+      li.appendChild(tx);
+      list.appendChild(li);
+    });
+    if (host) host.appendChild(list);
+    return list;
+  }
+
   function sorry(why) {
     if (why === 'no_more_time') return 'More time has been given as often as it can be. Please contact the shop.';
     if (why === 'not_on_its_way') return 'This order is no longer on its way, so there is nothing to confirm. Reload to see where it is.';
@@ -248,5 +391,7 @@
   }
 
   window.VBP_PROGRESS = { LABELS: LABELS, fromRow: fromRow, steps: steps, headline: headline,
-                          badgeClass: badgeClass, when: when, draw: draw, sorry: sorry, trackLink: trackLink };
+                          badgeClass: badgeClass, when: when, draw: draw, sorry: sorry, trackLink: trackLink,
+                          // build 100
+                          timeline: timeline, timelineSteps: timelineSteps, fromLink: fromLink, sayFor: sayFor };
 })();

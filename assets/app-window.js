@@ -94,9 +94,16 @@
      takes out the same tags when it finds this page's guess was wrong. */
   window.VBP_APP_WINDOW = { installed: app, addTags: addTags, removeTags: removeTags };
 
-  var on = app;
-  try { on = on || window.localStorage.getItem('vbp_app') === '1'; } catch (e) {}
+  var on = app, said = false;
+  try { said = window.localStorage.getItem('vbp_app') === '1'; } catch (e) {}
+  on = on || said;
   if (on) addTags();
+  /* Build 100: vbp-app-on says the switch itself is on (as this phone
+     last heard), for the app's tabs and its way of moving between pages
+     (styles.css, assets/app.js). An installed window keeps vbp-app with
+     the switch off, but not this. assets/shop-app.js puts it right once
+     the switch is read. */
+  if (said) { try { html.classList.add('vbp-app-on'); } catch (e) {} }
 
   function add(head, tag, attrs) {
     var e = d.createElement(tag);

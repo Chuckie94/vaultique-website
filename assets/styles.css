@@ -2206,13 +2206,15 @@ html.vbp-app .lightbox img{max-height:calc(88vh - env(safe-area-inset-top,0px) -
   html.vbp-app .modal-card{max-height:calc(92vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 }
 
-/* What floats at the foot of the screen stays above the home bar. */
+/* What floats at the foot of the screen stays above the home bar, and
+   from build 100 above the app's tabs as well (--vbp-foot, set with the
+   tabs below). */
 html.vbp-app .fab,html.vbp-app .to-top,html.vbp-app .chat-fab,html.vbp-app .chat-toast,
-html.vbp-app .cart-toast,html.vbp-app .wq,html.vbp-app .cmp-bar{margin-bottom:env(safe-area-inset-bottom,0px)}
+html.vbp-app .cart-toast,html.vbp-app .wq,html.vbp-app .cmp-bar{margin-bottom:var(--vbp-foot,env(safe-area-inset-bottom,0px))}
 html.vbp-app .fab,html.vbp-app .to-top,html.vbp-app .chat-fab,html.vbp-app .chat-toast{margin-right:env(safe-area-inset-right,0px)}
 html.vbp-app .cmp-bar{margin-left:env(safe-area-inset-left,0px)}
 @media(min-width:561px){
-  html.vbp-app .chat-panel{margin-bottom:env(safe-area-inset-bottom,0px);margin-right:env(safe-area-inset-right,0px)}
+  html.vbp-app .chat-panel{margin-bottom:var(--vbp-foot,env(safe-area-inset-bottom,0px));margin-right:env(safe-area-inset-right,0px)}
 }
 @media(max-width:560px){
   html.vbp-app .chat-panel{border-bottom:env(safe-area-inset-bottom,0px) solid transparent}
@@ -2220,12 +2222,14 @@ html.vbp-app .cmp-bar{margin-left:env(safe-area-inset-left,0px)}
 }
 
 /* The app's one bar (assets/shop-app.js): the invitation to install, the
-   iPhone guide, "A new version is ready" and the admin note. Bottom
-   left, clear of the chat and WhatsApp buttons in the right-hand corner
-   (--vbp-corner is measured from them), and below anything the shop
-   opens over the page. */
+   iPhone guide and the admin note (build 99's "A new version is ready" is
+   gone: build 100 loads a new version quietly). Bottom left, clear of the
+   chat and WhatsApp buttons in the right-hand corner (--vbp-corner is
+   measured from them), and below anything the shop opens over the page.
+   Where the room beside those buttons is too narrow, the whole width
+   just above them instead (.vs-lift, below). */
 .vbp-sheet{position:fixed;left:calc(16px + env(safe-area-inset-left,0px));right:var(--vbp-corner,96px);
-  bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:126;max-width:460px;
+  bottom:calc(22px + var(--vbp-foot,env(safe-area-inset-bottom,0px)));z-index:126;max-width:460px;
   display:flex;align-items:center;gap:12px;padding:12px 8px 12px 12px;
   background:var(--navy);color:#fff;border:1px solid rgba(var(--gold-rgb),.45);border-radius:16px;
   box-shadow:0 18px 40px -14px rgba(0,0,0,.45);font-size:13px;line-height:1.45;
@@ -2240,16 +2244,162 @@ html.vbp-app .cmp-bar{margin-left:env(safe-area-inset-left,0px)}
   padding:9px 14px;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;font-family:var(--font-body)}
 .vbp-sheet .vs-go:hover{background:#d6b25c}
 .vbp-sheet .vs-x{flex:0 0 auto;border:none;background:none;color:rgba(255,255,255,.75);font-size:22px;line-height:1;
-  padding:4px 7px;font-family:var(--font-body)}
+  padding:4px 7px;font-family:var(--font-body);min-width:44px;min-height:44px}
 .vbp-sheet .vs-x:hover{color:#fff}
 @keyframes vbp-sheet-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media(max-width:560px){
-  .vbp-sheet{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));gap:10px}
+  .vbp-sheet{left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(16px + var(--vbp-foot,env(safe-area-inset-bottom,0px)));gap:10px}
   .vbp-sheet img{width:38px;height:38px}
 }
+/* BUILD 100 · the whole width, just above the corner's buttons
+   (--vbp-lift, measured from them), or at the foot of the screen when
+   there are none; the words beside the picture, and the button on a line
+   of its own. The owner's phone showed build 99's bar one word wide
+   beside a wide "Live chat" button. */
+.vbp-sheet.vs-lift{left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));
+  bottom:var(--vbp-lift,calc(16px + var(--vbp-foot,env(safe-area-inset-bottom,0px))));max-width:none;
+  flex-wrap:wrap;align-items:flex-start;gap:8px 10px;padding:12px 6px 12px 12px}
+.vbp-sheet.vs-lift .vs-words{flex:1 1 0;min-width:0;padding-top:2px}
+.vbp-sheet.vs-lift .vs-x{order:3;margin:-6px 0 -6px auto}
+.vbp-sheet.vs-lift .vs-go{order:4;flex:1 1 100%;min-height:44px;margin:2px 6px 0 0}
 @media(prefers-reduced-motion:reduce){.vbp-sheet{animation:none}}
 
 /* Account: the app's line at the foot of the dashboard. */
 .pt-app{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:var(--muted)}
 .pt-app[hidden]{display:none}
 .pt-app-t{color:var(--navy);font-weight:500}
+
+/* =====================================================================
+   BUILD 100 · App 2: the app's tabs (index.html #appTabs)
+   On phones, and in the installed app on a touch screen, while Settings ›
+   Shop app is on (html.vbp-app-on: assets/app-window.js, then
+   assets/shop-app.js once the switch is read). Never on a computer's
+   screen, and never with the switch off. Home, Shop, Wishlist, Orders
+   and Account, each with its word. The one open is marked by more than
+   colour: heavier type, a gold icon and a gold dot under it
+   (aria-current="page", assets/app.js markTab). Hidden while a box is
+   being typed in, so the keyboard has the room. --vbp-foot lifts what
+   floats at the foot of the screen (the chat, WhatsApp, the bars above
+   them) clear of the tabs.
+   ===================================================================== */
+.vbp-tabs{display:none}
+.refine-btn{display:none}
+@media (max-width:760px), (display-mode:standalone) and (pointer:coarse){
+  html.vbp-app.vbp-app-on{--vbp-tabs:58px;--vbp-foot:calc(var(--vbp-tabs) + env(safe-area-inset-bottom,0px))}
+  html.vbp-app.vbp-app-on body{padding-bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+  html.vbp-app.vbp-app-on body.vbp-typing{--vbp-foot:env(safe-area-inset-bottom,0px)}
+  html.vbp-app.vbp-app-on .vbp-tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:120;
+    background:rgba(var(--ivory-rgb),.97);border-top:1px solid var(--line);
+    box-shadow:0 -10px 26px -20px rgba(var(--navy-rgb),.45);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+  html.vbp-app.vbp-app-on body.vbp-typing .vbp-tabs{display:none}
+  html.vbp-app.vbp-app-on .vbp-tabs a{flex:1 1 0;min-width:0;min-height:58px;position:relative;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px 10px;
+    color:var(--navy);font-size:11px;font-weight:400;letter-spacing:.03em;line-height:1.2;text-align:center;
+    -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  html.vbp-app.vbp-app-on .vbp-tabs a[hidden]{display:none}
+  html.vbp-app.vbp-app-on .vbp-tabs a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.vbp-app.vbp-app-on .vbp-tabs svg{width:22px;height:22px;flex:0 0 auto;fill:none;stroke:currentColor;
+    stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  html.vbp-app.vbp-app-on .vbp-tabs a[aria-current="page"]{font-weight:600}
+  html.vbp-app.vbp-app-on .vbp-tabs a[aria-current="page"] svg{stroke:var(--gold-deep);stroke-width:1.9}
+  html.vbp-app.vbp-app-on .vbp-tabs a[aria-current="page"]::after{content:"";position:absolute;left:50%;bottom:4px;
+    width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--gold)}
+  html.vbp-app.vbp-app-on .vbp-tabs a:active svg{transform:scale(.92)}
+  html.vbp-app.vbp-app-on .vbp-tabs a:focus-visible{outline:2px solid var(--gold-deep);outline-offset:-5px;border-radius:12px}
+
+  /* The shop's filters and sort, in a sheet opened from one button
+     (assets/app.js, "the filter sheet"). The same controls move into the
+     sheet and back, so what they do is unchanged. */
+  html.vbp-app.vbp-app-on .toolbar-inner > .filters,
+  html.vbp-app.vbp-app-on .toolbar-inner > .toolbar-end{display:none}
+  html.vbp-app.vbp-app-on .refine-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;
+    padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--navy);
+    font-size:12.5px;letter-spacing:.04em;font-weight:500;order:3;margin-left:auto}
+  html.vbp-app.vbp-app-on .refine-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round}
+}
+@media(prefers-reduced-motion:reduce){
+  html.vbp-app.vbp-app-on .vbp-tabs a:active svg{transform:none}
+}
+/* Between the app's pages, a short fade with a slight rise (the page's
+   own .view-in, a quarter of a second here instead of nearly half);
+   none at all with reduce motion, on any screen. */
+@media (max-width:760px), (display-mode:standalone) and (pointer:coarse){
+  html.vbp-app.vbp-app-on .view-in{animation-duration:.22s}
+  /* A new page starts at the top at once, and Back puts the page where it
+     was at once: no glide from where the last page was. */
+  html.vbp-app.vbp-app-on{scroll-behavior:auto}
+}
+@media(prefers-reduced-motion:reduce){.view-in{animation:none}}
+.refine-n{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--gold);color:var(--navy);
+  font-size:11px;font-weight:600;line-height:20px;text-align:center}
+.refine-modal{align-items:flex-end;padding:0}
+html.vbp-app .refine-modal{border-bottom-width:0}   /* the sheet's own padding keeps clear of the home bar */
+.refine-card{width:100%;max-width:560px;max-height:85vh;overflow:auto;background:var(--ivory);color:var(--ink);
+  border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));
+  box-shadow:0 -20px 50px -20px rgba(0,0,0,.45);transform:translateY(24px);transition:transform .3s var(--ease)}
+.refine-modal.open .refine-card{transform:none}
+.refine-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.refine-head h2{font-size:24px;font-weight:500;color:var(--navy)}
+.refine-x{border:none;background:none;color:var(--navy);font-size:26px;line-height:1;min-width:44px;min-height:44px}
+.refine-body{display:flex;flex-direction:column;gap:12px}
+.refine-body .filters,.refine-body .toolbar-end{display:flex;flex-direction:column;align-items:stretch;gap:10px;
+  width:100%;margin:0}
+.refine-body .select{width:100%;min-height:44px;font-size:14px;padding:10px 14px}
+.refine-body .stock-toggle{min-height:44px;font-size:14px;padding:10px 14px}
+.refine-body .stock-toggle input{width:18px;height:18px}
+.refine-foot{margin-top:16px}
+.refine-foot .btn{width:100%;min-height:46px;justify-content:center}
+@media(prefers-reduced-motion:reduce){.refine-card{transition:none;transform:none}}
+
+/* The order timeline (assets/progress.js timeline): each step the order
+   has passed, with its date; the one it has reached marked "Now"; what is
+   still to come, plainly so. Green for done and red for cancelled, each
+   with a mark inside the dot as well. */
+.otl{list-style:none;margin:16px 0 8px;padding:0}
+.otl-step{position:relative;display:flex;gap:14px;padding:0 0 18px}
+.otl-step:last-child{padding-bottom:0}
+.otl-step::before{content:"";position:absolute;left:9px;top:22px;bottom:2px;width:2px;background:var(--line);border-radius:2px}
+.otl-step.done::before{background:rgba(31,157,87,.45)}
+.otl-step:last-child::before{display:none}
+.otl-dot{position:relative;z-index:1;flex:0 0 20px;width:20px;height:20px;border-radius:50%;margin-top:1px;
+  border:2px solid rgba(var(--navy-rgb),.28);background:var(--surface)}
+.otl-step.done .otl-dot{background:var(--ok);border-color:var(--ok)}
+.otl-step.done .otl-dot::after{content:"";position:absolute;left:5px;top:1.5px;width:4.5px;height:9px;
+  border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.otl-step.now .otl-dot{box-shadow:0 0 0 4px rgba(var(--gold-rgb),.35)}
+.otl-step.stop .otl-dot{background:var(--err);border-color:var(--err)}
+.otl-step.stop .otl-dot::after{content:"";position:absolute;left:3px;right:3px;top:7px;height:2px;width:auto;
+  border:0;background:#fff;transform:none}
+.otl-txt{flex:1 1 auto;min-width:0}
+.otl-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px}
+.otl-row b{font-weight:500;font-size:14.5px;color:var(--navy)}
+.otl-step.todo .otl-row b{font-weight:400;color:var(--muted)}
+.otl-now{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:500;color:var(--navy);
+  background:rgba(var(--gold-rgb),.25);border-radius:999px;padding:2px 9px}
+.otl-later{font-size:12px;color:var(--muted)}
+.otl-at{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
+.otl-say{margin:4px 0 0;font-size:13.5px;line-height:1.6;color:var(--ink)}
+.otl-note{margin:6px 0 0;padding:6px 10px;font-size:13px;line-height:1.55;color:var(--ink);
+  border-left:2px solid var(--gold);background:rgba(var(--gold-rgb),.08);border-radius:0 8px 8px 0;overflow-wrap:anywhere}
+
+/* The app's Account screen as rows (assets/account.js appRows), and the
+   Orders tab for a visitor without a list of orders. */
+.ac-applist{padding:6px 0;overflow:hidden}
+.ac-rows{list-style:none;margin:0;padding:0}
+.ac-rows > li + li{border-top:1px solid var(--line-2)}
+.ac-row{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:10px 18px;
+  color:var(--navy);background:none;border:0;text-align:left;font:inherit;cursor:pointer}
+.ac-row:hover{background:rgba(var(--gold-rgb),.08)}
+.ac-row:focus-visible{outline:2px solid var(--gold-deep);outline-offset:-3px}
+.ac-row-ic{display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;
+  border-radius:50%;background:rgba(var(--gold-rgb),.14);color:var(--gold-deep)}
+.ac-row-ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ac-row-w{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.ac-row-t{font-size:14.5px;font-weight:500;color:var(--navy)}
+.ac-row-s{font-size:12.5px;line-height:1.5;color:var(--muted)}
+.ac-row-go{flex:0 0 auto;font-size:22px;line-height:1;color:var(--muted)}
+.ac-row-app{padding:12px 18px}
+.ac-orders-tab .ac-lead{max-width:60ch}

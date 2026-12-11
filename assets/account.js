@@ -1109,7 +1109,13 @@
       host.appendChild(el('p', 'ac-none', 'Accounts are not available at the moment.'));
       return;
     }
-    if (!signedIn()) { showNotice(host); drawSignedOut(host); return; }
+    if (!signedIn()) {
+      showNotice(host); drawSignedOut(host);
+      /* Build 100: in the app, a guest's Account tab also has help and
+         installing the app (PLAN-CUSTOMER-APP 6.1). */
+      if (appOn()) { var rows = appRows('guest'); if (rows) host.appendChild(rows); }
+      return;
+    }
     drawSignedIn(host);
   }
   /* A word that outlives the next few drawings of the page (a sign-in, a
@@ -1901,6 +1907,153 @@
     return ol;
   }
 
+  /* ---- BUILD 100 · the order's timeline ---------------------------------
+     The order's own page shows every step it has passed or has still to
+     pass, each with its date and the step reached marked
+     (assets/progress.js, timeline). The rail of five above (journeyRail)
+     is what a page without that file still shows. */
+  /* The earlier of two times (either may be missing). */
+  function earlier(a, b) {
+    var x = Date.parse(a || ''), y = Date.parse(b || '');
+    if (isNaN(x)) return isNaN(y) ? null : b;
+    if (isNaN(y)) return a;
+    return y < x ? b : a;
+  }
+  function timelineOf(o) {
+    var s = o.status || 'pending';
+    return {
+      status: s,
+      fulfilment: o.fulfilment === 'collection' ? 'collection' : 'delivery',
+      createdAt: o.created_at || null,
+      paid: paidOnline(o) || rungUp(o) || !!o.paid_at,
+      paidAt: o.paid_at || o.pos_completed_at || null,
+      online: o.payment_method === 'online',
+      rungUp: rungUp(o),
+      /* No order records when it was confirmed. A payment, online or at
+         the till, is taken only for a confirmed order (paying online
+         confirms it), so the first of those is the time shown. */
+      confirmedAt: earlier(o.paid_at, o.pos_completed_at),
+      dispatchedAt: o.dispatched_at || null,
+      readyAt: o.ready_at || null,
+      deliveredAt: o.delivered_at || null,
+      deliveredBy: o.delivered_by || null,
+      completedAt: s === 'completed' && !o.delivered_at ? (o.pos_completed_at || null) : null,
+      cancelledAt: s === 'cancelled' ? (o.updated_at || null) : null,
+      note: o.ship_note || null
+    };
+  }
+  function orderTimeline(host, o, st) {
+    var PG = window.VBP_PROGRESS || null;
+    if (PG && typeof PG.timeline === 'function') {
+      PG.timeline(host, timelineOf(o), { say: stageNote(o, st || stage(o)) });
+      return;
+    }
+    host.appendChild(journeyRail(o));
+  }
+
+  /* ---- BUILD 100 · the app's Orders tab and Account rows ------------------
+     PLAN-CUSTOMER-APP, section 6.1. /orders is the Orders tab: signed in,
+     the customer's orders (the account's own Orders page); a guest, or a
+     shop without accounts, is told how to open an order from the link in
+     its emails, and, where there are accounts, offered signing in to see
+     them all. A guest's order links are not remembered on the phone: each
+     is the key to its order, and a phone can be shared. */
+  function appOn() {
+    return document.documentElement.classList.contains('vbp-app-on');
+  }
+  function renderOrdersTab(host, soft) {
+    if (!host) return;
+    if (enabled() && signedIn() && historyOn()) { render(host, 'orders', '', !!soft); return; }
+    /* soft: drawn again only if what it depends on has changed (the page
+       is asked again whenever the account's state is heard of). */
+    var key = 'orders-tab|' + (enabled() ? 1 : 0) + '|' + (signedIn() ? 1 : 0) + '|' + (historyOn() ? 1 : 0);
+    if (soft && key === drawn && host.firstChild) return;
+    drawn = key;                     // an account page is drawn afresh after this
+    host.innerHTML = '';
+    if (host.classList) host.classList.remove('ac-dash', 'ac-wide');
+    var c = card('Your orders');
+    c.classList.add('ac-orders-tab');
+    c.appendChild(el('p', 'ac-lead', 'Each order has a private page of its own, showing where it is, step by step. ' +
+      'The link to it is in the emails we send about your order, after the words “Your order:”. ' +
+      'Open that link on this phone to see it.'));
+    if (enabled() && !signedIn()) {
+      c.appendChild(el('p', 'ac-quiet', 'With an account, the orders you place while signed in are all listed here, ' +
+        'with receipts and invoices.'));
+      var acts = el('div', 'ac-actions');
+      var go = pageLink('btn btn-gold ac-orders-signin', '');
+      go.textContent = 'Sign in to see all your orders';
+      acts.appendChild(go);
+      c.appendChild(acts);
+    } else if (enabled() && signedIn()) {
+      c.appendChild(el('p', 'ac-quiet', 'This shop does not list orders on accounts.'));
+    }
+    var ask = askLink('Hello, I have a question about my order.', 'Ask us about an order');
+    if (ask) { var a2 = el('div', 'ac-actions'); a2.appendChild(ask); c.appendChild(a2); }
+    host.appendChild(c);
+  }
+
+  /* The Account tab of a shop without accounts, in the app. */
+  function renderAppAccount(host) {
+    if (!host) return;
+    drawn = '';
+    host.innerHTML = '';
+    if (host.classList) host.classList.remove('ac-dash', 'ac-wide');
+    var head = el('div', 'ac-head');
+    head.appendChild(el('h1', 'serif', 'Account'));
+    host.appendChild(head);
+    var rows = appRows('none');
+    if (rows) host.appendChild(rows);
+  }
+
+  /* Rows of the app's Account screen (example 4's idea): each a whole row
+     to press, at least 56 pixels tall, with a line under its name.
+     kind 'guest': help, and installing the app (the sign-in card is above);
+     kind 'none' (no accounts): the orders as well. */
+  function appRows(kind) {
+    var box = el('div', 'ac-card ac-applist');
+    var ul = el('ul', 'ac-rows');
+    function row(node, ic, title, sub) {
+      node.className = 'ac-row';        // the ask-us link's button look is not wanted in a row
+      node.innerHTML = '';
+      node.appendChild(icon(ic, 'ac-row-ic'));
+      var w = el('span', 'ac-row-w');
+      w.appendChild(el('span', 'ac-row-t', title));
+      if (sub) w.appendChild(el('span', 'ac-row-s', sub));
+      node.appendChild(w);
+      var chev = el('span', 'ac-row-go');
+      chev.setAttribute('aria-hidden', 'true');
+      chev.textContent = '›';
+      node.appendChild(chev);
+      var li = el('li');
+      li.appendChild(node);
+      ul.appendChild(li);
+    }
+    if (kind === 'none') {
+      var orders = el('a');
+      orders.href = BASE_PATH() + 'orders';
+      orders.addEventListener('click', function (e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1 || typeof renderHooks.go !== 'function') return;
+        e.preventDefault();
+        renderHooks.go('orders');
+      });
+      row(orders, 'box', 'Your orders', 'Where an order is, from the link in its emails');
+    }
+    var help = askLink('Hello, ', 'Help and chat');
+    if (!help) {
+      help = el('a');
+      help.href = BASE_PATH() + 'faq';
+    }
+    row(help, 'chat', 'Help and chat', 'Ask us anything: the live chat, or WhatsApp when it is closed');
+    var line = window.VBP_APP && typeof window.VBP_APP.accountLine === 'function' ? window.VBP_APP.accountLine() : null;
+    if (line) {
+      var li = el('li', 'ac-row-app');
+      li.appendChild(line);
+      ul.appendChild(li);
+    }
+    box.appendChild(ul);
+    return box;
+  }
+
   /* ---- My orders --------------------------------------------------------- */
   function drawOrdersPage(host) {
     if (view.arg) { orderDetail(host, view.arg); return; }
@@ -2030,7 +2183,7 @@
         top.appendChild(el('span', 'ac-status is-' + st.key, st.word));
         c.appendChild(top);
         c.appendChild(el('p', 'ac-lead acd-note', stageNote(o, st)));
-        c.appendChild(journeyRail(o));
+        orderTimeline(c, o, st);
 
         /* Rung up, the goods still to go: the same steps and buttons as the
            list and the private link (assets/progress.js), while there is
@@ -2040,6 +2193,7 @@
         if (pg && pg.rungUp && ['confirmed', 'dispatched', 'ready'].indexOf(o.status) > -1) {
           PG.draw(c, Object.assign({}, pg, { refund: null, ship: null }), {
             money: renderHooks.money,
+            steps: !PG.timeline,     // build 100: the timeline above has them
             message: said || '',
             onConfirm: function () { return confirmDelivery(o.id); },
             onExtend: function () { return askMoreTime(o.id); },
@@ -3528,6 +3682,8 @@
 
   window.VBP_ACCOUNT = {
     render: render,
+    renderOrdersTab: renderOrdersTab,     // build 100: the app's Orders tab, /orders
+    renderAppAccount: renderAppAccount,   // build 100: the app's Account tab without accounts
     accessToken: accessToken,
     hooks: renderHooks,
     state: api,

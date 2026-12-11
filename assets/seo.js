@@ -157,11 +157,12 @@
     /* A wishlist and an account belong to one person. Naming them in a
        sitemap or letting them be indexed helps nobody and puts a page
        with somebody's name on it into search results. */
-    /* Build 86: every page of the account, /account/orders and the rest. */
+    /* Build 86: every page of the account, /account/orders and the rest.
+       Build 100: the app's Orders tab, /orders, as well. */
     var acct = /^account(\/|$)/.test(r);
-    if (r === 'wishlist' || acct) {
+    if (r === 'wishlist' || acct || r === 'orders') {
       out.robots = 'noindex, follow';
-      out.title = (acct ? 'Your account' : 'Your wishlist') + ' · ' + siteTitle(ctx);
+      out.title = (acct ? 'Your account' : r === 'orders' ? 'Your orders' : 'Your wishlist') + ' · ' + siteTitle(ctx);
     }
     /* Build 90: a gift list belongs to the person who shared it, and a
        comparison to whoever made it: neither is a page for search. */

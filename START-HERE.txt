@@ -1,5 +1,5 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 99
-====================================================
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 100
+=====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
 build 84 (a deploy never publishes a build whose own checks fail),
@@ -16,56 +16,66 @@ shows them, busy days), build 97 (the welcome email sent by itself
 to each new subscriber, and the checkout agreement kept on each order),
 build 98 (the customer portal's greeting and its fit on a computer,
 restores that bring back everything, a report of what the database
-has, and who may call each function) and build 99 (the customer app,
+has, and who may call each function), build 99 (the customer app,
 Vaultique, switched off until you turn it on, and the admin's app
-renamed Shop Desk). Upload this and you are up to date. Upload 99
-only: it holds 98 back to 84.
+renamed Shop Desk) and build 100 (the app's tabs and feel, a new upload
+loaded without a word to customers, and the strip along the top of the
+shop in your own words only). Upload this and you are up to date.
+Upload 100 only: it holds 99 back to 84.
 
-BUILD 99 HAS NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 98
-is live and its steps are done: do A, L and Z4 below, and Z's part 1
+BUILD 100 HAS NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 99
+is live and its steps are done: do A, L and Z5 below, and Z's part 1
 again if you had done step Z (every upload brings back netlify.toml's
-placeholder). About twenty-five minutes, most of it trying the app on
-two phones (Z4). The customer app is switched off as delivered: until
-you switch it on in Z4, the shop is exactly the website it was.
+placeholder). About twenty minutes, most of it on your phone (Z5). The
+strip along the top of the shop now shows only what Admin > Settings >
+Homepage, Announcement bar, says: step Z5, part 1, is where you change
+its words or switch it off, now and whenever you like.
 
 IF GITHUB DESKTOP STILL HOLDS A COMMIT OF BUILD 95'S FIRST COPY that was
 never pushed (the one stopped with "Push blocked: secret detected"),
 take it back first (History, right-click the top commit, Undo commit),
 then upload this as step A says: GitHub reads every commit waiting to
-go up, so that one would stop this upload too. Build 99, like 98, 97
-and 96, holds the copy of 95 sent again, which has no such key.
+go up, so that one would stop this upload too. Build 100, like 99, 98,
+97 and 96, holds the copy of 95 sent again, which has no such key.
 
 FIRST, SEE WHICH BUILD IS LIVE: open
 https://vaultiqueboutique.com/api/health.
+  It says "build":99 and you ran build 97's eleven SQL files (builds 98
+  and 99 added none): steps B to K2 are done. Do A, L and Z5, and any of
+  M to Z4 not done yet. If you did step Z, do its part 1 again after
+  this upload (every upload brings back netlify.toml's placeholder; the
+  deploy log says so); its parts 2 to 4 stay done.
   It says "build":98 and you ran build 97's eleven SQL files (build 98
-  added none): steps B to K2 are done. Do A, L and Z4, and any of M to
-  Z3 not done yet. If you did step Z, do its part 1 again after this
+  added none): steps B to K2 are done. Do A, L, Z4 and Z5, and any of M
+  to Z3 not done yet. If you did step Z, do its part 1 again after this
   upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":97 and you ran its eleven SQL files: steps B to K2
-  are done. Do A, L, Z3 and Z4, and any of M to Z2 not done yet. If you did
-  step Z with build 96 or 97, do its part 1 again after this upload
+  are done. Do A, L, Z3, Z4 and Z5, and any of M to Z2 not done yet. If
+  you did step Z with build 96 or 97, do its part 1 again after this upload
   (every upload brings back netlify.toml's placeholder; the deploy log
   says so); its parts 2 to 4 stay done.
   It says "build":96 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, L, X, Z2, Z3 and Z4, and any of M to Y not done yet.
-  If you did step Z with build 96, do its part 1 again after this upload (every
-  upload brings back netlify.toml's placeholder; the deploy log says
-  so); its parts 2 to 4 stay done. If you did not, do all of step Z.
+  done. Do A, K2, L, X, Z2, Z3, Z4 and Z5, and any of M to Y not done
+  yet. If you did step Z with build 96, do its part 1 again after this
+  upload (every upload brings back netlify.toml's placeholder; the
+  deploy log says so); its parts 2 to 4 stay done. If you did not, do
+  all of step Z.
   It says "build":95 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, L, X, Z, Z2, Z3 and Z4, and any of M to Y not done
-  yet.
+  done. Do A, K2, L, X, Z, Z2, Z3, Z4 and Z5, and any of M to Y not
+  done yet.
   It says "build":94 and you ran its nine SQL files: steps B to J are
-  done. Do A, then K to Z4.
+  done. Do A, then K to Z5.
   It says "build":93 and you ran build 93's eight SQL files: steps B to I
-  are done. Do A, then J to Z4. If you already ran supabase-limits.sql
+  are done. Do A, then J to Z5. If you already ran supabase-limits.sql
   (step J) while build 93 was live, that is fine: nothing to undo, and
   step J is done too. (Build 94 most likely never went live: GitHub
   Desktop changed two of its files on the way up, its checks failed and
   Netlify stopped it; WHAT CHANGED IN 95, last part.)
-(Build 99 adds one step and moves no letter: Z4, the customer app,
-switched on and tried on an Android phone and an iPhone, about fifteen
-minutes, after Z3. Build 98 added Z3, trying the portal's greeting,
+(Build 100 adds one step and moves no letter: Z5, trying build 100 on
+your phone, about fifteen minutes, after Z4. Build 99 added Z4, the
+customer app, switched on and tried on an Android phone and an iPhone,
+after Z3. Build 98 added Z3, trying the portal's greeting,
 Infrastructure Health's new lines and the database report, after Z2.
 Build 97 added K2, its one SQL file, after K, and Z2, trying the
 welcome email and the checkout agreement, after Z. Build 96 added step
@@ -73,12 +83,17 @@ Z. Build 98's copy of this list left Z3 out of the lines for builds 93
 to 96; it is in them now.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
-that way). BUILD 99 HAS NONE TO RUN: the customer app's switch is kept
-in the shop's settings table, which every visitor may read and only
-the owner, or staff allowed Settings, may change, as for every other
-setting. BUILD 98 HAD NONE EITHER. It brought one report,
-supabase-status.sql, which only reads: what your database has, file by
-file (step Z3, 4); it is in the message that came with build 98.
+that way). BUILD 100 HAS NONE TO RUN: the strip's words and the app's
+tabs use the shop's settings as they are. It changes one report,
+supabase-status.sql, which only reads: it no longer asks for
+chat_staff_set_active (WHAT CHANGED IN 100). Its new copy is in the
+message that came with build 100; run it only if you want to see the
+report straight away (step Z5, 6). BUILD 99 HAD NONE EITHER: the
+customer app's switch is kept in the shop's settings table, which every
+visitor may read and only the owner, or staff allowed Settings, may
+change, as for every other setting. BUILD 98 HAD NONE EITHER. It
+brought that report, supabase-status.sql: what your database has, file
+by file (step Z3, 4).
 BUILD 97 HAS ONE, supabase-agreement.sql (step K2), in the
 message that came with it; the other ten are build 95's, unchanged.
 Steps B to H are in the messages that came with build 92,
@@ -92,12 +107,13 @@ The files of the same names in this folder are exactly the latest
 copies in the chat; they are here for the website's own checks, and
 you never need to open them.
 
-NEW IN 84 TO 99 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 100 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
 THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, LIMITS,
 THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, MONITORING AND
 ALERTS, SCALE, THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT, THE
-REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP.
+REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP AND ITS
+TABS.
   ELEVEN SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
@@ -111,8 +127,9 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP.
   size the shop shows them and busy days (step Z, about fifteen
   minutes), trying the welcome email and the checkout agreement
   (step Z2, about five minutes), trying build 98 (step Z3, about ten
-  minutes), and the customer app (step Z4, about fifteen minutes). Do
-  these in order. Each one says how you know it is done.
+  minutes), the customer app (step Z4, about fifteen minutes), and
+  trying build 100 (step Z5, about fifteen minutes). Do these in order.
+  Each one says how you know it is done.
 
   A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. With
      GitHub Desktop, one commit; in the browser, six drags. If GitHub
@@ -123,7 +140,7 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP.
      (HOW-TO-UPLOAD.txt, A): GitHub took nothing.
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 63 of 65 files passed, 2 skipped, ... before publishing.
+       Checks: node: 64 of 66 files passed, 2 skipped, ... before publishing.
      (of the two skipped, one needs a database and runs on GitHub's
      database job; the other compares assets/vendor with npm's own
      files, which Netlify does not install, and runs on GitHub)
@@ -256,7 +273,7 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP.
      Admin > Orders and Admin > Subscribers say nothing about them.
 
   L. OPEN https://vaultiqueboutique.com/api/health on your phone.
-     Done when: it says "status":"working" and "build":99. Fifteen
+     Done when: it says "status":"working" and "build":100. Fifteen
      minutes after step K it also says "monitor":"on time" ("not set up"
      until then).
 
@@ -720,7 +737,9 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP.
         asks for a staff sign-in. The customer app never links to it,
         and an admin address opened inside the customer app goes back to
         the shop, which says the admin opens in a browser or the Shop
-        Desk.
+        Desk. A phone that still has the admin's app installed before
+        build 99 shows it as Vaultique and is not offered the customer
+        app: step Z5, 5, puts that right.
      6. FROM THE LAPTOP, if you use it: node tools/live-check.cjs.
         Section 11 checks both apps' details, the worker's version, the
         offline page, and says whether the switch is on.
@@ -734,6 +753,124 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP.
      Done when: Vaultique opened full screen from the home screen of both
      phones, Account said it is installed, and a page seen before opened
      in airplane mode.
+
+  Z5. TRY BUILD 100 (about fifteen minutes: a laptop for part 1, then
+     your phone).
+     1. THE STRIP ALONG THE TOP OF THE SHOP, on the laptop: Admin >
+        Settings > Homepage, Announcement bar. From this build the strip
+        shows only what this section says: "Show the announcement bar"
+        on, and exactly the words in "Announcement text"; off, no strip
+        at all. If the section says "These are the words on your site
+        now, from the older Site Content tab", that is where the strip's
+        words came from until now. Change the words, or switch the bar
+        off, and press Save changes. Within about a minute a page of the
+        shop opened afresh shows the change. Change it the same way
+        whenever you like.
+        Two other places say much the same and are not the strip, so
+        they are unchanged: the description search engines and WhatsApp
+        previews show (Settings > SEO), and the "Nationwide Delivery"
+        box in the row of three under the homepage's first picture. Ask
+        in the chat if either should change too.
+     2. THE APP'S TABS, on your phone, with Settings > Shop app on (step
+        Z4). Open the shop, in Chrome, Safari or the installed app. At
+        the foot of the screen: Home, Shop, Wishlist, Orders and
+        Account, the open one marked in gold. Tap a box to type in it:
+        the tabs step aside until you are done. Wishlist is there only
+        while the wishlist is on (Settings > Shopping). On a computer's
+        screen there are no tabs, and with the switch off there are none
+        anywhere.
+     3. ORDERS AND ACCOUNT. Orders, signed out: how to open an order from
+        the link in its emails, and "Sign in to see all your orders".
+        Signed in: your orders. Open one: each step it has passed, with
+        its date, the step it is at marked "Now", and what is still to
+        come. Account, signed out: signing in, then "Help and chat";
+        signed in, your account as before.
+     4. SHOP. "Filter and sort" opens the filters and the sort from the
+        foot of the screen; Done closes them, and the number of filters
+        chosen shows on the button. Scroll well down the list, open a
+        piece, then go back: the list is where you left it.
+     5. THE SHOP DESK INSTALLED BEFORE BUILD 99 (only if your phone has
+        the admin's app from before build 99: it says Vaultique and
+        opens the admin). Chrome counts the shop as installed on that
+        phone, so it never offers the customer app there; customers'
+        phones are not affected. Press and hold it on the home screen,
+        then Uninstall (or Remove). In Chrome, open
+        vaultiqueboutique.com/admin.html, sign in, and install it again
+        from Chrome's menu (the three dots: Install app, or Add to Home
+        screen): it is then called Shop Desk and opens only the admin.
+        Then open the shop in a new Chrome tab, look at two or three
+        pieces, close the tab, and open the shop again: the strip
+        offering the Vaultique app appears (Chrome alone decides when;
+        its menu also has Install app). Admin > Settings > Shop app says
+        the same, under "A Shop Desk installed before build 99".
+     6. THE DATABASE REPORT. Admin > Infrastructure Health, "All SQL
+        files": after the next backup copy (they run by themselves,
+        step T) it says all 45 present, where build 99's copy said 44 of
+        45, chat_staff_set_active part missing. To see it straight away:
+        paste supabase-status.sql from the chat that came with build 100
+        into the WEBSITE's Supabase, SQL Editor, and press Run. It only
+        reads.
+     7. YOUR NEXT UPLOAD: customers are not told and need do nothing. A
+        phone with the shop open picks the new build up at the next page
+        it opens, or when it comes back after ten minutes or more away;
+        never in checkout, an account, an order or payment page, or
+        while something is being typed. Closing the app (or the tab) and
+        opening it again always loads the newest build. A phone that
+        still has a page of build 99 open when this build goes up is not
+        told either: build 100 waits until that page is closed.
+     Done when: the strip says what you chose (or is gone), the tabs
+     show on your phone, Orders lists your orders, and a list you went
+     back to was where you left it.
+
+  WHAT CHANGED IN 100
+    * A NEW UPLOAD, WITHOUT A WORD. Build 99 told customers "A new
+      version is ready", with Refresh. Now nothing is shown: a phone
+      with the shop open loads the new build at the next page the
+      customer opens, or when they come back after ten minutes or more
+      away; never in checkout, an account, an order or payment page, or
+      while something is being typed. Closing the app and opening it
+      again always loads the newest build. (Step Z5, 7.)
+    * THE APP'S TABS, with Settings > Shop app on, on a phone, in the
+      browser or the installed app: Home, Shop, Wishlist, Orders and
+      Account at the foot of the screen. Never on a computer's screen,
+      and never with the switch off.
+    * ORDERS, A TAB OF ITS OWN (/orders): signed in, your orders; signed
+      out, how to open an order from its emails, and signing in. The
+      app's Orders shortcut (press and hold its icon, on Android) opens
+      it. Account, signed out: signing in, then Help and chat; signed
+      in, the account as before.
+    * FILTERS IN A SHEET: in Shop, on a phone, with the switch on,
+      "Filter and sort" opens the filters and the sort from the foot of
+      the screen.
+    * EACH PAGE KEEPS ITS PLACE, with the switch on: Back, Forward and a
+      reload return to where the page was left; a new page starts at the
+      top. Never for an order, the account or a gift list.
+    * QUICKER FADES IN THE APP, and none at all on a phone set to reduce
+      motion. The tabs, the filter button and its sheet work with a
+      keyboard too, and each of them is at least 44 pixels each way.
+    * THE ORDER TIMELINE, for every customer, switch on or off: an
+      order's page, in the account or behind its private link, shows
+      each step the order has passed with its date, the one it is at
+      marked "Now", and what is still to come.
+    * THE STRIP ALONG THE TOP IS YOURS: it shows only what Settings >
+      Homepage, Announcement bar, says, and nothing when that is off.
+      The website has no words of its own for it any more (step Z5, 1).
+    * THE INSTALL OFFER ON A NARROW PHONE no longer squeezes beside the
+      Live chat and WhatsApp buttons: it spans the screen just above
+      them.
+    * ADMIN > SETTINGS > SHOP APP has two notes: what happens when you
+      upload a new build, and how to put right a Shop Desk installed
+      before build 99 (step Z5, 5).
+    * THE DATABASE REPORT no longer asks for chat_staff_set_active, which
+      nothing on the website uses. Every copy of supabase-chat-phase6.sql
+      since website 88 makes it; a shop that ran an older copy was told
+      it was part missing and sent to run that file again, which refuses
+      once supabase-hardening.sql has run. Such a shop's report now says
+      all 45 present (step Z5, 6).
+    * No SQL to run, and nothing to set in Netlify. Payments,
+      Flutterwave and Lenco did not change. WEBSITE-100-APP-FEEL.md has
+      the whole account, the tests, and what only a real phone can
+      show.
 
   WHAT CHANGED IN 99
     * THE CUSTOMER APP, VAULTIQUE. With Admin > Settings > Shop app on,
@@ -752,7 +889,8 @@ REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP.
       laybys, payments, chat photos, or anything from a sign-in.
     * A NEW UPLOAD IS ANNOUNCED, never loaded by itself: "A new version
       is ready", with Refresh. What the phone kept is replaced, and the
-      pages seen are carried over.
+      pages seen are carried over. (Build 100 shows nothing: WHAT
+      CHANGED IN 100.)
     * TURNED OFF, EVERYTHING GOES: each phone empties what it kept the
       next time it opens the shop, and the shop is the website again.
     * THE ADMIN'S APP IS NOW SHOP DESK: the same app, renamed, reaching

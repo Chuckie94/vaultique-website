@@ -29,6 +29,10 @@
      6. A file's work missing after the hardening: the report says what to
         run, and following it word for word (the file's own HINT included)
         brings the file back, with nothing else lost.
+     7. (website build 100) supabase-chat-phase6.sql as the live shop ran it,
+        in a copy older than website 88, which never made
+        chat_staff_set_active: the report says present, all 45, and what
+        the website does use (chat_may_answer, user_set_active) is there.
    =========================================================================== */
 'use strict';
 const fs = require('fs');
@@ -267,6 +271,19 @@ const line = (rows, area, start) => rows.filter((r) => r.area === area && String
   is(rs3.status === 'live updates 6 of 6, picture-storage rules 9 of 9, pg_net present', 'nothing else lost: ' + rs3.status);
   r = await runFile(copy, 'supabase-chat-mentions.sql');
   is(r.code !== 0 && /has already been run on this project/.test(r.stderr), 'and the older file refuses again, as before');
+
+  /* ---------------- 7. BUILD 100 · the live shop's older supabase-chat-phase6.sql */
+  console.log('\n7. Live chat phase 6 run in a copy older than website 88 (the live shop\'s, 10 December)');
+  r = await sql(copy, "do $$ declare p regprocedure; begin for p in select oid::regprocedure from pg_proc " +
+                      "where proname = 'chat_staff_set_active' and pronamespace = 'public'::regnamespace loop execute 'drop function ' || p; end loop; end $$");
+  is(r.code === 0, 'taken away: the function chat_staff_set_active, which that copy did not make', r.stderr.split('\n')[0]);
+  rows = await S.rows(copy);
+  const p6 = byArea(rows)['supabase-chat-phase6.sql'];
+  is(p6.status === 'present' && p6.todo === '', 'supabase-chat-phase6.sql: ' + p6.status + ', nothing to do (website 99 said PART MISSING)');
+  is(rows[0].status === 'all 45 present', 'summary: ' + rows[0].status);
+  const used = (await sql(copy, "select count(*) from pg_proc where proname in ('chat_may_answer', 'user_set_active') " +
+                                "and pronamespace = 'public'::regnamespace")).stdout.toString().trim();
+  is(used === '2', 'what the website does use is still there: chat_may_answer, and user_set_active for switching staff on and off', used);
 
   await sql(admin, 'drop database if exists vbp_status_copy');
   console.log('\n  ' + (failures ? failures + ' of ' + checks + ' checks FAILED' : checks + ' checks passed'));

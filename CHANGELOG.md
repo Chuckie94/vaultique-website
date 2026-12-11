@@ -8,6 +8,104 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 100 · 1.70.0 · App 2, the app's feel; a new version without a word; the strip in the shop's own words
+
+- **A new upload, without a word** (`sw.js`, `assets/shop-app.js`). Build
+  99's *A new version is ready · Refresh* is gone. The worker takes over at
+  once only when every shop page open answers that it updates quietly
+  (`vbp-quiet?`, on a port of its own); a page that does not answer within
+  three seconds (build 99's, the offline page) is left alone, and the new
+  version waits, as browsers make it wait by default. A build 100 page asks
+  a waiting version to take over (`vbp-take-over`) as it opens, three
+  seconds after it has loaded, and each time it is looked at again. The
+  page notes the new version and loads it at the next page the customer
+  opens (`VBP_APP.freshLoad`, from `go()` in `assets/app.js`), or when they
+  come back after ten minutes away; never over an open window or while a
+  box is being typed in, and the return never reloads an account, order,
+  gift or payment page. The admin's windows are not asked. Build 99's
+  `skip-waiting` message still works, for its Refresh button.
+- **The install offer on a narrow phone** (`assets/shop-app.js`,
+  `assets/styles.css`): where the room beside the corner's buttons (Live
+  chat, WhatsApp) would leave its words under 200 pixels wide, the bar
+  spans the screen just above them, with its button on a line of its own
+  (`.vs-lift`); above the app's tabs where there are tabs.
+- **Settings › Shop app** (`assets/admin/settings/shop-app.js`): two notes,
+  *When you upload a new build*, and *A Shop Desk installed before build
+  99* (why such a phone shows the admin as Vaultique and is not offered the
+  customer app, and how to put it right).
+- **The app's tabs** (`index.html` `#appTabs`, `assets/app.js`,
+  `assets/styles.css`): Home, Shop, Wishlist, Orders and Account at the
+  foot, with Settings › Shop app on (`html.vbp-app-on`: `assets/app-window.js`
+  as the page opens, `assets/shop-app.js` once the switch is read), on a
+  phone (up to 760 pixels wide) or in the installed app on a touch screen;
+  never on a computer's screen and never with the switch off. 58 pixels
+  tall; hidden while a box is being typed in (not for a list or a date);
+  the open tab marked by `aria-current`, heavier words, a gold dot and a
+  gold icon; the Wishlist tab follows Settings › Shopping. What floats at
+  the foot of the screen is lifted clear of them (`--vbp-foot`).
+- **`/orders`, the Orders tab** (`route_` in `assets/app.js`,
+  `renderOrdersTab` in `assets/account.js`): signed in, the account's own
+  Orders page; a guest, how to open an order from the link in its emails,
+  and *Sign in to see all your orders*; a shop without accounts, the
+  first of those. Drawn again once the sign-in is known
+  (`renderOrdersAgain`). Not indexed, titled *Your orders*
+  (`assets/seo.js`); the app's Orders shortcut opens it (`manifest.js`,
+  `customer-manifest.webmanifest`, until now `/account/orders`); never kept
+  offline (`sw.js`).
+- **The Account tab** (`appRows`, `renderAppAccount` in `assets/account.js`):
+  a guest has signing in, then *Help and chat* and the app's line as rows;
+  a shop without accounts has a screen of its own, *Your orders* and *Help
+  and chat*; signed in, the customer portal as before.
+- **Filters in a sheet** (`index.html` `#refineBtn`, `#refineSheet`;
+  `assets/app.js`): in the app on a phone the toolbar's filters and sort
+  are one button, *Filter and sort*, which moves those same controls into
+  a sheet from the foot of the screen and back. The number of filters
+  chosen is on the button; the keyboard starts on Close and stays inside;
+  Done, Close, Escape, a tap above it and Back close it, and the keyboard
+  goes back to the button.
+- **Each page keeps its place** (`assets/app.js`): Back and Forward return
+  to where the page was left (`history.state.vbpY`), and so does a reload
+  (`sessionStorage` `vbp_place`: the address and how far down, read once,
+  and only for a reload, Back or Forward); a new page starts at the top.
+  Never for an order, the account, the Orders tab or a gift list. With the
+  switch off, the browser's own scrolling, as before.
+- **Fades** (`assets/styles.css`): in the app the page's own fade takes
+  0.22 seconds (the website keeps 0.45), also between two tabs drawn on
+  one view; none at all with reduce motion; the app scrolls at once.
+- **The order timeline** (`timeline`, `timelineSteps` and `fromLink` in
+  `assets/progress.js`; `assets/account.js`; `assets/app.js`): on the
+  account's order page and behind an order's private link, each step the
+  order has passed with its date, the one reached marked *Now*, and what is
+  to come plainly so: placed, confirmed, paid (when paid, or paying
+  online), on its way or ready to collect, delivered or collected, and
+  completed only once the shop has completed it; a cancelled order, placed
+  then cancelled. It takes the place of build 86's rail of five steps and
+  build 78's list of steps. Confirmed is the earlier of paid and being
+  prepared.
+- **The announcement strip** (`index.html`, `assets/app.js`,
+  `assets/admin/settings/homepage.js`): no words of its own (build 99's
+  *Nationwide delivery where possible · Shop & buy on WhatsApp* is out of
+  `index.html`). It shows what Settings › Homepage › Announcement bar says,
+  switched on, and nothing otherwise; a shop that never saved that section
+  keeps the strip its old Site Content tab held, shown in the section to
+  change or switch off. The section starts off and empty. The strip last
+  shown is remembered (`localStorage` `vbp_announce`), put up at once on
+  the next visit and taken down at once if the settings say otherwise.
+- **`supabase-status.sql`** no longer asks for `chat_staff_set_active`.
+  Every copy of `supabase-chat-phase6.sql` from website 88 on makes it,
+  nothing on the website calls it (staff are switched on and off with
+  `user_set_active`), and a shop that ran an older copy was told PART
+  MISSING and sent to run that file again, which refuses once
+  `supabase-hardening.sql` has run. Such a shop's report now says all 45
+  present.
+- Tests: `app-feel.test.cjs` (187) and `app-feel.browser.cjs` (83), new;
+  `customer-app.test.cjs` (240), `customer-app.browser.cjs` (114, with
+  `tests/shop-app-build99.js`, build 99's page script byte for byte),
+  `pwa-icons.cjs`, `portal.browser.cjs`, `order-progress.browser.cjs` and
+  `status-report.js` changed, each change named in
+  WEBSITE-100-APP-FEEL.md, section 9. SECURITY-REVIEW.md, item 15. No SQL
+  file to run.
+
 ## Build 99 · 1.69.0 · the customer app, Vaultique (App 1)
 
 - **Settings › Shop app** (`assets/admin/settings/shop-app.js`, new; the

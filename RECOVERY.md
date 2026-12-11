@@ -285,14 +285,20 @@ If the worker itself is at fault (the shop misbehaves even with the
 switch off), or the admin cannot be reached, the other way, in Netlify:
 Site configuration › Environment variables › Add a variable, Key
 `VBP_WORKER`, Value `98`; then Deploys › Trigger deploy › Deploy site.
-That deploy publishes build 98's worker in place of build 99's (it is
+That deploy publishes build 98's worker in place of the current one (it is
 kept in the folder as `tests/sw-build98.js`, and published only if it is
 exactly that file). Browsers fetch the worker afresh on the next visit
 (`netlify.toml` forbids keeping it); build 98's worker keeps nothing and
 answers no request, so the app's copies are no longer used. Every
 deploy's log says "Worker: build 98's, put back" until you delete
-`VBP_WORKER` and deploy again. Everything else in build 99 stays as it
-is. Send me the deploy log and what went wrong.
+`VBP_WORKER` and deploy again. Everything else stays as it is. Send me
+the deploy log and what went wrong.
+
+*Build 100*: a new upload needs nothing from anybody. A phone picks it up
+by itself at the next page the customer opens, or when they come back
+after ten minutes away. A phone that still shows an older page after an
+upload: close the app (or the tab) and open it again, which always loads
+the newest version.
 
 *Done when*: the shop on your phone shows no invitation to install, and
 `node tools/live-check.cjs`, section 11, says the switch is off (for the

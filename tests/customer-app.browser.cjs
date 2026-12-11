@@ -21,8 +21,15 @@
      5. Offline: pages seen open, any other shows the offline page, which
         carries on by itself when the connection is back; nothing private
         is kept.
-     6. A new upload: "A new version is ready · Refresh", never a reload by
-        itself; the old stores emptied, the pages seen carried over.
+     6. A new upload (build 100: quietly). Build 99 said "A new version is
+        ready · Refresh"; the owner: "I don't want it to show on customers,
+        it should update automatically". Nothing is shown and nothing is
+        reloaded under the customer: the next page they open is loaded
+        whole from the new version, or the page they come back to after
+        ten minutes away; never while a box is being typed in or a window
+        is open. A page still running build 99's shop-app.js (kept in
+        tests/shop-app-build99.js) makes the new version wait, so it never
+        shows its bar. The old stores emptied, the pages seen carried over.
      7. The switch turned off: every store emptied, nothing answered.
      8. Build 98's sw.js put back: the stores are no longer used.
      9. The admin is never kept, and the admin opened inside the customer
@@ -52,6 +59,12 @@ const CATALOGUE = [P({ name: 'Kudu Leather Satchel', sku: 'BG-KULE-BR-OS', color
 const SKU = 'BG-KULE-BR-OS';
 const SW98 = fs.readFileSync(path.join(__dirname, 'sw-build98.js'), 'utf8');
 const SW98_SHA = '0cd04f2532cc4695e89b53ed084f26871f6afc13677adb7efacd4eaad507f4a0';
+/* Build 100: build 99's assets/shop-app.js, byte for byte: a customer's
+   phone may still have a page open that runs it when build 100 is
+   uploaded. /__b99/ is the shop's page with that file in place of
+   build 100's. */
+const SHOP99 = fs.readFileSync(path.join(__dirname, 'shop-app-build99.js'), 'utf8');
+const SHOP99_SHA = 'fc5ef0e855a6a77e6e1141c007422c791424b74cb32895f714126539f3039f48';
 
 let APP = { enabled: false, installOffer: true };
 let DOWN = false;
@@ -81,6 +94,15 @@ const server = http.createServer((req, res) => {
     return res.end(SW_OVER !== null ? SW_OVER : fs.readFileSync(path.join(ROOT, 'sw.js')));
   }
   if (p.indexOf('/.netlify/') === 0 || p.indexOf('/api/') === 0) return json({});
+  if (p === '/__b99/shop-app.js') {
+    res.writeHead(200, { 'Content-Type': TYPES['.js'] });
+    return res.end(SHOP99);
+  }
+  if (p === '/__b99/') {
+    res.writeHead(200, { 'Content-Type': TYPES['.html'] });
+    return res.end(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+      .replace('<script src="/assets/shop-app.js"></script>', '<script src="/__b99/shop-app.js"></script>'));
+  }
   let file = path.join(ROOT, decodeURIComponent(p));
   if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(ROOT, 'index.html');
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream' });
@@ -117,6 +139,60 @@ const sheet = (page) => page.evaluate(() => {
   return { cls: s.className, t: (s.querySelector('.vs-t') || {}).textContent, s: (s.querySelector('.vs-s') || {}).textContent,
     go: (s.querySelector('.vs-go') || {}).textContent, share: !!s.querySelector('svg.vs-share'), bottom: window.innerHeight - r.bottom,
     left: r.left, right: window.innerWidth - r.right, role: s.getAttribute('role') };
+});
+/* Build 100: which version of sw.js is running for this page (its BUILD),
+   and which is waiting, if any. */
+const versions = (page) => page.evaluate(async () => {
+  const r = await navigator.serviceWorker.getRegistration('/');
+  const ask = (w) => !w ? Promise.resolve(null) : new Promise((res) => {
+    const ch = new MessageChannel(); const t = setTimeout(() => res('no answer'), 3000);
+    ch.port1.onmessage = (e) => { clearTimeout(t); res(e.data && e.data.build); };
+    w.postMessage({ type: 'vbp-app', on: true, page: '' }, [ch.port2]);
+  });
+  return { active: await ask(r && r.active), waiting: await ask(r && r.waiting),
+           controller: !!navigator.serviceWorker.controller };
+});
+async function untilVersion(page, which, build, ms) {
+  const end = Date.now() + ms;
+  let v = null;
+  while (Date.now() < end) {
+    /* Waiting for a new version to take over, the running one is not
+       asked anything until nothing is left waiting: asking is a message
+       to it, and Chrome holds a waiting version back until the running
+       one has been left alone for a while (about 30 seconds while it
+       still has a page) -- so a question every 300 ms would itself keep
+       the new version waiting. */
+    if (which === 'active') {
+      await page.waitForFunction(() => {
+        if (!window.__reg) { navigator.serviceWorker.getRegistration('/').then((r) => { window.__reg = r || null; }); return false; }
+        return !window.__reg.installing && !window.__reg.waiting;
+      }, null, { timeout: Math.max(1, end - Date.now()), polling: 200 }).catch(() => {});
+    }
+    v = await versions(page);
+    if (v[which] === build) return v;
+    await page.waitForTimeout(300);
+  }
+  return v;
+}
+const upload = (build) => { SW_OVER = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').replace(/^const BUILD = 'dev';$/m, "const BUILD = '" + build + "';"); };
+const askForUpdate = (page) => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration('/'); await r.update(); });
+/* Build 100: where the bar sits against what else is at the foot of the
+   screen: the buttons in the right-hand corner (chat, WhatsApp, back to
+   the top) and the app's tabs. */
+const clearance = (page) => page.evaluate(() => {
+  const s = document.querySelector('.vbp-sheet');
+  if (!s) return null;
+  const r = s.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+  const words = s.querySelector('.vs-words');
+  const shown = (e) => { if (!e) return false; const cs = getComputedStyle(e), b = e.getBoundingClientRect();
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && b.width > 0 && b.height > 0; };
+  const corner = [...document.querySelectorAll('.chat-fab, .fab, .to-top.show')].filter(shown).map((e) => e.getBoundingClientRect());
+  const tabs = document.getElementById('appTabs');
+  const tabsTop = shown(tabs) ? tabs.getBoundingClientRect().top : H;
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  return { lift: s.classList.contains('vs-lift'), left: Math.round(r.left), right: Math.round(W - r.right),
+    bottomGap: Math.round(H - r.bottom), words: Math.round(words ? words.getBoundingClientRect().width : 0),
+    overlap: corner.some((b) => hit(r, b)), aboveTabs: r.bottom <= tabsTop + 0.5, corner: corner.length };
 });
 async function waitSheet(page, ms) {
   const end = Date.now() + ms;
@@ -229,7 +305,7 @@ const offerable = (page, choice) => page.evaluate((c) => {
     const sizes = (mf.icons || []).map((i) => i.sizes).join(' ');
     is(/192x192/.test(sizes) && /512x512/.test(sizes) && !mf.preferRelatedApplications,
        'with the icons Chrome asks for before it offers to install (192 and 512)', sizes);
-    is(J((mf.shortcuts || []).map((x) => [x.name, x.url.replace(base, '')])) === J([['Shop', '/shop'], ['Orders', '/account/orders'], ['Wishlist', '/wishlist']]),
+    is(J((mf.shortcuts || []).map((x) => [x.name, x.url.replace(base, '')])) === J([['Shop', '/shop'], ['Orders', '/orders'], ['Wishlist', '/wishlist']]),
        'and the shortcuts Shop, Orders and Wishlist', J(mf.shortcuts));
     const adminPage = await ctx.newPage(); watch(adminPage);
     await adminPage.goto(base + '/admin.html', { waitUntil: 'networkidle' });
@@ -270,7 +346,14 @@ const offerable = (page, choice) => page.evaluate((c) => {
     await page.evaluate(() => document.querySelectorAll('.modal.open').forEach((m) => m.classList.remove('open')));
     s = await waitSheet(page, 6000);
     is(s && /vbp-sheet-install/.test(s.cls) && s.t === 'Install the Vaultique app' && s.go === 'Install', 'once checkout is closed, the invitation', J(s));
-    is(s && s.left >= 12 && s.right >= 54, 'bottom left, clear of the buttons in the right-hand corner', J(s && [s.left, s.right]));
+    /* Build 100: build 99's check here was "bottom left, clear of the
+       buttons in the right-hand corner" (left 12 or more, right 54 or
+       more), which a phone narrower than the bar's words allowed: the
+       owner's phone showed them one word wide beside a wide Live chat
+       button. Now beside the buttons only where there is room. */
+    let room = await clearance(page);
+    is(room && !room.overlap && room.words >= 200 && room.left >= 12 && room.aboveTabs && (room.lift ? room.right >= 12 : room.right >= 54),
+       'clear of the buttons in the right-hand corner and never over them, its words at least 200 pixels wide: beside the buttons where there is room, otherwise the whole width just above them', J(room));
     await page.click('.vbp-sheet .vs-go');
     await page.waitForTimeout(300);
     s = await page.evaluate(() => ({ prompted: window.__prompted, said: localStorage.getItem('vbp_app_offer'), sheet: !!document.querySelector('.vbp-sheet') }));
@@ -351,7 +434,18 @@ const offerable = (page, choice) => page.evaluate((c) => {
     is(/vbp-installed/.test(s.cls) && /vbp-app/.test(s.cls), 'the page knows it is the installed app', s.cls);
     is(s.padTop === '47px' && s.header === '47px', 'the page and its header start below the status bar', J([s.padTop, s.header]));
     is(J(s.strip) === J(['fixed', '47px', 'rgb(11, 31, 58)', 'none']), 'with a navy strip behind the clock and battery, that never takes a tap', J(s.strip));
-    is(s.toTop === '34px', 'the buttons at the foot of the screen stay above the home bar', s.toTop);
+    /* Build 100: the app's tabs are at the foot now (58 pixels), above the
+       home bar (34): build 99's check here was 34 pixels. */
+    is(s.toTop === '92px', 'the buttons at the foot of the screen stay above the app\'s tabs and the home bar', s.toTop);
+    const tb = await page.evaluate(() => {
+      const t = document.getElementById('appTabs'), r = t.getBoundingClientRect(), cs = getComputedStyle(t);
+      return { shown: cs.display === 'flex', bottom: Math.round(window.innerHeight - r.bottom), height: Math.round(r.height), pad: cs.paddingBottom,
+        tabs: [...t.querySelectorAll('a')].filter((a) => getComputedStyle(a).display !== 'none').map((a) => {
+          const b = a.getBoundingClientRect(); return [a.getAttribute('data-tab'), Math.round(b.width), Math.round(b.height)]; }) };
+    });
+    /* 93: the tabs' 58, their line, and the home bar's 34. */
+    is(tb.shown && tb.bottom === 0 && tb.pad === '34px' && tb.height === 93 && tb.tabs.length === 5 && tb.tabs.every((t) => t[1] >= 44 && t[2] >= 44),
+       'the app\'s tabs at the foot, above the home bar, each at least 44 pixels each way (build 100)', J(tb));
     is(s.menu === '47px', 'and the full-screen menu keeps clear of the status bar', s.menu);
     is(s.window === 'shop', 'the window remembers it began as the shop', s.window);
     line = await page.evaluate(() => { const l = window.VBP_APP.accountLine(); return l && { app: l.getAttribute('data-app'), text: l.textContent }; });
@@ -359,7 +453,11 @@ const offerable = (page, choice) => page.evaluate((c) => {
     await page.evaluate(() => sessionStorage.setItem('vbp_note', 'admin'));
     await page.reload({ waitUntil: 'networkidle' });
     s = await waitSheet(page, 3000);
-    is(s && s.bottom === 50, 'a bar shown there sits above the home bar too', J(s && s.bottom));
+    /* Build 100: build 99's check here was 50 pixels from the foot, above
+       the home bar alone; the tabs and the corner's buttons are below it now. */
+    room = await clearance(page);
+    is(s && room && !room.overlap && room.aboveTabs && room.bottomGap >= 92,
+       'a bar shown there sits above the tabs and the home bar too, clear of the corner\'s buttons', J([s && s.bottom, room]));
     await ctx.close();
 
     ctx = await browser.newContext(IPHONE);                          // the same phone in Safari, switch on
@@ -369,7 +467,8 @@ const offerable = (page, choice) => page.evaluate((c) => {
     await page.goto(base + '/', { waitUntil: 'networkidle' });
     s = await page.evaluate(() => ({ padTop: getComputedStyle(document.body).paddingTop, header: getComputedStyle(document.querySelector('header.site')).top,
       toTop: getComputedStyle(document.querySelector('.to-top')).marginBottom }));
-    is(s.padTop === '0px' && s.header === '0px' && s.toTop === '34px', 'in Safari the browser keeps the status bar, and only the foot moves', J(s));
+    /* Build 100: 92 pixels, the tabs and the home bar (build 99's check: 34). */
+    is(s.padTop === '0px' && s.header === '0px' && s.toTop === '92px', 'in Safari the browser keeps the status bar, and only the foot moves', J(s));
     await ctx.close();
     APP = { enabled: false, installOffer: true };
     ctx = await browser.newContext(IPHONE);                          // switch off
@@ -447,33 +546,150 @@ const offerable = (page, choice) => page.evaluate((c) => {
     is(s.path === '/faq' && !s.offline && s.shop, 'and Try again opens it at once', J(s));
 
     /* ================================================================ 6 */
-    console.log('\n6. A new upload');
+    console.log('\n6. A new upload (build 100: quietly)');
     await page.goto(base + '/shop', { waitUntil: 'networkidle' });
-    await page.evaluate(() => { window.__notReloaded = true; });
-    SW_OVER = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').replace(/^const BUILD = 'dev';$/m, "const BUILD = 'a1b2c3d4e5';");
-    await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration('/'); await r.update(); });
-    s = await waitSheet(page, 15000);
-    is(s && /vbp-sheet-refresh/.test(s.cls) && s.t === 'A new version is ready' && s.go === 'Refresh' && s.role === 'status',
-       'a phone left open is told: A new version is ready · Refresh', J(s));
+    await page.evaluate(() => { window.__notReloaded = true; window.scrollTo(0, 0); });
+    upload('a1b2c3d4e5');
+    await askForUpdate(page);
+    let v = await untilVersion(page, 'active', 'a1b2c3d4e5', 15000);
+    is(v && v.active === 'a1b2c3d4e5' && !v.waiting, 'the new version takes over at once: the only page open answered that it updates quietly', J(v));
     await page.waitForTimeout(1500);
-    is(await page.evaluate(() => window.__notReloaded === true), 'and is not reloaded by itself, so nothing half done is lost');
+    s = await sheet(page);
+    is(s === null, 'a phone left open is not told anything: no bar, no notice (build 99 showed "A new version is ready")', J(s));
+    is(await page.evaluate(() => window.__notReloaded === true), 'and is not reloaded under the customer, so nothing half done is lost');
+    is(await page.evaluate(() => window.VBP_APP.updatePending() === true), 'the page notes that a new version is waiting for it');
     st = await stores(page);
     is(!st['vbp-files-dev'] && !st['vbp-pages-dev'] && st['vbp-files-a1b2c3d4e5'] && st['vbp-pages-a1b2c3d4e5'],
        'the old version\'s stores are emptied; the new one has its own', J(Object.keys(st)));
     is((st['vbp-pages-a1b2c3d4e5'] || []).indexOf('/product/' + SKU) > -1, 'the pages seen before are carried over', J(st['vbp-pages-a1b2c3d4e5']));
-    await page.click('.vbp-sheet .vs-go');
+
+    /* Not while a box is being typed in, nor over anything open. */
+    await page.focus('#shopSearch');
+    is(await page.evaluate(() => window.VBP_APP.freshLoad('/policies') === false && window.__notReloaded === true),
+       'never while a box is being typed in (the shop\'s search)');
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.click('#cartBtn');
+    await page.waitForSelector('#cartModal.open', { timeout: 5000 }).catch(() => {});
+    is(await page.evaluate(() => !!document.querySelector('#cartModal.open') && window.VBP_APP.freshLoad('/policies') === false && window.__notReloaded === true),
+       'nor with a window open over the page (the bag)');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+
+    /* The next page the customer opens. */
+    const asked = ASKED.length;
+    await page.evaluate(() => { const a = document.querySelector('#grid .card .thumb'); if (a) a.click(); });
+    await page.waitForFunction(() => window.__notReloaded !== true, null, { timeout: 15000 }).catch(() => {});
     await page.waitForLoadState('networkidle');
-    is(await page.evaluate(() => window.__notReloaded !== true && !document.querySelector('.vbp-sheet')), 'Refresh loads the new version');
-    reply = await page.evaluate(async () => {
-      const r = await navigator.serviceWorker.getRegistration('/');
-      return new Promise((res) => { const ch = new MessageChannel(); ch.port1.onmessage = (e) => res(e.data); r.active.postMessage({ type: 'vbp-app', on: true, page: '/' }, [ch.port2]); });
-    });
-    is(reply && reply.build === 'a1b2c3d4e5', 'which is the one now running', J(reply));
+    s = await page.evaluate(() => ({ path: location.pathname, fresh: window.__notReloaded !== true, sheet: !!document.querySelector('.vbp-sheet'),
+      pending: window.VBP_APP.updatePending(), title: document.title }));
+    is(s.fresh && s.path === '/product/' + SKU && /Kudu Leather Satchel/.test(s.title) && !s.sheet && !s.pending,
+       'the next page the customer opens is loaded whole, from the new version, at the address they asked for, with nothing shown', J(s));
+    is(ASKED.slice(asked).indexOf('/product/' + SKU) > -1, 'fetched from the site, not drawn by the old page', J(ASKED.slice(asked, asked + 6)));
+    v = await versions(page);
+    is(v.active === 'a1b2c3d4e5' && v.controller, 'which is the one now running', J(v));
     DOWN = true;
     await page.goto(base + '/product/' + SKU, { waitUntil: 'load' }).catch(() => {});
     await page.waitForTimeout(1000);
     is(/Kudu Leather Satchel/.test(await page.title()), 'and a page seen before the upload still opens offline after it', await page.title());
     DOWN = false;
+
+    /* Coming back after ten minutes away. The page's clock is moved on
+       rather than waited for, and the phone's "hidden" and "visible" are
+       played as the page would hear them. */
+    await page.goto(base + '/shop', { waitUntil: 'networkidle' });
+    const wantY = await page.evaluate(() => {
+      window.__notReloaded = true;
+      window.scrollTo({ top: Math.min(300, document.documentElement.scrollHeight - window.innerHeight), behavior: 'instant' });
+      return Math.round(window.scrollY);
+    });
+    upload('b2c3d4e5f6');
+    await askForUpdate(page);
+    v = await untilVersion(page, 'active', 'b2c3d4e5f6', 15000);
+    await page.waitForFunction(() => window.VBP_APP.updatePending() === true, null, { timeout: 5000 }).catch(() => {});
+    const away = (minutes) => page.evaluate((m) => {
+      const real = window.__realNow || (window.__realNow = Date.now.bind(Date));
+      let state = 'visible';
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      Date.now = real;
+      state = 'hidden'; document.dispatchEvent(new Event('visibilitychange'));
+      const shift = m * 60 * 1000;
+      Date.now = () => real() + shift;
+      state = 'visible'; document.dispatchEvent(new Event('visibilitychange'));
+    }, minutes);
+    await away(9);
+    await page.waitForTimeout(1200);
+    is(await page.evaluate(() => window.__notReloaded === true && window.VBP_APP.updatePending() === true),
+       'back after nine minutes away: left as it was');
+    await away(11);
+    await page.waitForFunction(() => window.__notReloaded !== true, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(600);
+    s = await page.evaluate(() => ({ fresh: window.__notReloaded !== true, path: location.pathname, y: Math.round(window.scrollY),
+      sheet: !!document.querySelector('.vbp-sheet'), pending: window.VBP_APP.updatePending() }));
+    is(s.fresh && s.path === '/shop' && !s.sheet && !s.pending,
+       'back after eleven minutes away, with nothing open and nothing being typed: the page is loaded again, from the new version, with nothing shown', J(s));
+    is(wantY > 100 && Math.abs(s.y - wantY) <= 2, 'at the same place on the page (' + wantY + ' pixels down)', J([wantY, s]));
+
+    /* A page still running build 99's shop-app.js when this build is
+       uploaded. It does not answer the new worker, so the new version
+       waits instead of taking over, and build 99's bar has nothing to
+       announce. */
+    is(crypto.createHash('sha256').update(SHOP99).digest('hex') === SHOP99_SHA && /A new version is ready/.test(SHOP99),
+       'the copy here is build 99\'s shop-app.js, byte for byte, the one that showed the bar');
+    const old = await ctx.newPage(); watch(old);
+    await old.goto(base + '/__b99/', { waitUntil: 'networkidle' });
+    await old.waitForTimeout(800);
+    is(await old.evaluate(() => !!navigator.serviceWorker.controller && typeof window.VBP_APP.freshLoad !== 'function'),
+       'a page running build 99\'s code, open beside the shop');
+    await page.goto(base + '/shop', { waitUntil: 'networkidle' });
+    await page.evaluate(() => { window.__notReloaded = true; });
+    upload('c3d4e5f6a7');
+    await askForUpdate(page);
+    v = await untilVersion(page, 'waiting', 'c3d4e5f6a7', 15000);
+    await page.waitForTimeout(3500);
+    v = await versions(page);
+    is(v.active === 'b2c3d4e5f6' && v.waiting === 'c3d4e5f6a7', 'the new version waits: the build 99 page did not answer', J(v));
+    s = { old: await sheet(old), shop: await sheet(page) };
+    is(s.old === null && s.shop === null, 'so build 99\'s page shows no "A new version is ready", and the shop shows nothing either', J(s));
+    is(await page.evaluate(() => window.__notReloaded === true && window.VBP_APP.updatePending() === true),
+       'the shop page is not reloaded, and notes the new version for its next page');
+    await old.close();
+    await page.evaluate(() => { const a = document.querySelector('#grid .card .thumb'); if (a) a.click(); });
+    await page.waitForFunction(() => window.__notReloaded !== true, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForLoadState('networkidle');
+    s = await page.evaluate(() => ({ path: location.pathname, sheet: !!document.querySelector('.vbp-sheet'), pending: window.VBP_APP.updatePending() }));
+    is(s.path === '/product/' + SKU && !s.sheet && !s.pending,
+       'once that page is closed, the next page opened is loaded whole from the site, with nothing shown', J(s));
+    /* That page asks the new version to take over, and every page now
+       open answers that it updates quietly. When the switch happens is
+       Chrome's to choose: while the page stays open it waits until the old
+       version has nothing in hand (in 8 tries here, 6 switched within
+       15 seconds and 2 later). Closed and opened again, the app always
+       runs the new version (8 of 8). Nothing is shown either way. */
+    await page.close();
+    page = await ctx.newPage(); watch(page);
+    await page.goto(base + '/shop', { waitUntil: 'networkidle' });
+    v = await versions(page);
+    s = await sheet(page);
+    is(v.active === 'c3d4e5f6a7' && !v.waiting && v.controller && s === null,
+       'and the app, closed and opened again, runs the new version, without a word', J([v, s]));
+
+    /* And the same build 99 page does show its bar when a worker takes
+       over without asking: which is what build 100's worker no longer
+       does. (The old "skip-waiting" message, which nothing on the site
+       sends, is the way to make one do it.) */
+    const old2 = await ctx.newPage(); watch(old2);
+    await old2.goto(base + '/__b99/', { waitUntil: 'networkidle' });
+    upload('d4e5f6a7b8');
+    await askForUpdate(old2);
+    await untilVersion(old2, 'waiting', 'd4e5f6a7b8', 15000);
+    await old2.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration('/'); if (r.waiting) r.waiting.postMessage({ type: 'skip-waiting' }); });
+    s = await waitSheet(old2, 8000);
+    is(s && s.t === 'A new version is ready', 'the check is fair: build 99\'s page, when a worker does take over under it, shows the bar the owner saw', J(s));
+    await old2.close();
+    v = await untilVersion(page, 'active', 'd4e5f6a7b8', 8000);
+    s = await sheet(page);
+    is(s === null && v.active === 'd4e5f6a7b8', 'while the build 100 page beside it, under the same takeover, still shows nothing', J([s, v]));
 
     /* ================================================================ 7 */
     console.log('\n7. The switch turned off later');

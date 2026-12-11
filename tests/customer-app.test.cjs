@@ -316,6 +316,7 @@ const sub = (from, extra) => Object.assign({ referrer: ORIGIN + from }, extra ||
   group('Used for real: each request kept or left exactly as above');
   await w.request('/shop/bags', page());
   await w.request('/account', page());
+  await w.request('/orders', page());
   await w.request('/order/VB-ABC123?t=tok', page());
   await w.request('/gift/list-1', page());
   await w.request('/payment-return?ref=1', page());
@@ -333,7 +334,7 @@ const sub = (from, extra) => Object.assign({ referrer: ORIGIN + from }, extra ||
   list = env.caches.list();
   const everything = [].concat.apply([], Object.values(list));
   is(list['vbp-pages-dev'].indexOf('/shop/bags') > -1, 'a shop page seen is kept');
-  for (const never of ['/account', '/order/', 'tok', '/gift/', '/payment-return', 'preview', 'k3y', '/admin', 'chat-uploads', '/rest/v1', '/auth/v1',
+  for (const never of ['/account', '/orders', '/order/', 'tok', '/gift/', '/payment-return', 'preview', 'k3y', '/admin', 'chat-uploads', '/rest/v1', '/auth/v1',
                        '/.netlify/functions', 'formats.js', 'b.jpg', 'missing']) {
     is(!everything.some((k) => k.indexOf(never) > -1), 'never kept: ' + never, J(everything.filter((k) => k.indexOf(never) > -1)));
   }
@@ -690,9 +691,17 @@ const sub = (from, extra) => Object.assign({ referrer: ORIGIN + from }, extra ||
   is(/app:\s*'Settings · Shop app'/.test(fs.readFileSync(R('assets/admin/audit.js'), 'utf8')), 'the record names it Settings · Shop app');
   const shopApp = fs.readFileSync(R('assets/shop-app.js'), 'utf8');
   is(/s\.enabled === true/.test(shopApp), 'the shop treats anything but a saved "on" as off');
-  is(!/location\.reload\(\)[\s\S]{0,40}controllerchange|controllerchange[^}]*location\.reload/.test(shopApp) &&
-     /controllerchange[\s\S]{0,120}showRefresh\(\)/.test(shopApp),
-     'a new version is announced, never loaded by itself');
+  /* Build 100 (the owner: "I don't want it to show on customers, it should
+     update automatically"): build 99's check here was that a new version
+     is announced (showRefresh) and never loaded by itself. Now it is
+     never announced, and still never loaded under the customer: it waits
+     for the next page they open, with nothing open over the page and
+     nothing being typed. In a real browser: tests/customer-app.browser.cjs, section 6. */
+  is(!/showRefresh|kind: 'refresh'/.test(shopApp) &&
+     !/location\.reload\(\)[\s\S]{0,40}controllerchange|controllerchange[^}]*location\.reload/.test(shopApp) &&
+     /controllerchange[\s\S]{0,400}pending = true;/.test(shopApp) &&
+     /function freshLoad\(url\) \{\s*if \(!pending \|\| covered\(\) \|\| typing\(\)\) return false;/.test(shopApp),
+     'build 100: a new version is never announced, and never loaded under the customer: it waits for the next page they open');
 
   group('netlify.toml sends each app\'s details to the function, before the shop\'s catch-all');
   const toml = fs.readFileSync(R('netlify.toml'), 'utf8');

@@ -891,6 +891,53 @@
     } catch (e) {}
   }
 
+  // ------------------------------------------------- the announcement strip
+  /* BUILD 100 · THE SHOP'S OWN WORDS, OR NO STRIP. The owner: "Nationwide
+     delivery and shop and buy on WhatsApp should go. Best alternative,
+     make a section I can edit them so that they're changed whenever I
+     want." The section is Settings > Homepage > Announcement bar: on or
+     off, and the words. Until build 99 index.html carried words of its own
+     ("Nationwide delivery where possible · Shop & buy on WhatsApp"), shown
+     before the settings had arrived and wherever they said nothing. Now
+     the strip starts empty and hidden, and shows only:
+       - what Settings > Homepage says, once that section has been saved
+         (off, or the words, which may not be blank there);
+       - for a shop that has never saved it, the strip the retired Site
+         Content tab held, if any (and the section shows those words, to
+         be changed or switched off there: assets/admin/settings/
+         homepage.js);
+       - otherwise nothing.
+     The strip this browser last showed is kept (vbp_announce) and put up
+     at once on the next visit, so the page does not move when the
+     settings answer; and taken down at once if they say otherwise. */
+  var ANNOUNCE_MEMO = 'vbp_announce';
+  function announceWords() {
+    var h = HOME;
+    if (h && ('announceEnabled' in h || 'announceText' in h)) {
+      return h.announceEnabled === false ? '' : String(h.announceText || '').trim();
+    }
+    return String((CONTENT && CONTENT.announce) || '').trim();
+  }
+  function paintAnnounce(html) {
+    var bar = $('#announceBar');
+    if (!bar) return;
+    if (html) fillSafe(bar, html); else bar.textContent = '';
+    bar.classList.toggle('hide', !String(bar.textContent || '').trim());
+  }
+  function preApplyAnnounce() {
+    var memo = '';
+    try { memo = localStorage.getItem(ANNOUNCE_MEMO) || ''; } catch (e) {}
+    if (memo) paintAnnounce(memo.slice(0, 2000));
+  }
+  function applyAnnounce() {
+    var words = announceWords();
+    paintAnnounce(words);
+    try {
+      if (words) localStorage.setItem(ANNOUNCE_MEMO, words);
+      else localStorage.removeItem(ANNOUNCE_MEMO);
+    } catch (e) { /* not remembered: the next visit waits for the settings */ }
+  }
+
   // ---------------------------------------------------------------- homepage
   // Settings > Homepage on the page. Runs after applyContent, so where the
   // two still overlap it is the setting that has the last word.
@@ -898,15 +945,7 @@
     var h = HOME;
     if (!h) return;                       // never saved: leave Site Content's work
 
-    // Announcement bar
-    var bar = $('#announceBar');
-    if (bar) {
-      if (h.announceEnabled === false) bar.classList.add('hide');
-      else {
-        bar.classList.remove('hide');
-        if (h.announceText) fillSafe(bar, h.announceText);
-      }
-    }
+    // Announcement bar: applyAnnounce (build 100), which reads this too.
 
     // Hero
     var hero = $('#hero');
@@ -1233,6 +1272,7 @@
          view needs redrawing, or it would sit there offering a sign-in to
          somebody already signed in. */
       if (accountRoute()) renderAccount(true);
+      else renderOrdersAgain();
       /* Whatever was wished for on this device before signing in is
          merged with whatever the account already held, so nothing is
          lost by signing in on a second phone. */
@@ -1255,6 +1295,7 @@
       /* Build 86: drawn again only if who is signed in changed, not for a
          new sign-in token or a saved address (assets/account.js, render). */
       if (accountRoute()) renderAccount(true);
+      else renderOrdersAgain();
       /* Build 90: a piece's page or the shop drawn before the sign-in came
          back: who may review it, the alert's state, the customer's sizes
          and categories, asked again now. */
@@ -1319,8 +1360,23 @@
   }
   function renderAccount(soft) {
     if (!ACCT) return;
+    /* BUILD 100 · in the app, a shop without accounts has an Account
+       screen of its own (route_): drawn again, it stays that screen, not
+       the account page's "not available". */
+    if (!ACCT.enabled() && appMode() && typeof ACCT.renderAppAccount === 'function') {
+      var host = $('#accountBody');
+      if (host && !(soft && host.querySelector('.ac-applist'))) ACCT.renderAppAccount(host);
+      return;
+    }
     var r = accountRoute() || { sec: '', arg: '' };
     ACCT.render($('#accountBody'), r.sec, r.arg, !!soft);
+  }
+  /* BUILD 100 · the Orders tab (/orders), drawn again when the sign-in or
+     the account settings become known after it was first drawn: the
+     app's Orders shortcut opens it before either has been read. */
+  function renderOrdersAgain() {
+    if (!ACCT || typeof ACCT.renderOrdersTab !== 'function' || currentRoute() !== 'orders') return;
+    ACCT.renderOrdersTab($('#accountBody'), true);
   }
 
   /* ---- the help panels and the FAQ -----------------------------------
@@ -3442,9 +3498,15 @@
         tot.textContent = 'Total ' + formatPrice(o.total) + (o.receiptNo ? ' · Receipt ' + o.receiptNo : '');
         host.appendChild(tot);
       }
+      /* BUILD 100 · the same timeline as the order's page in the account
+         (assets/progress.js), from what the link's answer carries; the
+         buttons below then have no steps of their own. */
+      var line = PG && typeof PG.timeline === 'function';
+      if (line) PG.timeline(host, PG.fromLink(o, r.progress));
       if (PG) {
         PG.draw(host, r.progress, {
           money: formatPrice,
+          steps: !line,
           message: said || '',
           onConfirm: function () { return ask('confirm'); },
           onExtend: function () { return ask('extend'); },
@@ -4084,6 +4146,7 @@
   function finishLoad() {
     websiteData(function () {
       applyContent(CONTENT);          // contact details first, the gate uses them
+      applyAnnounce();                // build 100: the shop's own words, or no strip
       applyTheme();                   // the notice below is branded too
       if (applyGate()) return;        // closed or under maintenance: build nothing
       askPayReady();                  // build 85: is Flutterwave really there?
@@ -4385,6 +4448,7 @@
     if (cartOpen()) renderCart();
     bindAccountButton();
     route();
+    backTo(true);           // build 100: a page loaded again returns to its place
     /* Started here because this is the first moment the catalogue is on
        screen, and guarded inside so that the redraws it later causes do
        not start it again. */
@@ -5545,6 +5609,7 @@
     else t.textContent = filterCat === 'All' ? 'The Collection' : filterCat;
   }
   function renderGrid() {
+    paintRefine();
     /* No "11 pieces" line: how much the shop holds is the shop's business,
        not the customer's. The admin still counts. */
     var grid = $('#grid'), empty = $('#shopEmpty');
@@ -6000,11 +6065,16 @@
      page of a visit: that one is drawn as fast as it can be, and a fade
      there would only make it look slower. */
   var viewShown = null;
+  /* BUILD 100 · in the app, moving to another tab fades the page in as
+     well, where two tabs share one view (Orders and Account); the fade is
+     shorter there (styles.css), and there is none with reduce motion. */
+  var tabShown = null, tabMoved = false;
   function showView(which) {
-    if (viewShown && viewShown !== which) {
+    if ((viewShown && viewShown !== which) || (tabMoved && appMode())) {
       var nv = $('#view-' + which);
       if (nv) { nv.classList.remove('view-in'); void nv.offsetWidth; nv.classList.add('view-in'); }
     }
+    tabMoved = false;
     viewShown = which;
     $('#view-home').style.display = which === 'home' ? 'block' : 'none';
     $('#view-shop').style.display = which === 'shop' ? 'block' : 'none';
@@ -6078,6 +6148,13 @@
   }
   function go(route, replace) {
     var url = pathFor(route) + location.search;
+    /* BUILD 100 · a new upload waiting (assets/shop-app.js): the page the
+       customer asked for is loaded whole, from the site, instead of drawn
+       by this one. Never for a redirect (replace), never over anything
+       open, and never while a box is being typed in. */
+    if (!replace && window.VBP_APP && typeof window.VBP_APP.freshLoad === 'function' &&
+        window.VBP_APP.freshLoad(url)) return;
+    if (!replace) keepPlace();
     try {
       history[replace ? 'replaceState' : 'pushState']({}, '', url);
       route_();
@@ -6164,9 +6241,10 @@
   }
 
   function route_() {
-    closeMobile(); closeSearch();
+    closeMobile(); closeSearch(); closeRefine();
     var h = currentRoute();
     applySeo(h);
+    markTab(h);
 
     var pm = h.match(/^product\/(.+)$/);
     if (pm) { renderDetail(decodeURIComponent(pm[1])); return; }
@@ -6195,7 +6273,19 @@
       if (ACCT && ACCT.enabled()) {
         renderAccount(); showView('account'); window.scrollTo(0, 0); return;
       }
+      /* BUILD 100 · in the app, the Account tab of a shop without accounts:
+         help and chat, the orders, and installing the app. */
+      if (appMode() && ACCT && typeof ACCT.renderAppAccount === 'function' && $('#accountBody')) {
+        ACCT.renderAppAccount($('#accountBody')); showView('account'); window.scrollTo(0, 0); return;
+      }
       showView('home'); return;
+    }
+    /* BUILD 100 · the Orders tab, /orders: signed in, the customer's
+       orders (the account's own page); otherwise how to open an order
+       from the link in its emails, and, where there are accounts, signing
+       in to see them all. Nothing from the order links is kept here. */
+    if (h === 'orders' && ACCT && typeof ACCT.renderOrdersTab === 'function' && $('#accountBody')) {
+      ACCT.renderOrdersTab($('#accountBody')); showView('account'); window.scrollTo(0, 0); return;
     }
     if (h === 'faq') {
       /* The FAQ has its own address so it can be linked to and found, but
@@ -6222,6 +6312,205 @@
       updateShopTitle(); renderChips(); renderGrid(); showView('shop'); window.scrollTo(0, 0); return;
     }
     showView('home');
+    /* BUILD 100 · in the app, Home is a new page like any other: at the
+       top (Back still returns to its place: backTo). */
+    if (appMode()) window.scrollTo(0, 0);
+  }
+
+  // ------------------------------------------------------- build 100 · the app's feel
+  /* The customer app (Settings > Shop app on): assets/app-window.js and
+     assets/shop-app.js mark the page with vbp-app-on. With the switch off
+     everything here stands aside, and the shop moves as it did in build
+     99: every page starts at the top. */
+  function appMode() {
+    return document.documentElement.classList.contains('vbp-app-on');
+  }
+  function manualScroll() {
+    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+  }
+
+  /* EACH PAGE KEEPS ITS PLACE. "Going back from a product returns to the
+     same place in the grid. Only a new page starts at the top." The place
+     is kept with the page's own entry in the browser's history, as the
+     customer leaves it, and put back when Back (or Forward) returns to
+     it, or when the page is loaded again. A new page still starts at the
+     top (route_). */
+  function keepPlace() {
+    if (!appMode()) return;
+    manualScroll();
+    try {
+      var st = history.state && typeof history.state === 'object' ? history.state : {};
+      history.replaceState(Object.assign({}, st, { vbpY: Math.round(window.scrollY || 0) }), '');
+    } catch (e) { /* the page starts at the top, as before */ }
+  }
+  /* A page refreshed, or returned to after the app was put away: Chrome
+     does not keep a change made to the page's history entry while the
+     page is being left, so the place is also put in this window's own
+     session store (sessionStorage, which goes when the window is closed):
+     the address and how far down, nothing else, and never for an order's
+     or the account's pages. It is read once, and only when the page is
+     loaded again (reload, Back or Forward), never for a new visit. */
+  var PLACE = 'vbp_place';
+  function privatePath(p) {
+    var r = String(p || '').indexOf(BASE) === 0 ? String(p).slice(BASE.length) : String(p || '');
+    return /^\/?(order|account|gift|orders)(\/|$)/.test(r);
+  }
+  function keepPlaceAway() {
+    if (!appMode()) return;
+    keepPlace();
+    if (privatePath(location.pathname)) return;
+    try { sessionStorage.setItem(PLACE, JSON.stringify({ p: location.pathname, y: Math.round(window.scrollY || 0) })); } catch (e) {}
+  }
+  function placeFromAway() {
+    var memo = null, kind = '';
+    try { memo = JSON.parse(sessionStorage.getItem(PLACE) || 'null'); sessionStorage.removeItem(PLACE); } catch (e) { return 0; }
+    try {
+      var nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+      kind = nav ? nav.type : '';
+    } catch (e) {}
+    if (kind !== 'reload' && kind !== 'back_forward') return 0;
+    return memo && memo.p === location.pathname && typeof memo.y === 'number' && memo.y > 0 ? memo.y : 0;
+  }
+  var placeBackOnce = false;
+  function backTo(firstDrawing) {
+    if (!appMode()) return;
+    if (firstDrawing) { if (placeBackOnce) return; placeBackOnce = true; }
+    var st = history.state;
+    var y = st && typeof st === 'object' && typeof st.vbpY === 'number' && st.vbpY > 0 ? st.vbpY : 0;
+    if (firstDrawing) { var away = placeFromAway(); if (!y) y = away; }
+    if (!y) return;
+    /* At once, not with the page's smooth scrolling: the customer is
+       put back where they were, not shown the way there. */
+    var put = function () {
+      try { window.scrollTo({ top: y, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, y); }
+    };
+    put();
+    if (window.requestAnimationFrame) window.requestAnimationFrame(put);
+    setTimeout(put, 150);
+  }
+
+  /* THE TABS (index.html, #appTabs). styles.css shows them only with the
+     app on, on a phone or in the installed app on a touch screen. The tab
+     of the page shown is marked for screen readers (aria-current) and to
+     the eye by a gold dot and heavier words, not by colour alone. The
+     Wishlist tab follows the shop's wishlist setting. */
+  function tabFor(h) {
+    if (h === '' || h === 'faq') return 'home';
+    if (/^(shop|product|compare)(\/|$)/.test(h)) return 'shop';
+    if (h === 'wishlist' || /^account\/giftlist(\/|$)/.test(h)) return 'wishlist';
+    if (h === 'orders' || /^order\//.test(h) || /^account\/orders(\/|$)/.test(h)) return 'orders';
+    if (/^account(\/|$)/.test(h)) return 'account';
+    return '';
+  }
+  function markTab(h) {
+    var bar = $('#appTabs');
+    if (!bar) return;
+    var t = tabFor(String(h || ''));
+    tabMoved = tabShown !== null && t !== tabShown;
+    tabShown = t;
+    $all('a[data-tab]', bar).forEach(function (a) {
+      if (a.getAttribute('data-tab') === t) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    var w = bar.querySelector('a[data-tab="wishlist"]');
+    if (w) w.classList.toggle('hide', SHOP && SHOP.wishlist === false);
+  }
+  /* THE FILTER SHEET. On a phone in the app, styles.css hides the shop's
+     filters and sort in the toolbar and shows one button instead. The
+     button moves those same controls into a sheet, and closing the sheet
+     puts them back where they were, so each keeps everything it does
+     (the grid redraws as they change, as before). The button carries
+     the number of filters chosen. With the switch off, none of this is
+     seen or used. */
+  var refineHome = null;
+  function refineCount() {
+    return (filterColor !== 'All' ? 1 : 0) + (filterSize !== 'All' ? 1 : 0) + (inStockOnly ? 1 : 0);
+  }
+  function paintRefine() {
+    var btn = $('#refineBtn'), badge = $('#refineN');
+    if (!btn || !badge) return;
+    var n = refineCount();
+    badge.textContent = n ? String(n) : '';
+    badge.classList.toggle('hide', !n);
+    btn.setAttribute('aria-label', n ? 'Filter and sort, ' + n + (n === 1 ? ' filter' : ' filters') + ' chosen'
+                                     : 'Filter and sort');
+  }
+  function openRefine() {
+    var sheet = $('#refineSheet'), body = $('#refineBody'), inner = $('.toolbar-inner');
+    if (!sheet || !body || !inner || sheet.classList.contains('open')) return;
+    var parts = [];
+    $all('.filters, .toolbar-end', inner).forEach(function (n) { if (n.parentNode === inner) parts.push(n); });
+    refineHome = parts.map(function (n) { return { node: n, next: n.nextSibling }; });
+    parts.forEach(function (n) { body.appendChild(n); });
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    $('#refineBtn').setAttribute('aria-expanded', 'true');
+    setTimeout(function () { var x = $('#refineClose'); if (x && sheet.classList.contains('open')) x.focus(); }, 60);
+  }
+  function closeRefine() {
+    var sheet = $('#refineSheet'), inner = $('.toolbar-inner');
+    if (!sheet || !sheet.classList.contains('open')) return;
+    /* Closed from inside the sheet (Done, Close, Escape): the keyboard
+       goes back to the button. Closed some other way, focus stays put. */
+    var was = document.activeElement;
+    var focusBack = !was || was === document.body || sheet.contains(was);
+    sheet.classList.remove('open');
+    document.body.style.overflow = '';
+    (refineHome || []).forEach(function (h) {
+      if (!inner) return;
+      if (h.next && h.next.parentNode === inner) inner.insertBefore(h.node, h.next);
+      else inner.appendChild(h.node);
+    });
+    refineHome = null;
+    var btn = $('#refineBtn');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      if (focusBack && btn.offsetParent !== null) btn.focus();
+    }
+    paintRefine();
+  }
+  function initRefine() {
+    var btn = $('#refineBtn'), sheet = $('#refineSheet');
+    if (!btn || !sheet) return;
+    btn.addEventListener('click', openRefine);
+    var x = $('#refineClose'); if (x) x.addEventListener('click', closeRefine);
+    var done = $('#refineDone'); if (done) done.addEventListener('click', closeRefine);
+    sheet.addEventListener('click', function (e) { if (e.target === sheet) closeRefine(); });
+    /* The keyboard stays inside the sheet while it is open. */
+    sheet.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab') return;
+      var f = $all('button, select, input, a[href]', sheet).filter(function (n) {
+        return !n.disabled && n.offsetParent !== null;
+      });
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    window.addEventListener('vbp-app-mode', closeRefine);
+    paintRefine();
+  }
+
+  /* While a box is being typed in, the tabs step aside, so the phone's
+     keyboard does not push them up over what is being typed. */
+  function textField(n) {
+    if (!n || !n.tagName) return false;
+    if (n.isContentEditable) return true;
+    var t = n.tagName.toLowerCase();
+    if (t === 'textarea') return true;
+    /* A list (select) and the date and time boxes open the phone's own
+       picker, not its keyboard, and the tabs stay. */
+    return t === 'input' && !/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden|date|datetime-local|month|time|week)$/i.test(n.type || 'text');
+  }
+  function watchTyping() {
+    document.addEventListener('focusin', function (e) {
+      if (textField(e.target)) document.body.classList.add('vbp-typing');
+    });
+    document.addEventListener('focusout', function () {
+      setTimeout(function () {
+        if (!textField(document.activeElement)) document.body.classList.remove('vbp-typing');
+      }, 0);
+    });
   }
 
   // ------------------------------------------------------------------ header / scroll
@@ -6404,6 +6693,7 @@
     if (fz) fz.addEventListener('change', function () { filterSize = this.value; renderGrid(); });
     var fst = $('#filterStock');
     if (fst) fst.addEventListener('change', function () { inStockOnly = this.checked; renderGrid(); });
+    initRefine();
 
     var srb = $('#siteReviewBtn');
     if (srb) srb.addEventListener('click', function () {
@@ -6418,7 +6708,7 @@
     if (ctm) ctm.addEventListener('click', function (e) { if (e.target === this) closeCart(); });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { closeSearch(); closeMobile(); closeQuickView(); closeLightbox(); closeReviewModal(); closeOrderForm(); closeCart(); }
+      if (e.key === 'Escape') { closeSearch(); closeMobile(); closeQuickView(); closeLightbox(); closeReviewModal(); closeOrderForm(); closeCart(); closeRefine(); }
     });
 
     // WhatsApp / email / Instagram links
@@ -6497,7 +6787,7 @@
   function setText(sel, val) { if (val == null || val === '') return; var e = $(sel); if (e) e.textContent = val; }
   function applyContent(c) {
     if (!c) c = {};
-    if (c.announce) { var a = $('#announceBar'); if (a) fillSafe(a, c.announce); }
+    /* c.announce, the retired Site Content tab's strip: applyAnnounce. */
     if (c.hero) {
       setText('#heroEyebrow', c.hero.eyebrow);
       setText('#heroTitle', c.hero.title);
@@ -7270,6 +7560,7 @@
   }
 
   function init() {
+    preApplyAnnounce();     // build 100: the strip this browser last showed, until the settings answer
     startShopping();
     preHideIfLastGated();   // only hides when this browser was gated last time
     preApplyCachedTheme();  // the colours from last time, until the real ones land
@@ -7287,8 +7578,34 @@
     /* Back and forward now move through real addresses, so popstate is
        what carries navigation. hashchange stays for the old #/ links,
        which are still typed, bookmarked and pasted into WhatsApp. */
-    window.addEventListener('popstate', route);
+    /* BUILD 100 · Back and Forward: with a new upload waiting, the page
+       is loaded whole; otherwise drawn, and in the app returned to the
+       place it was scrolled to. */
+    window.addEventListener('popstate', function () {
+      if (window.VBP_APP && typeof window.VBP_APP.freshLoad === 'function' && window.VBP_APP.freshLoad(null)) return;
+      route();
+      backTo(false);
+    });
     window.addEventListener('hashchange', route);
+    watchTyping();
+    if (appMode()) manualScroll();
+    /* The place is kept as the app is left, or put away by the phone, so
+       the page loaded again (refreshed, or the app reopened) comes back to
+       it (keepPlaceAway, above). */
+    window.addEventListener('pagehide', keepPlaceAway);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') keepPlaceAway();
+    });
+    /* The switch read after the page was drawn, and found to differ from
+       what this phone remembered (assets/shop-app.js): the tabs are marked
+       again, and an Account or Orders page drawn again for it. */
+    window.addEventListener('vbp-app-mode', function () {
+      if (appMode()) manualScroll();
+      else { try { if ('scrollRestoration' in history) history.scrollRestoration = 'auto'; } catch (e) {} }
+      var h = currentRoute();
+      markTab(h);
+      if (h === 'orders' || /^account(\/|$)/.test(h)) route_();
+    });
 
     /* Any link to a page of this site is followed without a reload. The
        browser would otherwise fetch the whole page again for something

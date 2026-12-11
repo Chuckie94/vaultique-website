@@ -42,7 +42,8 @@
      page). Product pictures are kept in a store of their own across
      uploads; they are always fetched afresh when there is a network.
    - ONLY WHAT IS LISTED IS EVER KEPT: the shop's pages (not the account,
-     an order's private link, a gift list or a payment's return), the
+     the Orders tab, an order's private link, a gift list or a payment's
+     return), the
      offline page, scripts and styles, config.js (the public address and
      key every page already carries), the public product list without a
      preview key, and product pictures (the shop's own and the public ones
@@ -70,11 +71,45 @@
    could be weeks. Build 99: if the customer app is on, the new version
    first fetches the shop's home page and the offline page (with what they
    load) into its own stores, so the app still opens offline after an
-   upload. */
+   upload.
+
+   BUILD 100 · QUIETLY. "I don't want it to show on customers, it should
+   update automatically." Build 99's pages said "A new version is ready ·
+   Refresh" when a new version took over. Build 100's pages say nothing:
+   they load the new version by themselves at the next moment it cannot
+   be noticed (assets/shop-app.js). So the new version takes over at once
+   only when every shop page open in the browser is one that does that.
+   Each is asked (vbp-quiet?), and one that does not answer within three
+   seconds (a page from build 99 or earlier, the offline page, a page
+   asleep in the background) is left alone: the new version waits,
+   as browsers make it wait by default, until that page is closed, or
+   until a build 100 page asks again (vbp-take-over, below) and every
+   page answers. The admin's windows are not asked: they never showed the
+   notice. Waiting changes nothing a customer sees: every page is fetched
+   from the site first, so a page opened meanwhile is the new upload's. */
 self.addEventListener('install', (e) => {
-  self.skipWaiting();
-  e.waitUntil(known.then((s) => (s.on ? whileOn(() => fill('').then(carrySeen)) : null)));
+  e.waitUntil((async () => {
+    const s = await known;
+    if (s.on) await whileOn(() => fill('').then(carrySeen));
+    if (!self.registration.active || await quietEverywhere()) await self.skipWaiting();
+  })());
 });
+
+/* Whether every shop page open in this browser updates quietly (build
+   100 on). The admin's windows are not asked. */
+async function quietEverywhere() {
+  let list = [];
+  try { list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); } catch (e) { return false; }
+  const shop = list.filter((c) => { try { return !adminPath(new URL(c.url).pathname); } catch (e) { return true; } });
+  const said = await Promise.all(shop.map((c) => new Promise((resolve) => {
+    let ch = null;
+    try { ch = new MessageChannel(); } catch (e) { resolve(false); return; }
+    const t = setTimeout(() => resolve(false), 3000);
+    ch.port1.onmessage = (ev) => { clearTimeout(t); resolve(!!(ev.data && ev.data.type === 'vbp-quiet' && ev.data.quiet === true)); };
+    try { c.postMessage({ type: 'vbp-quiet?' }, [ch.port2]); } catch (e) { clearTimeout(t); resolve(false); }
+  })));
+  return said.every(Boolean);
+}
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   /* Build 99: every store but this version's own is emptied; with the
      app off, every store at all. */
@@ -110,9 +145,10 @@ const OFFLINE = '/offline.html';
 const MAX_PAGES = 30;
 const MAX_PICTURES = 100;
 
-/* The shop's pages that are kept once seen. The rest (the account, an
-   order's private link, a gift list, a payment's return) are shown from
-   the network only; offline, they show the offline page. */
+/* The shop's pages that are kept once seen. The rest (the account, the
+   Orders tab (/orders, build 100), an order's private link, a gift list, a
+   payment's return) are shown from the network only; offline, they show
+   the offline page. */
 const KEPT_PAGE = /^\/(?:|shop(?:\/[^/]+)?|product\/[^/]+|policies(?:\/[^/]+)?|compare|wishlist|faq)\/?$/;
 /* A script or style with tools/build-site.cjs's fingerprint. */
 const FINGERPRINT = /^\?v=[0-9a-f]{10}$/;
@@ -503,7 +539,9 @@ async function picture(event) {
    has no type and is read from its address, as it always was. */
 const ADMIN_TYPES = ['chat', 'mention', 'monitor'];  // the monitor's test alert is a 'monitor' too
 const SHOP_TYPES = ['chat-reply'];             // the tracking builds add shipment-…
-const SHOP_PAGE = /^\/(?:|shop(?:\/[^/]+)?|product\/[^/]+|policies(?:\/[^/]+)?|compare|wishlist|faq|gift\/[A-Za-z0-9_-]{1,80}|order\/VB-[0-9A-Za-z]{3,10}|account(?:\/[a-z-]+(?:\/[^/]+)?)?)\/?$/;
+/* Build 100: /orders, the app's Orders tab, joins the list. It is never
+   kept (KEPT_PAGE, above): it is a customer's own. */
+const SHOP_PAGE = /^\/(?:|shop(?:\/[^/]+)?|product\/[^/]+|policies(?:\/[^/]+)?|compare|wishlist|orders|faq|gift\/[A-Za-z0-9_-]{1,80}|order\/VB-[0-9A-Za-z]{3,10}|account(?:\/[a-z-]+(?:\/[^/]+)?)?)\/?$/;
 
 function typeOf(t) {
   const v = typeof t === 'string' ? t.trim() : '';
@@ -649,6 +687,14 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 self.addEventListener('message', (e) => {
   const d = e.data || {};
   if (d.type === 'skip-waiting') { self.skipWaiting(); return; }
+  /* Build 100: a waiting version, asked by a build 100 page to take over,
+     does so if every shop page now open updates quietly (see QUIETLY,
+     above). Said to the version already running, it changes nothing. */
+  if (d.type === 'vbp-take-over') {
+    const over = quietEverywhere().then((q) => (q ? self.skipWaiting() : null)).catch(() => null);
+    if (e.waitUntil) e.waitUntil(over);
+    return;
+  }
   if (d.type !== 'vbp-app') return;
   const done = (d.on === true ? switchOn(d.bucket, typeof d.page === 'string' ? d.page : '', d.pictures) : switchOff())
     .then((s) => ({ type: 'vbp-app', on: s.on, build: BUILD }))

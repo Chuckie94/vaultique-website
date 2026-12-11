@@ -30,6 +30,13 @@
 -- supabase-analytics.sql, supabase-browsing-towns.sql in
 -- supabase-analytics-live.sql, supabase-test-orders.sql in
 -- supabase-pos-orders.sql): their lines look for that work itself.
+-- Website 100: for supabase-chat-phase6.sql it no longer looks for the
+-- function chat_staff_set_active. Every copy of that file from website
+-- 88 on makes it, but nothing on the website calls it (staff are
+-- switched on and off with user_set_active, supabase-chat-phase10.sql),
+-- and a shop that ran an older copy was told PART MISSING and sent to
+-- run the file again, which supabase-hardening.sql refuses. The table
+-- chat_staff and the function chat_may_answer show the file ran.
 --
 -- WHY "WHAT TO RUN" IS SOMETIMES LONG. Once supabase-hardening.sql has
 -- run, the 28 files before it refuse to run again (its section 14), and
@@ -111,7 +118,6 @@ marks (file, kind, a, b, label) as (values
   ('supabase-chat-phase5.sql', 'f', 'chat_delete', null, 'function chat_delete'),
   ('supabase-chat-phase5.sql', 'f', 'is_shop_owner', null, 'function is_shop_owner'),
   ('supabase-chat-phase6.sql', 't', 'chat_staff', null, 'table chat_staff'),
-  ('supabase-chat-phase6.sql', 'f', 'chat_staff_set_active', null, 'function chat_staff_set_active'),
   ('supabase-chat-phase6.sql', 'f', 'chat_may_answer', null, 'function chat_may_answer'),
   ('supabase-chat-phase7.sql', 't', 'chat_push', null, 'table chat_push'),
   ('supabase-chat-phase7.sql', 'g', 'chat_messages', 'chat_nudge_t', 'trigger chat_nudge_t'),

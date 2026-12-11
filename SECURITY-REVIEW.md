@@ -6,6 +6,9 @@ and 14, found on GitHub after build 94; items 11 and 13.*
 *Brought up to date in build 99 (the customer app): item 14, what a phone
 keeps, and row 16, found by the build's own tests before delivery.*
 
+*Brought up to date in build 100 (the app's feel, and a new version without
+a word): item 14's "Uploads", and item 15.*
+
 The brief's §3.3, item by item: what could go wrong, what was checked and
 how, what was found, and what keeps it checked from now on.
 
@@ -45,7 +48,7 @@ the fault comes back. 5 to 10 are checked by the privacy proof in
 
 ---
 
-## The items (thirteen from build 94; the fourteenth from build 99)
+## The items (thirteen from build 94; the fourteenth from build 99; the fifteenth from build 100)
 
 ### 1. Injection
 
@@ -368,6 +371,15 @@ notification; or go on keeping after the switch is turned off.
   shop's files. A new version empties the old stores, carrying over only
   what cannot have changed, and the page says "A new version is ready ·
   Refresh"; it never reloads by itself.
+  **Build 100:** the page says nothing. A new version takes over at once
+  only when every shop page open in the browser answers that it updates
+  quietly (a build 100 page); a page that does not answer within three
+  seconds (build 99's, the offline page) is left alone and the new version
+  waits, as browsers make it wait by default. The shop's page is never
+  reloaded under the customer: the new version is loaded at the next page
+  they open, or on their return after ten minutes away, and then only with
+  nothing open over the page and nothing being typed. The admin's windows
+  are not asked. Item 15.
 - **Switched off,** every store is emptied: by the worker, which first lets
   any write under way finish and starts none after (row 16), and by the
   page itself, which also works with build 98's worker put back.
@@ -396,6 +408,68 @@ in-memory store and network), `customer-app.browser.cjs` (in Chromium, with
 a phone's and an iPhone's sizes), `pwa-icons.cjs`, `build-site.test.cjs`,
 `portal.browser.cjs` (section 10), `chat-push.test.cjs`, `monitor.test.cjs`,
 `csp.browser.cjs`, `live-check-apps.test.cjs`; and the build's drills.
+
+### 15. The app's tabs, the place kept, the strip, and a new version without a word (build 100)
+
+*Could go wrong:* the place on a page, kept so that Back and a reload
+return to it, could keep something personal or be read by another page;
+the new Orders tab could show a guest somebody's orders, or one customer
+another's; the strip's words, now the shop's own, could carry a script; a
+remembered strip could be changed on the phone; a page could tell the
+worker to take over when it should not; and the new code could reach a
+site it did not reach before.
+
+*Checked, and how:*
+- **The place kept** is a number of pixels: in the page's own entry in the
+  browser's history, and, for a reload, in the window's session store
+  (`sessionStorage`, `vbp_place`) as the page's address and that number,
+  nothing else. It is never kept for an order's page, the account, the
+  Orders tab or a gift list; it is read once and removed, and used only
+  when the same page is loaded again (a reload, Back or Forward), never on
+  a new visit. The session store belongs to that one window and goes when
+  it is closed. With Settings › Shop app off nothing is kept.
+- **The Orders tab** (`/orders`) asks the database for nothing more than
+  the account's own Orders page did: signed in, it is that page, under the
+  same rules (each customer reads only their own orders: the privacy
+  proof); a guest is told where their order's private link is, and the
+  database is not asked for any order. Not for search engines (`noindex`), never
+  in the sitemap, never kept for reading offline.
+- **The strip's words** are put into the page exactly as build 78's
+  announcement bar was (`fillSafe`): read inside a `<template>`, where
+  nothing runs or loads; only bold, italics, a line break, a span and a
+  link survive, every attribute is dropped, and a link keeps its address
+  only if it is the shop's own, a web address, an email or a phone number.
+  Settings › Homepage, as before, is changed only by staff with Settings.
+  When it shows a shop's older words (from the Site Content tab), it reads
+  the two rows the shop itself reads, puts the words in its own fields as
+  text, and saves nothing until Save is pressed.
+- **The strip remembered** on the phone (`localStorage`, `vbp_announce`) is
+  the shop's public words, put in the same way, cut at 2,000 characters,
+  and replaced as soon as the settings answer. Changing it on one's own
+  phone changes only what that phone shows, and only until the page reads
+  the settings.
+- **"Updates quietly"** is asked only of this site's own windows (the
+  browser lists no other site's to the worker), on a port of the worker's
+  own. Saying yes lets a version the site itself published take over
+  sooner; it cannot bring in any other file. A window that says no, or
+  says nothing, keeps the browser's own rule.
+- **No new site reached.** The tabs, the filter sheet, the place, the
+  timeline, the strip and the quiet update ask nothing of any server that
+  the shop did not already ask, and nothing of any other site. No new
+  secret, no new server function, and nothing to run in the database (the
+  one SQL file changed is the report, `supabase-status.sql`, which only
+  reads). The new code is in the same files,
+  under the same enforced script policy, and builds the page with
+  `textContent`, `setAttribute` and `fillSafe` only.
+
+*Kept checked by:* `app-feel.test.cjs` (the markup, the styles, the
+place, the strip's choice of words, Settings › Homepage's older words,
+the worker's and the page's quiet update, the timeline), `app-feel.browser.cjs` (in Chromium at a phone's
+sizes: each tab, the guest's Orders tab asking for no orders, one
+customer's orders never another's, the place, the strip),
+`customer-app.test.cjs` (`/orders` never kept), `customer-app.browser.cjs`
+(the quiet update with a real worker, beside build 99's page), and the
+build's drills.
 
 ---
 

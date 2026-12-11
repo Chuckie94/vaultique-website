@@ -336,8 +336,10 @@ const THE_THREE = [
   ok('full screen, with the shop\'s navy', CUSTOMER.display === 'standalone' && CUSTOMER.theme_color === '#0B1F3A' &&
      CUSTOMER.background_color === '#0B1F3A');
   ok('the same three tiles as the desk', JSON.stringify(CUSTOMER.icons) === JSON.stringify(THE_THREE));
-  ok('shortcuts Shop, Orders and Wishlist, each to the shop\'s own page',
-     JSON.stringify(CUSTOMER.shortcuts.map((x) => [x.name, x.url])) === JSON.stringify([['Shop', '/shop'], ['Orders', '/account/orders'], ['Wishlist', '/wishlist']]));
+  /* Build 100: Orders opens the app's Orders tab, /orders (build 99's check
+     had /account/orders, which shows a guest the sign-in form). */
+  ok('shortcuts Shop, Orders and Wishlist, each to the shop\'s own page (Orders to the Orders tab, /orders, from build 100)',
+     JSON.stringify(CUSTOMER.shortcuts.map((x) => [x.name, x.url])) === JSON.stringify([['Shop', '/shop'], ['Orders', '/orders'], ['Wishlist', '/wishlist']]));
   ok('and nothing in it names the admin', JSON.stringify(CUSTOMER).indexOf('admin') === -1);
   ok('the two apps are two: different ids', CUSTOMER.id !== STATIC.id && STATIC.id === '/admin.html', STATIC.id);
 
