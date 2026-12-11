@@ -1,4 +1,4 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 100
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 101
 =====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
@@ -18,18 +18,26 @@ build 98 (the customer portal's greeting and its fit on a computer,
 restores that bring back everything, a report of what the database
 has, and who may call each function), build 99 (the customer app,
 Vaultique, switched off until you turn it on, and the admin's app
-renamed Shop Desk) and build 100 (the app's tabs and feel, a new upload
+renamed Shop Desk), build 100 (the app's tabs and feel, a new upload
 loaded without a word to customers, and the strip along the top of the
-shop in your own words only). Upload this and you are up to date.
-Upload 100 only: it holds 99 back to 84.
+shop in your own words only) and build 101 (one size or colour sold no
+longer shows the whole piece as sold out, and a payment made in Test
+mode no longer holds a piece). Upload this and you are up to date.
+Upload 101 only: it holds 100 back to 84.
 
-BUILD 100 HAS NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 99
-is live and its steps are done: do A, L and Z5 below, and Z's part 1
+BUILD 101 HAS NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 100
+is live and its steps are done: do A, L and Z6 below, and Z's part 1
 again if you had done step Z (every upload brings back netlify.toml's
-placeholder). About twenty minutes, most of it on your phone (Z5). The
-strip along the top of the shop now shows only what Admin > Settings >
-Homepage, Announcement bar, says: step Z5, part 1, is where you change
-its words or switch it off, now and whenever you like.
+placeholder). About ten minutes. Build 101 mends what you found testing
+Lenco's sandbox: a piece in several sizes and colours showed as sold out
+once one of them had been paid for (WHAT CHANGED IN 101).
+
+BUILD 100 HAD NONE EITHER. If build 99 is live and its steps are done:
+do A, L, Z5 and Z6 below, and Z's part 1 again if you had done step Z.
+About half an hour, most of it on your phone (Z5). The strip along the
+top of the shop now shows only what Admin > Settings > Homepage,
+Announcement bar, says: step Z5, part 1, is where you change its words
+or switch it off, now and whenever you like.
 
 IF GITHUB DESKTOP STILL HOLDS A COMMIT OF BUILD 95'S FIRST COPY that was
 never pushed (the one stopped with "Push blocked: secret detected"),
@@ -40,40 +48,46 @@ go up, so that one would stop this upload too. Build 100, like 99, 98,
 
 FIRST, SEE WHICH BUILD IS LIVE: open
 https://vaultiqueboutique.com/api/health.
+  It says "build":100 and you ran build 97's eleven SQL files (builds 98
+  to 100 added none): steps B to K2 are done. Do A, L and Z6, and any of
+  M to Z5 not done yet. If you did step Z, do its part 1 again after
+  this upload (every upload brings back netlify.toml's placeholder; the
+  deploy log says so); its parts 2 to 4 stay done.
   It says "build":99 and you ran build 97's eleven SQL files (builds 98
-  and 99 added none): steps B to K2 are done. Do A, L and Z5, and any of
-  M to Z4 not done yet. If you did step Z, do its part 1 again after
+  and 99 added none): steps B to K2 are done. Do A, L, Z5 and Z6, and
+  any of M to Z4 not done yet. If you did step Z, do its part 1 again after
   this upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":98 and you ran build 97's eleven SQL files (build 98
-  added none): steps B to K2 are done. Do A, L, Z4 and Z5, and any of M
-  to Z3 not done yet. If you did step Z, do its part 1 again after this
+  added none): steps B to K2 are done. Do A, L and Z4 to Z6, and any of
+  M to Z3 not done yet. If you did step Z, do its part 1 again after this
   upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":97 and you ran its eleven SQL files: steps B to K2
-  are done. Do A, L, Z3, Z4 and Z5, and any of M to Z2 not done yet. If
+  are done. Do A, L and Z3 to Z6, and any of M to Z2 not done yet. If
   you did step Z with build 96 or 97, do its part 1 again after this upload
   (every upload brings back netlify.toml's placeholder; the deploy log
   says so); its parts 2 to 4 stay done.
   It says "build":96 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, L, X, Z2, Z3, Z4 and Z5, and any of M to Y not done
+  done. Do A, K2, L, X and Z2 to Z6, and any of M to Y not done
   yet. If you did step Z with build 96, do its part 1 again after this
   upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done. If you did not, do
   all of step Z.
   It says "build":95 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, L, X, Z, Z2, Z3, Z4 and Z5, and any of M to Y not
+  done. Do A, K2, L, X, Z and Z2 to Z6, and any of M to Y not
   done yet.
   It says "build":94 and you ran its nine SQL files: steps B to J are
-  done. Do A, then K to Z5.
+  done. Do A, then K to Z6.
   It says "build":93 and you ran build 93's eight SQL files: steps B to I
-  are done. Do A, then J to Z5. If you already ran supabase-limits.sql
+  are done. Do A, then J to Z6. If you already ran supabase-limits.sql
   (step J) while build 93 was live, that is fine: nothing to undo, and
   step J is done too. (Build 94 most likely never went live: GitHub
   Desktop changed two of its files on the way up, its checks failed and
   Netlify stopped it; WHAT CHANGED IN 95, last part.)
-(Build 100 adds one step and moves no letter: Z5, trying build 100 on
-your phone, about fifteen minutes, after Z4. Build 99 added Z4, the
+(Build 101 adds one step and moves no letter: Z6, trying build 101 on
+your phone, about ten minutes, after Z5. Build 100 added Z5, trying
+build 100 on your phone, about fifteen minutes, after Z4. Build 99 added Z4, the
 customer app, switched on and tried on an Android phone and an iPhone,
 after Z3. Build 98 added Z3, trying the portal's greeting,
 Infrastructure Health's new lines and the database report, after Z2.
@@ -83,8 +97,10 @@ Z. Build 98's copy of this list left Z3 out of the lines for builds 93
 to 96; it is in them now.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
-that way). BUILD 100 HAS NONE TO RUN: the strip's words and the app's
-tabs use the shop's settings as they are. It changes one report,
+that way). BUILD 101 HAS NONE TO RUN: whether a payment was made in
+Test mode is already written on each order, by the payment itself.
+BUILD 100 HAD NONE EITHER: the strip's words and the app's tabs use the
+shop's settings as they are. It changed one report,
 supabase-status.sql, which only reads: it no longer asks for
 chat_staff_set_active (WHAT CHANGED IN 100). Its new copy is in the
 message that came with build 100; run it only if you want to see the
@@ -107,13 +123,13 @@ The files of the same names in this folder are exactly the latest
 copies in the chat; they are here for the website's own checks, and
 you never need to open them.
 
-NEW IN 84 TO 100 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 101 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
 THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, LIMITS,
 THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, MONITORING AND
 ALERTS, SCALE, THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT, THE
-REVIEW'S FIXES WITH THE PORTAL'S GREETING, AND THE CUSTOMER APP AND ITS
-TABS.
+REVIEW'S FIXES WITH THE PORTAL'S GREETING, THE CUSTOMER APP AND ITS
+TABS, AND ONE SIZE SOLD IS NOT THE PIECE SOLD.
   ELEVEN SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
@@ -127,8 +143,9 @@ TABS.
   size the shop shows them and busy days (step Z, about fifteen
   minutes), trying the welcome email and the checkout agreement
   (step Z2, about five minutes), trying build 98 (step Z3, about ten
-  minutes), the customer app (step Z4, about fifteen minutes), and
-  trying build 100 (step Z5, about fifteen minutes). Do these in order.
+  minutes), the customer app (step Z4, about fifteen minutes), trying
+  build 100 (step Z5, about fifteen minutes), and trying build 101 (step
+  Z6, about ten minutes). Do these in order.
   Each one says how you know it is done.
 
   A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. With
@@ -140,7 +157,7 @@ TABS.
      (HOW-TO-UPLOAD.txt, A): GitHub took nothing.
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 64 of 66 files passed, 2 skipped, ... before publishing.
+       Checks: node: 65 of 67 files passed, 2 skipped, ... before publishing.
      (of the two skipped, one needs a database and runs on GitHub's
      database job; the other compares assets/vendor with npm's own
      files, which Netlify does not install, and runs on GitHub)
@@ -273,7 +290,7 @@ TABS.
      Admin > Orders and Admin > Subscribers say nothing about them.
 
   L. OPEN https://vaultiqueboutique.com/api/health on your phone.
-     Done when: it says "status":"working" and "build":100. Fifteen
+     Done when: it says "status":"working" and "build":101. Fifteen
      minutes after step K it also says "monitor":"on time" ("not set up"
      until then).
 
@@ -821,6 +838,50 @@ TABS.
      Done when: the strip says what you chose (or is gone), the tabs
      show on your phone, Orders lists your orders, and a list you went
      back to was where you left it.
+
+  Z6. TRY BUILD 101 (about ten minutes, on your phone, with online
+     payment in Test mode, as when you found it).
+     1. YOUR TEST ORDERS FROM BEFORE THIS BUILD hold nothing once it is
+        live: there is nothing to do. They stay in Admin > Orders,
+        marked "TEST · no money moved", as before.
+     2. A PIECE IN SEVERAL SIZES OR COLOURS: open one, press Buy, and
+        pay in Test mode (Lenco's sandbox). Then press Buy on the same
+        piece again, or put the same size and colour in the cart, and go
+        to pay: the payment is offered. Before this build it said "has
+        just sold out".
+     3. A SIZE OR COLOUR THAT HAS TRULY SOLD OUT (none left on the
+        platform), if you have one: on the piece's page, press that size
+        or colour. It says which, for example "Sold out in Black, size L.
+        Other sizes and colours are in stock."; "Currently sold out" only
+        when every size and colour of the piece is gone.
+     4. THE CART shows the size and colour under each piece's name, and
+        the payment's summary names them, for example "Kitenge Wrap
+        Dress (Black, size S) × 1".
+     Done when: a piece you paid for in Test mode is offered again, and
+     the cart says which size and colour each piece is.
+
+  WHAT CHANGED IN 101
+    * A PAYMENT MADE IN TEST MODE HOLDS NOTHING. A paid order holds its
+      pieces until the till rings it up (for up to seven days), so that
+      nobody can pay for a piece already paid for. The till never rings
+      up a Test-mode order, so each test payment held its piece for the
+      whole seven days, and whoever next tried to pay for it was told it
+      had "just sold out". A card's Buy and Add to cart take the first
+      size and colour on the shelf, which was the one a test had just
+      bought. Test-mode orders, yours from before this build too, now
+      hold nothing. A payment in Live mode still holds exactly its own
+      size and colour until the till rings it up (about two minutes).
+    * THE CHECKOUT SAYS WHICH SIZE AND COLOUR: "Kitenge Wrap Dress
+      (Black, size S) has just sold out", where it said "Kitenge Wrap
+      Dress has just sold out", which read as the whole dress.
+    * THE SHOP SAYS WHICH ONE IS SOLD OUT: on a piece's page and in its
+      quick view, "Sold out in Black, size L. Other sizes and colours
+      are in stock."; on a card, "Size Sold Out" or "Colour Sold Out".
+      "Sold out" alone only once every size and colour is gone.
+    * THE CART AND THE PAYMENT'S SUMMARY NAME THE SIZE AND COLOUR of
+      each piece.
+    * A PIECE ENTERED TWICE in the same size and colour (two consignors'
+      identical belts, say): once one is sold, the shop opens the other.
 
   WHAT CHANGED IN 100
     * A NEW UPLOAD, WITHOUT A WORD. Build 99 told customers "A new

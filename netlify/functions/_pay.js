@@ -378,6 +378,35 @@ function deliveryCharge(s, fulfilment, goods, lines, town) {
   return { fee: round2(fee), included: true, note: '' };
 }
 
+// ---- BUILD 101 · which size and colour --------------------------------
+// A piece that comes in several sizes or colours is several pieces to the
+// platform, each with its own code and its own stock, and one piece to the
+// shop: the pieces of the same category and name (assets/app.js groupKey()).
+// "Kitenge Wrap Dress has just sold out" read as if the whole dress had gone,
+// when only the Black Small had. So a message about one of them names it, by
+// what differs between them: the colour where the colours differ, the size
+// where the sizes do. A piece that comes one way only keeps its name alone.
+function variationNamer(feed) {
+  const key = (p) => String((p && p.category) || '').trim().toLowerCase() + '\u0001' +
+                     String((p && p.name) || '').trim().toLowerCase();
+  const kin = {};
+  (feed || []).forEach((p) => {
+    if (!p) return;
+    const g = kin[key(p)] || (kin[key(p)] = { n: 0, colors: {}, sizes: {} });
+    g.n++;
+    g.colors[String(p.color || '')] = 1;
+    g.sizes[String(p.size || '')] = 1;
+  });
+  return function named(p) {
+    const g = kin[key(p)];
+    if (!g || g.n < 2) return p.name;
+    const bits = [];
+    if (Object.keys(g.colors).length > 1 && p.color) bits.push(p.color);
+    if (Object.keys(g.sizes).length > 1 && p.size) bits.push(/^size\b/i.test(p.size) ? p.size : 'size ' + p.size);
+    return bits.length ? p.name + ' (' + bits.join(', ') + ')' : p.name;
+  };
+}
+
 // ---- the price of an order, worked out here and nowhere else ----------
 async function priceOrder(s, rawItems, fulfilment, preview, town) {
   const F = formats();
@@ -392,6 +421,7 @@ async function priceOrder(s, rawItems, fulfilment, preview, town) {
   ]);
   const bySku = {};
   feed.forEach((p) => { bySku[p.sku] = p; });
+  const named = variationNamer(feed);   // build 101
 
   const problems = [];
   const lines = [];
@@ -400,10 +430,10 @@ async function priceOrder(s, rawItems, fulfilment, preview, town) {
     const base = bySku[it.sku];
     const p = base ? withMeta(base, meta[it.sku], s.pricing) : null;
     if (!p || p.hidden) { problems.push('A piece in your order is no longer on sale.'); return; }
-    if (!p.available) { problems.push(p.name + ' has just sold out.'); return; }
+    if (!p.available) { problems.push(named(p) + ' has just sold out.'); return; }
     const limit = cartLimit(p);
     if (it.qty > limit) {
-      problems.push('Only ' + limit + ' of ' + p.name + ' ' + (limit === 1 ? 'is' : 'are') + ' available.');
+      problems.push('Only ' + limit + ' of ' + named(p) + ' ' + (limit === 1 ? 'is' : 'are') + ' available.');
       return;
     }
     // BUILD 77 · Pieces already paid for online and not yet rung up,
@@ -413,12 +443,12 @@ async function priceOrder(s, rawItems, fulfilment, preview, town) {
     const hold = (held && limit < MAX_QTY) ? Math.max(0, Math.floor(Number(held[it.sku]) || 0)) : 0;
     if (hold > 0 && it.qty > limit - hold) {
       const left = limit - hold;
-      problems.push(left <= 0 ? p.name + ' has just sold out.'
-        : 'Only ' + left + ' of ' + p.name + ' ' + (left === 1 ? 'is' : 'are') + ' available.');
+      problems.push(left <= 0 ? named(p) + ' has just sold out.'
+        : 'Only ' + left + ' of ' + named(p) + ' ' + (left === 1 ? 'is' : 'are') + ' available.');
       return;
     }
     const v = F.priceView(p, s.pricing, style);
-    if (v.onRequest || !(v.now > 0)) { problems.push(p.name + ' is priced on request, so it cannot be paid for online.'); return; }
+    if (v.onRequest || !(v.now > 0)) { problems.push(named(p) + ' is priced on request, so it cannot be paid for online.'); return; }
     const total = round2(v.now * it.qty);
     goods = round2(goods + total);
     lines.push({ sku: p.sku, name: p.name, qty: it.qty, unit: v.now, total, weightKg: Number(p.weightKg) || 0 });
@@ -460,6 +490,15 @@ async function priceOrder(s, rawItems, fulfilment, preview, town) {
 // Anything that goes wrong here answers null, and the payment goes ahead
 // exactly as it did before build 77: a hold that cannot be worked out never
 // stops a sale.
+//
+// BUILD 101 · A payment made in Test mode holds nothing. No money moved, and
+// the till never rings a Test-mode order up (supabase-test-orders.sql, build
+// 85), so until now its hold lasted the whole HOLD_DAYS: one test payment for
+// a Black Small refused that Black Small to every real customer for a week,
+// with "has just sold out", while it was still on the shelf. Only an order
+// marked 'test' is let go. One whose mode was never recorded (pay-start writes
+// it, and a failed write is let pass) is held as before, because it may have
+// been a real payment.
 async function heldPieces(skus) {
   if (!skus || !skus.length || !serviceKey()) return null;
   try {
@@ -469,6 +508,7 @@ async function heldPieces(skus) {
     const paid = await svc('GET', 'orders?select=*&payment_method=eq.online&payment_status=eq.paid' +
       '&created_at=gt.' + encodeURIComponent(since) + '&order=created_at.desc&limit=500');
     const open = (paid || []).filter((o) => o && o.id && !o.pos_sale_id &&
+      o.pay_mode !== 'test' &&
       ['cancelled', 'completed'].indexOf(String(o.status || '')) < 0);
     if (!open.length) return {};
     const items = await svc('GET', 'order_items?select=order_id,sku,qty&order_id=in.(' +

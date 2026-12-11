@@ -9,6 +9,9 @@ keeps, and row 16, found by the build's own tests before delivery.*
 *Brought up to date in build 100 (the app's feel, and a new version without
 a word): item 14's "Uploads", and item 15.*
 
+*Brought up to date in build 101 (one size sold is not the piece sold):
+item 16.*
+
 The brief's §3.3, item by item: what could go wrong, what was checked and
 how, what was found, and what keeps it checked from now on.
 
@@ -48,7 +51,7 @@ the fault comes back. 5 to 10 are checked by the privacy proof in
 
 ---
 
-## The items (thirteen from build 94; the fourteenth from build 99; the fifteenth from build 100)
+## The items (thirteen from build 94; the fourteenth from build 99; the fifteenth from build 100; the sixteenth from build 101)
 
 ### 1. Injection
 
@@ -470,6 +473,51 @@ customer's orders never another's, the place, the strip),
 `customer-app.test.cjs` (`/orders` never kept), `customer-app.browser.cjs`
 (the quiet update with a real worker, beside build 99's page), and the
 build's drills.
+
+### 16. A payment made in Test mode holds nothing; the size and colour named (build 101)
+
+*Could go wrong:* the stock a paid order holds (build 77) is what stops one
+piece being paid for twice before the till rings the first sale up.
+Letting a Test-mode payment hold nothing could become a way round it:
+someone could mark a real order as a test to take a piece another customer
+has already paid for. And the size and colour now named in the shop's
+messages and in the cart could carry a script.
+
+*Checked, and how:*
+- **Who says an order was a test.** `pay_mode` is written only by
+  `pay-start.js`, with the service key, from the shop's own setting
+  (Settings › Payments, Test or Live), never from what the page sends.
+  Test mode is the shop's own: without the preview key a Test-mode payment
+  is refused (build 77). The database refuses `pay_mode` from anyone but
+  the payment service, on an order made and on an order changed (the
+  orders guard in `supabase-hardening.sql`), so neither a customer nor a
+  member of staff can mark an order as a test. Its database checks are
+  unchanged and pass.
+- **What still holds.** A Live-mode payment holds exactly what it held
+  before: its own pieces, for seven days, until the till rings it up or the
+  order is cancelled or completed. An order whose mode was never written
+  down (`pay_mode` empty: an order paid before the website began writing
+  it, or one whose mode could not be written) is held, as before. Nothing about the
+  gateways, the risk checks (build 91), the payment record (build 91),
+  reconciliation or refunds changed, and no record is removed: a test
+  order stays in Admin › Orders with its *TEST* mark.
+- **Agrees with the database.** The database already counts no Test-mode
+  order as a sale (`supabase-hardening.sql`) and never sends one to the
+  till (`supabase-test-orders.sql`, build 85). The hold now does the same.
+- **The words.** The size and colour come from the product feed, which
+  shows them to everyone already. On the page they go in through `esc()`
+  (the product page, the quick view, the cart, the payment summary, and
+  the screen reader's words for the cart's buttons) or `textContent` (a
+  card's badge). The checkout's messages are JSON, shown with
+  `textContent`. No new server function, no new secret, no new site
+  reached, and nothing to run in the database.
+
+*Kept checked by:* `variant-sold-out.test.cjs` (the real payment functions:
+a Test-mode payment holds nothing, a Live one holds only its own size and
+colour, an order with no mode is held, and the naming rules),
+`payments-77.test.cjs` (the hold, now tried in Live mode, and the three
+checks for Test mode), `variant-sold-out.browser.cjs` (in Chromium, with the
+real functions), and the build's drills.
 
 ---
 

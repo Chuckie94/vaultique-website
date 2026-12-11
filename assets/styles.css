@@ -1527,11 +1527,13 @@ html.vbp-gated, html.vbp-gated body { background: var(--navy); overflow: hidden;
 .cart-meta{min-width:0}
 .cart-name{font-size:17px;color:var(--navy);line-height:1.25;font-weight:600;overflow-wrap:anywhere}
 .cart-unit{font-size:12px;color:var(--muted);margin-top:3px}
+/* Build 101: which colour and size, for a piece that comes in several. */
+.cart-var{font-size:12.5px;color:var(--navy);margin-top:2px}
 .cart-sub{font-size:16px;color:var(--navy);font-weight:600;white-space:nowrap;padding-top:2px}
 /* A line the shop cannot currently sell stays visible and stays legible;
    it is dimmed, not hidden, because it is still the customer's to keep or
    to clear. */
-.cart-line.is-off .cart-thumb,.cart-line.is-off .cart-name{opacity:.55}
+.cart-line.is-off .cart-thumb,.cart-line.is-off .cart-name,.cart-line.is-off .cart-var{opacity:.55}
 .cart-line.is-off .cart-unit{color:var(--err)}
 
 /* Quantity. The buttons are 34px so they can be tapped on a phone. */

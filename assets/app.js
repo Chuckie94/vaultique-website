@@ -2533,7 +2533,7 @@
       }
       lead.textContent = 'Please check your order before paying.';
       var rows = q.lines.map(function (l) {
-        return '<div class="pq-row"><span>' + esc(l.name) + ' × ' + l.qty + '</span><span>' + esc(l.totalText) + '</span></div>';
+        return '<div class="pq-row"><span>' + esc(lineNameOf(l.sku, l.name)) + ' × ' + l.qty + '</span><span>' + esc(l.totalText) + '</span></div>';
       });
       if (q.lines.length > 1 || q.tax || q.deliveryText) {
         rows.push('<div class="pq-row pq-sub"><span>Items</span><span>' + esc(q.goodsText) + '</span></div>');
@@ -3163,7 +3163,7 @@
       var box = $('#pwDetail');
       if (!box) return;
       var rows = (q.lines || []).map(function (l) {
-        return '<div class="pq-row"><span>' + esc(l.name) + ' × ' + l.qty + '</span><span>' + esc(l.totalText) + '</span></div>';
+        return '<div class="pq-row"><span>' + esc(lineNameOf(l.sku, l.name)) + ' × ' + l.qty + '</span><span>' + esc(l.totalText) + '</span></div>';
       });
       if (q.deliveryText) {
         rows.push('<div class="pq-row"><span>' + esc(q.deliveryLabel || 'Delivery') + '</span><span>' + esc(q.deliveryText) + '</span></div>');
@@ -4764,7 +4764,7 @@
       }
       var sb = el('span', 'tag ' + (p.available ? 'stock' : 'out'));
       /* The feed says whether only a few are left without saying how many. */
-      sb.textContent = !p.available ? 'Sold Out'
+      sb.textContent = !p.available ? cardOutText(p)
         : (SHOP.showLowStock && p.lowStock) ? 'Only a few left' : 'In Stock';
       if (p.available && SHOP.showLowStock && p.lowStock) sb.className = 'tag low';
       badges.appendChild(sb);
@@ -4935,6 +4935,10 @@
         line: line,
         product: p,
         name: (p && p.name) || line.name || line.sku,
+        /* BUILD 101 · which colour and size, for a piece that comes in
+           several: two lines of one dress are otherwise the same name twice,
+           and a line that says "Sold out" has to say which one has. */
+        variation: p ? variationOf(p).text : '',
         gone: !p,
         soldOut: !!p && !p.available,
         priced: priced,
@@ -5314,21 +5318,25 @@
                : r.soldOut ? 'Sold out'
                : !r.priced ? (PRICING.onRequestText || 'Price on request')
                : r.unitText + ' each';
+    /* Build 101: the colour and size, under the name and in what a screen
+       reader says of the buttons, for a piece that comes in several. */
+    var said = r.name + (r.variation ? ', ' + r.variation : '');
     return '<div class="cart-line' + (r.priced ? '' : ' is-off') + '" data-sku="' + esc(sku) + '">' +
       '<div class="cart-thumb">' + (CART_IMG[sku] ? cartThumbImg(CART_IMG[sku]) : '') + '</div>' +
       '<div class="cart-meta">' +
         '<div class="cart-name serif">' + esc(r.name) + '</div>' +
+        (r.variation ? '<div class="cart-var">' + esc(r.variation.charAt(0).toUpperCase() + r.variation.slice(1)) + '</div>' : '') +
         '<div class="cart-unit">' + esc(status) + '</div>' +
         '<div class="cart-qty">' +
           '<button type="button" class="qty-btn" data-dec="' + esc(sku) + '"' +
             (r.line.qty <= 1 ? ' disabled' : '') +
-            ' aria-label="One fewer ' + esc(r.name) + '">&minus;</button>' +
+            ' aria-label="One fewer ' + esc(said) + '">&minus;</button>' +
           '<span class="qty-n" aria-live="polite">' + r.line.qty + '</span>' +
           '<button type="button" class="qty-btn" data-inc="' + esc(sku) + '"' +
             (r.line.qty >= r.limit ? ' disabled' : '') +
-            ' aria-label="One more ' + esc(r.name) + '">+</button>' +
+            ' aria-label="One more ' + esc(said) + '">+</button>' +
           '<button type="button" class="cart-rm" data-rm="' + esc(sku) + '"' +
-            ' aria-label="Remove ' + esc(r.name) + ' from your cart">Remove</button>' +
+            ' aria-label="Remove ' + esc(said) + ' from your cart">Remove</button>' +
         '</div>' +
         /* Why plus has stopped working, and why a number changed that the
            customer did not change. Only while the line is at the stock:
@@ -5437,14 +5445,84 @@
   }
 
   /* The piece itself if it can be bought, else the first of its variations
-     that can (same size first), else null. */
+     that can (same size first), else null.
+     Build 101: the same size AND colour before that, for a piece entered
+     twice (two consignors' identical belts, say), where the one left on the
+     shelf is the very same thing. A piece entered once per size and colour,
+     as Product Setup enters them, has no such twin, so nothing else moves. */
   function inStockSibling(p) {
     if (!p) return null;
     if (p.available) return p;
-    var kin = variantsOf(p), i;
-    for (i = 0; i < kin.length; i++) { if (kin[i].available && (kin[i].size || '') === (p.size || '')) return kin[i]; }
+    var kin = variantsOf(p), i, size = p.size || '', colour = p.color || '';
+    for (i = 0; i < kin.length; i++) { if (kin[i].available && (kin[i].size || '') === size && (kin[i].color || '') === colour) return kin[i]; }
+    for (i = 0; i < kin.length; i++) { if (kin[i].available && (kin[i].size || '') === size) return kin[i]; }
     for (i = 0; i < kin.length; i++) { if (kin[i].available) return kin[i]; }
     return null;
+  }
+
+  /* BUILD 101 · WHICH ONE, IN WORDS. What sets this variation apart from the
+     rest of its piece: the colour where the colours differ, the size where
+     the sizes do. The checkout names a piece by the same rule
+     (netlify/functions/_pay.js, variationNamer), so the cart, the payment
+     and a "has just sold out" all call it the same thing. Empty for a piece
+     that comes one way only. */
+  function variationOf(p) {
+    var kin = p ? variantsOf(p) : [];
+    if (kin.length < 2) return { text: '', colors: false, sizes: false };
+    var cs = {}, ss = {};
+    kin.forEach(function (x) { cs[x.color || ''] = 1; ss[x.size || ''] = 1; });
+    var colors = Object.keys(cs).length > 1, sizes = Object.keys(ss).length > 1, bits = [];
+    if (colors && p.color) bits.push(p.color);
+    if (sizes && p.size) bits.push(/^size\b/i.test(p.size) ? p.size : 'size ' + p.size);
+    return { text: bits.join(', '), colors: colors, sizes: sizes };
+  }
+  /* The name of one line of an order: "Kitenge Wrap Dress (Black, size S)". */
+  function lineNameOf(sku, name) {
+    var v = variationOf(bySku(sku)).text;
+    return (name || '') + (v ? ' (' + v + ')' : '');
+  }
+  /* What of the piece is still on the shelf, seen from one sold-out
+     variation of it: another size, another colour, or the very same size
+     and colour entered a second time. */
+  function othersInStock(p) {
+    var o = { sizes: false, colours: false, same: false };
+    variantsOf(p).forEach(function (x) {
+      if (!x.available || x === p) return;
+      var s = (x.size || '') !== (p.size || ''), c = (x.color || '') !== (p.color || '');
+      if (s) o.sizes = true;
+      if (c) o.colours = true;
+      if (!s && !c) o.same = true;
+    });
+    return o;
+  }
+  /* What a product page says when the variation on it is sold out. Another
+     colour or size on the shelf means the piece is not sold out, and the
+     words must not say it is: the piece is sold out only when every one of
+     its variations is. They name only what is on the shelf: "Other sizes"
+     when another size is, "Other colours" when another colour is. */
+  function soldOutText(p, short) {
+    var plain = short ? 'Sold out' : 'Currently sold out';
+    if (!inStockSibling(p)) return plain;
+    var o = othersInStock(p), v = variationOf(p);
+    if (o.same) return 'This one has sold out. Another just like it is in stock.';
+    if (!v.text) return 'This one has sold out. Others are in stock.';
+    return 'Sold out in ' + v.text + '. Other ' +
+      (o.sizes && o.colours ? 'sizes and colours' : o.colours ? 'colours' : 'sizes') + ' are in stock.';
+  }
+  /* The same rule for a card's badge, in a badge's few words. A card shows
+     a sold-out variation only where the shopper asked for it: a size or a
+     colour chosen in the filters, or one saved to the wishlist. "Sold Out"
+     there read as the whole piece. Now: "Size Sold Out" while the piece is
+     on the shelf in this colour in another size, "Colour Sold Out" while it
+     is on the shelf only in other colours, "Another In Stock" while the
+     same size and colour is on the shelf under a second entry, and "Sold
+     Out" only once every variation is. */
+  function cardOutText(p) {
+    if (!inStockSibling(p)) return 'Sold Out';
+    if (othersInStock(p).same) return 'Another In Stock';
+    var c = p.color || '';
+    return variantsOf(p).some(function (x) { return x.available && (x.color || '') === c; })
+      ? 'Size Sold Out' : 'Colour Sold Out';
   }
 
   /* WHETHER A PIECE IS ON THE SHELF AT ALL. A piece (all its colours and
@@ -5488,8 +5566,11 @@
   function pickSibling(kin, size, color) {
     var exact = kin.filter(function (x) {
       return (x.size || '') === (size || '') && (x.color || '') === (color || '');
-    })[0];
-    if (exact) return exact;
+    });
+    /* Build 101: a size and colour entered twice opens on the one still on
+       the shelf, not on whichever was entered first. */
+    for (var e = 0; e < exact.length; e++) { if (exact[e].available) return exact[e]; }
+    if (exact.length) return exact[0];
     var bySize = kin.filter(function (x) { return (x.size || '') === (size || ''); });
     if (bySize.length) {
       for (var i = 0; i < bySize.length; i++) { if (bySize[i].available) return bySize[i]; }
@@ -5673,7 +5754,7 @@
       '<div style="margin-top:6px">' +
         (p.available
           ? ((SHOP.showLowStock && p.lowStock) ? 'In stock — only a few left' : 'In stock')
-          : 'Sold out') + '</div></div>' +
+          : esc(soldOutText(p, true))) + '</div></div>' +
       '<div class="detail-cta" style="max-width:none">' +
       ((canBuy(p) || canAsk(p))
         ? '<a class="btn btn-wa' + (canBuy(p) ? ' btn-buy' : ' btn-chat') + '" id="qvBuy"' + buyTarget(p) + ' href="' + esc(buyHref(p)) + '">' +
@@ -5790,7 +5871,7 @@
       '<div class="avail-line ' + (p.available ? '' : 'out') + '"><span class="dot"></span>' +
         (p.available
           ? ((SHOP.showLowStock && p.lowStock) ? 'In stock — only a few left' : 'In stock — ready to order')
-          : 'Currently sold out') + '</div>' +
+          : esc(soldOutText(p))) + '</div>' +
       '<div class="detail-cta">' +
       /* Buying and the cart side by side on a computer, the two smaller
          things under them in one row: four stacked full-width buttons read

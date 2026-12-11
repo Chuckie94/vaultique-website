@@ -13,7 +13,8 @@
         five seconds; the webhook never waits;
      6. a piece paid for online is held: a second customer is not charged
         for it, until the first order is rung up, completed or cancelled, or
-        a week has gone by.
+        a week has gone by. Since website 101 the hold is tried with Live-mode
+        payments, and a payment made in Test mode holds nothing.
 
    (4, the payment history, lives in the database: tests/payment-history.sql.
    5, the page after paying: tests/payment-return.browser.cjs.)
@@ -32,6 +33,8 @@ const POS = [
   { sku: 'ONE', name: 'Beaded Clutch', category: 'Bags', price: 400, stock: 1, active: true },
   { sku: 'TRI', name: 'Gold Hoops', category: 'Jewellery', price: 200, stock: 3, active: true },
   { sku: 'LOTS', name: 'Gift Card Sleeve', category: 'Accessories', price: 10, stock: 500, active: true },
+  /* website 101: the one piece a Test-mode payment is made for */
+  { sku: 'TST', name: 'Test Bangle', category: 'Jewellery', price: 150, stock: 1, active: true },
 ];
 let SETTINGS, META, DB, FLW, MAIL, PRIV, HITS = 0, ASKED_COLUMN = true, FAIL_HOLD_READ = false;
 function reset() {
@@ -92,7 +95,9 @@ const server = http.createServer(async (req, res) => {
   // Flutterwave
   if (p.startsWith('/flw/') && FLW.down) return req.socket.destroy();
   if (p.startsWith('/flw/')) {
-    if ((req.headers.authorization || '') !== 'Bearer FLWSECK_TEST-secret') return send(401, { status: 'error' });
+    /* website 101: the key of the mode the shop is in, and that one only */
+    const flwBearer = SETTINGS.payments.onlineMode === 'live' ? 'Bearer FLWSECK-live-secret' : 'Bearer FLWSECK_TEST-secret';
+    if ((req.headers.authorization || '') !== flwBearer) return send(401, { status: 'error' });
     if (p === '/flw/payments' && req.method === 'POST') {
       const b = JSON.parse(body);
       FLW.made.push(b);
@@ -171,6 +176,7 @@ const server = http.createServer(async (req, res) => {
     POS_SUPABASE_URL: base + '/pos', POS_SUPABASE_KEY: 'pos-key',
     SUPABASE_SERVICE_ROLE_KEY: 'service-key',
     FLW_SECRET_KEY_TEST: 'FLWSECK_TEST-secret', FLW_WEBHOOK_HASH: 'my-secret-hash',
+    FLW_SECRET_KEY_LIVE: 'FLWSECK-live-secret',
     FLW_API_BASE: base + '/flw', URL: 'https://vaultiqueboutique.com',
   });
   const F = path.join(__dirname, '..', 'netlify', 'functions');
@@ -351,10 +357,14 @@ const server = http.createServer(async (req, res) => {
 
     /* ------------------------------------------------------------------ 6 */
     console.log('\n6. A piece paid for online is held');
+    /* Website 101: in LIVE mode, as the shop's customers meet it. A payment
+       made in Test mode holds nothing (the end of this section). */
+    SETTINGS.payments.onlineMode = 'live';
     let a = await pay([{ sku: 'ONE', qty: 1 }]);
     FLW.verify[a.tx] = { id: 6001, tx_ref: a.tx, status: 'successful', amount: 400, currency: 'ZMW', payment_type: 'card' };
     await signed({ id: 6001, tx_ref: a.tx });
-    is(orderOf(a.tx).payment_status === 'paid', 'the first customer pays for the only Beaded Clutch');
+    is(orderOf(a.tx).payment_status === 'paid' && orderOf(a.tx).pay_mode === 'live',
+       'the first customer pays for the only Beaded Clutch, in Live mode', JSON.stringify(orderOf(a.tx)));
     r = await post(quote, { items: [{ sku: 'ONE', qty: 1 }], fulfilment: 'collection' });
     is(r.code === 409 && /Beaded Clutch has just sold out/.test(r.body.problems[0]),
        'the second customer\'s quote: it has just sold out', JSON.stringify(r.body));
@@ -398,6 +408,22 @@ const server = http.createServer(async (req, res) => {
     const awaiting = await pay([{ sku: 'TRI', qty: 2 }]);
     r = await post(quote, { items: [{ sku: 'TRI', qty: 2 }], fulfilment: 'collection' });
     is(awaiting.r.code === 200 && r.code === 200, 'an order only waiting for its payment holds nothing', JSON.stringify(r.body));
+
+    /* Website 101: a payment made in Test mode holds nothing. No money moved
+       and the till never rings a Test-mode order up, so its hold lasted the
+       whole week and refused the piece to every real customer. */
+    SETTINGS.payments.onlineMode = 'test';
+    const tt = await pay([{ sku: 'TST', qty: 1 }]);
+    FLW.verify[tt.tx] = { id: 6003, tx_ref: tt.tx, status: 'successful', amount: 150, currency: 'ZMW', payment_type: 'card' };
+    await signed({ id: 6003, tx_ref: tt.tx });
+    is(orderOf(tt.tx).payment_status === 'paid' && orderOf(tt.tx).pay_mode === 'test',
+       '(101) the shop pays for its only Test Bangle in Test mode', JSON.stringify(orderOf(tt.tx)));
+    r = await post(quote, { items: [{ sku: 'TST', qty: 1 }], fulfilment: 'collection' });
+    is(r.code === 200, '(101) and the Test Bangle is still on offer: a Test-mode payment holds nothing', JSON.stringify(r.body));
+    orderOf(tt.tx).pay_mode = null;
+    r = await post(quote, { items: [{ sku: 'TST', qty: 1 }], fulfilment: 'collection' });
+    is(r.code === 409 && /^Test Bangle has just sold out\.$/.test(r.body.problems[0]),
+       '(101) an order whose mode was never written down is held, as before: it may have been a real payment', JSON.stringify(r.body));
   } catch (e) {
     fail('threw: ' + (e && e.stack || e));
   } finally {

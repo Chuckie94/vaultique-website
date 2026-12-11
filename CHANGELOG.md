@@ -8,6 +8,50 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 101 · 1.71.0 · One size sold is not the piece sold; a payment made in Test mode holds nothing
+
+The owner, testing Lenco's sandbox: "if one product was listed with
+different sizes and colors, selling one would prompt sold out. This is
+wrong, products should be sold out when they're completely done".
+
+- **A payment made in Test mode holds nothing** (`netlify/functions/_pay.js`,
+  `heldPieces`). Since build 77 a paid online order holds its pieces for up
+  to seven days, until the till rings it up, so that nobody pays for a piece
+  already paid for. The till never rings up a Test-mode order (build 85), so
+  a test payment held its piece for the whole seven days, and the next
+  person to pay for it was told it had just sold out. A card's Buy and Add
+  to cart take the first size and colour on the shelf, the one a test had
+  bought. An order marked Test (`pay_mode`, written by `pay-start.js` from
+  the shop's own setting, and settable by the payment service only) now
+  holds nothing. A Live one holds what it held before; an order with no
+  mode written down is held, as before.
+- **The checkout names the size and colour** (`_pay.js`, `variationNamer`):
+  "Kitenge Wrap Dress (Black, size S) has just sold out", "Only 1 of
+  Kitenge Wrap Dress (Red, size L) is available". The colour where the
+  piece's colours differ, the size where its sizes do; a size written
+  "Size 6" is not made "size Size 6"; the pieces of another category or
+  name are not counted. The name kept on the order is unchanged.
+- **The shop's words** (`assets/app.js`, `soldOutText`, `cardOutText`): a
+  product page on a sold-out size or colour says "Sold out in Black, size
+  L. Other sizes and colours are in stock.", naming only what is on the
+  shelf ("Other sizes", "Other colours", or both); the quick view the
+  same; "Currently sold out" and "Sold out" only when every variation is.
+  A card showing a sold-out variation (a size or colour filtered for, or
+  one on the wishlist) says "Size Sold Out", "Colour Sold Out" or, where
+  the same size and colour was entered twice and the other is on the
+  shelf, "Another In Stock"; "Sold Out" only when every variation is.
+- **The same size and colour entered twice** (two consignors' identical
+  belts): a link to the sold one opens the other (`inStockSibling`), and
+  choosing that size and colour opens the one on the shelf (`pickSibling`).
+- **The cart and the payment's summary say which one**: the colour and
+  size under the name ("Red, size M"), in what a screen reader says of the
+  cart's buttons, and on the summary's lines ("Kitenge Wrap Dress (Black,
+  size S) × 1"). `.cart-var` in `assets/styles.css`.
+- Tests: `variant-sold-out.test.cjs` (18 checks) and
+  `variant-sold-out.browser.cjs` (32), new. `payments-77.test.cjs` changed:
+  its hold is now tried with a Live-mode payment, and three checks were
+  added (45 to 48). No SQL; nothing to set in Netlify.
+
 ## Build 100 · 1.70.0 · App 2, the app's feel; a new version without a word; the strip in the shop's own words
 
 - **A new upload, without a word** (`sw.js`, `assets/shop-app.js`). Build

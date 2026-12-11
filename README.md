@@ -291,7 +291,7 @@ node tests/backup.browser.cjs            a settings backup never holds the email
 node tests/payments-74.test.cjs          payments as builds 74 to 78 of the other line left them: the price moving,
                                          stopping part-way, the webhook signed the newer way, the check-up (build 80)
 node tests/payments-77.test.cjs          only the exact amount is paid; needs attention; the status page's pace;
-                                         a piece paid for online held (build 80)
+                                         a piece paid for online held (build 80), in Live mode only (build 101)
 node tests/order-progress.test.cjs       an order's emails and its marking delivered, every fifteen minutes (build 80)
 node tests/receipt-pdf.test.cjs          the receipt a customer downloads, as the till printed it (build 80)
 node tests/sql-hidden.test.cjs           every SQL file has its own rule in netlify.toml (build 80)
@@ -419,6 +419,22 @@ node tests/callers.test.cjs              CALLERS.md: every function listed once,
                                          key called without one, each refusing (build 98)
 node tests/status-file.test.cjs          supabase-status.sql read as a file: one statement that only reads,
                                          every SQL file listed, each marker in its own file (build 98)
+node tests/customer-app.test.cjs         the customer app's worker, run as a browser runs it: what it keeps and
+                                         never keeps, nothing with Settings > Shop app off, never the admin
+                                         (build 99); /orders never kept (build 100)
+node tests/customer-app.browser.cjs      the customer app in a real browser: the home-screen details, the offer
+                                         to install, the installed app, offline, the switch turned off, the way
+                                         back (build 99); a new upload taken quietly (build 100)
+node tests/live-check-apps.test.cjs      tools/live-check.cjs reads the two apps, on a stand-in site (build 99)
+node tests/app-feel.test.cjs             the app's tabs, the filter sheet, the place kept, the strip's words, a
+                                         new version without a word and the order timeline, read from the
+                                         files (build 100)
+node tests/app-feel.browser.cjs          the same in Chromium at a phone's sizes, for a guest, a customer and
+                                         a shop without accounts (build 100)
+node tests/variant-sold-out.test.cjs     a payment made in Test mode holds nothing, a Live one only its own
+                                         size and colour; the checkout names the size and colour (build 101)
+node tests/variant-sold-out.browser.cjs  one size or colour sold is not the piece sold: the product page, the
+                                         quick view, the cards, the cart and paying, in Chromium (build 101)
 bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Supabase: the 28 files, the
                                          hardening twice, the files made after it (build 80) twice each and the
                                          hardening again, the older files refusing, then tests/hardening.sql,
