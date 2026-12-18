@@ -173,6 +173,24 @@ const ITEM_KEYS = ['sku', 'name', 'price', 'qty'];
 const PAYMENT_KEYS = ['tx_ref', 'mode', 'status', 'amount', 'currency', 'channel', 'created_at', 'updated_at'];
 const REQUEST_KEYS = ['ref', 'order_ref', 'kind', 'reason', 'detail', 'wants', 'items', 'status', 'answer',
   'created_at', 'decided_at', 'done_at'];
+/* BUILD 103 · an order's tracking history (supabase-tracking.sql): each step
+   as the customer sees it on the order. Who in the team wrote it, and the
+   courier's own reference for it, are the team's. */
+const TRACK_SELECT = 'id,order_id,shipment,kind,happened_at,recorded_at,note,courier,tracking,tracking_url,corrects,source';
+function trackingOf(list) {
+  const byId = {};
+  for (const t of list) byId[String(t.id)] = t;
+  const corrected = new Set(list.filter((t) => t.corrects).map((t) => String(t.corrects)));
+  return list.map((t) => {
+    const out = { at: t.happened_at, recorded_at: t.recorded_at, parcel: Number(t.shipment) || 1, step: t.kind };
+    for (const k of ['note', 'courier', 'tracking', 'tracking_url']) if (t[k]) out[k] = t[k];
+    out.from = t.source === 'courier' ? 'the courier' : 'the shop';
+    const was = t.corrects && byId[String(t.corrects)];
+    if (was) out.corrects = { at: was.happened_at, step: was.kind };
+    if (corrected.has(String(t.id))) out.corrected = true;
+    return out;
+  });
+}
 
 async function data(who) {
   const id = enc(who.id);
@@ -203,10 +221,13 @@ async function data(who) {
   const orderIds = orders.map((o) => String(o.id));
   const refByOrder = {};
   for (const o of orders) refByOrder[String(o.id)] = o.ref;
-  const [payments, refundList, messages] = await Promise.all([
+  const [payments, refundList, messages, steps] = await Promise.all([
     orderIds.length ? rows('payments?order_id=in.(' + orderIds.map(enc).join(',') + ')&select=*&order=created_at.asc') : [],
     refundsOf(orderIds),
     convs.length ? rows('chat_messages?conversation_id=in.(' + convs.map((c) => enc(c.id)).join(',') + ')&select=conversation_id,sender,body,created_at&order=created_at.asc&limit=5000') : [],
+    /* BUILD 103 · their orders' tracking steps; nothing before that file. */
+    orderIds.length ? rows('order_tracking?order_id=in.(' + orderIds.map(enc).join(',') + ')&select=' + TRACK_SELECT +
+                           '&order=happened_at.asc,recorded_at.asc&limit=5000') : [],
   ]);
 
   return P.json(200, {
@@ -219,9 +240,12 @@ async function data(who) {
     },
     details: profile[0] || null,
     addresses,
-    orders: orders.map((o) => Object.assign(pick(o, ORDER_KEYS), {
-      items: (o.order_items || []).map((it) => pick(it, ITEM_KEYS)),
-    })),
+    orders: orders.map((o) => {
+      const own = steps.filter((t) => String(t.order_id) === String(o.id));
+      return Object.assign(pick(o, ORDER_KEYS), {
+        items: (o.order_items || []).map((it) => pick(it, ITEM_KEYS)),
+      }, own.length ? { tracking: trackingOf(own) } : {});
+    }),
     payments: payments.map((p) => Object.assign({ order_ref: refByOrder[String(p.order_id)] || null }, pick(p, PAYMENT_KEYS))),
     refunds: refundList,
     requests: requests.map((r) => pick(r, REQUEST_KEYS)),
@@ -283,4 +307,4 @@ exports.handler = async function (event) {
   }
 };
 
-module.exports._internals = { whoIs, subscriberRow, stateOf, REFUND_KEYS, ORDER_KEYS, PAYMENT_KEYS, SAY };
+module.exports._internals = { whoIs, subscriberRow, stateOf, REFUND_KEYS, ORDER_KEYS, PAYMENT_KEYS, SAY, trackingOf };

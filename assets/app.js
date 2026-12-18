@@ -3492,10 +3492,33 @@
         return r.json().then(function (j) { return j && typeof j === 'object' ? j : { ok: false, why: 'offline' }; });
       }).catch(function () { return { ok: false, why: 'offline' }; });
     }
+    /* BUILD 103 · the order's tracking history (supabase-tracking.sql:
+       order_tracking_link, the same number and key), read once as the link
+       opens. Before that file, or when it cannot be read, nothing changes:
+       the shop's updates show as before. */
+    var hist = null;
+    function history() {
+      if (!WEB || !q.t) return Promise.resolve(null);
+      return fetch(WEB.SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/rpc/order_tracking_link', {
+        method: 'POST',
+        headers: { apikey: WEB.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + WEB.SUPABASE_ANON_KEY,
+                   'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_ref: ref, p_token: q.t })
+      }).then(function (r) {
+        if (!r.ok) return null;
+        return r.json().then(function (j) {
+          return j && j.ok && Array.isArray(j.events) && j.events.length ? j.events : null;
+        });
+      }).catch(function () { return null; });
+    }
     function draw(r, said) {
       var lead = $('#olLead'), host = $('#olBody');
       if (!lead || !host) return;
       host.innerHTML = '';
+      if (r && r.progress && hist) {
+        r.progress.ship = Object.assign({ courier: null, tracking: null, url: null, updates: [] },
+                                        r.progress.ship || {}, { history: hist });
+      }
       if (!r || !r.order || !r.progress) {
         lead.className = 'od-lead err';
         lead.textContent = r && r.why === 'offline'
@@ -3535,7 +3558,7 @@
         });
       }
     }
-    ask(null).then(function (r) { draw(r, ''); });
+    Promise.all([ask(null), history()]).then(function (got) { hist = got[1]; draw(got[0], ''); });
   }
 
   /* Every buy button comes through here. With nothing to ask for, it is

@@ -416,7 +416,9 @@ create temp table visitor_list as select unnest(array[
   -- build 89: the courier and tracking number, through the same door and key
   'vbp_pos_order_shipping',
   -- build 90: a gift list behind its own key, and the review rule
-  'gift_list_get', 'reviews_open_to_all']::text[]) as name;
+  'gift_list_get', 'reviews_open_to_all',
+  -- build 103: an order's tracking history, behind the order's private link and its key
+  'order_tracking_link']::text[]) as name;
 select hchk(count(*) = 0, 'visitors: every function they can call is on the list' ||
             coalesce(' — not on it: ' || string_agg(distinct p.proname, ', '), ''))
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

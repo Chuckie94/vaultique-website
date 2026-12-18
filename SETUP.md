@@ -75,8 +75,20 @@ You will do five short steps. It takes about 10 minutes.
 >  and one more (build 97):
 > 44 supabase-agreement.sql        the checkout agreement on each order, and
 >                                  the welcome email's record
+>  and one more (build 103):
+> 45 supabase-tracking.sql         an order's tracking history: each step,
+>                                  kept as written, corrections beside it
 >                                  then supabase-hardening.sql once more
 > ```
+>
+> **Build 103, on a shop already running:** upload, then run
+> `supabase-tracking.sql` once (45 in the list above), pasted from the chat.
+> The hardening is not run again, and nothing is set in Netlify. Until it
+> is run, Admin › Orders and the customer's pages work exactly as in build
+> 102. Once it is run, each delivery order in Admin › Orders has its
+> tracking history and **Add a tracking step**; the courier details and
+> short updates already given are kept in it, marked as kept before the
+> history began. Then try it (START-HERE.txt, step Z8).
 >
 > **Build 98, on a shop already running:** upload. There is no SQL file to
 > run, and nothing is set in Netlify. New in this build:

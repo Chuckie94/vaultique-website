@@ -1683,11 +1683,16 @@
            (ordEnd ? '' : ' so far');
   }
 
+  /* BUILD 103 · the filter changed while a read was still on its way: that
+     read's answer is put aside and the list read again for the new choice
+     (until now the change was lost, and the list kept the old filter's). */
+  var ordAgain = false;
   function drawOrders(more) {
     var host = $('ordList');
     var want = $('ordFilter').value;
+    if (ordBusy) { if (!more) ordAgain = true; return; }
+    if (more && ordEnd) return;
     if (!more) { ordRows = []; ordEnd = false; host.innerHTML = '<p class="count">Loading…</p>'; }
-    if (ordBusy || (more && ordEnd)) return;
     ordBusy = true;
     $('ordMore').disabled = true;
 
@@ -1701,6 +1706,7 @@
     q.then(function (r) {
       ordBusy = false;
       $('ordMore').disabled = false;
+      if (ordAgain) { ordAgain = false; drawOrders(false); return; }
       if (r.error) { host.innerHTML = '<p class="count">Error: ' + escapeHtml(r.error.message) + '</p>'; return; }
       var batch = r.data || [];
       if (batch.length < ORD_PAGE) ordEnd = true;
@@ -1716,10 +1722,12 @@
       var cards = {};
       batch.forEach(function (o) { var c = orderRow(o); cards[o.id] = c; host.appendChild(c); });
       requestsFor(batch, cards);     // build 87
+      trackingFor(batch, cards);     // build 103
       $('ordMoreRow').classList[ordEnd ? 'add' : 'remove']('hide');
     }, function (e) {
       ordBusy = false;
       $('ordMore').disabled = false;
+      if (ordAgain) { ordAgain = false; drawOrders(false); return; }
       host.innerHTML = '<p class="count">Error: ' + escapeHtml((e && e.message) || String(e)) + '</p>';
     });
   }
@@ -1929,8 +1937,10 @@
     if (o.status === 'dispatched' && o.dispatched_at) {
       return 'On its way since ' + shortAt(o.dispatched_at) + (o.ship_note ? ' (' + o.ship_note + ')' : '') +
         (o.ship_courier || o.ship_tracking ? ' \u00b7 ' + [o.ship_courier, o.ship_tracking].filter(Boolean).join(', tracking ') : '') +
-        (o.auto_deliver_at ? ' \u00b7 marked delivered automatically on ' + shortAt(o.auto_deliver_at) +
-                             ' unless the customer confirms first' : '') +
+        (o.tracking_hold_at ? ' \u00b7 held since ' + shortAt(o.tracking_hold_at) +       // build 103
+                              ': not marked delivered automatically until a later tracking step'
+          : o.auto_deliver_at ? ' \u00b7 marked delivered automatically on ' + shortAt(o.auto_deliver_at) +
+                                ' unless the customer confirms first' : '') +
         (Number(o.extend_used) ? ' \u00b7 more time asked ' + o.extend_used + ' of ' +
                                  (o.extend_max == null ? 2 : o.extend_max) : '');
     }
@@ -1967,8 +1977,11 @@
       var line = document.createElement('div');
       line.className = 'hint ord-ship-line';
       var bits = [o.ship_courier, o.ship_tracking ? 'tracking ' + o.ship_tracking : ''].filter(Boolean);
+      /* Build 103: a link only to a plain https page, as the customer's
+         pages and the database allow (until now any address was linked). */
       line.innerHTML = '<b>Courier and tracking:</b> ' + escapeHtml(bits.join(', ') || 'not recorded yet') +
-        (o.ship_tracking_url ? ' \u00b7 <a href="' + escapeHtml(o.ship_tracking_url) + '" target="_blank" rel="noopener noreferrer">tracking page</a>' : '');
+        (/^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?(\/[^\s<>"'`\\]*)?$/.test(String(o.ship_tracking_url || ''))
+          ? ' \u00b7 <a href="' + escapeHtml(o.ship_tracking_url) + '" target="_blank" rel="noopener noreferrer">tracking page</a>' : '');
       box.appendChild(line);
       var ups = Array.isArray(o.ship_updates) ? o.ship_updates.slice(-3).reverse() : [];
       ups.forEach(function (u) {
@@ -2081,6 +2094,455 @@
     }
     paint();
     return box;
+  }
+
+  /* ---------------------------------------------------------------------
+     BUILD 103 · AN ORDER'S TRACKING HISTORY (supabase-tracking.sql).
+     Once that file has been run (each order then has tracking_hold_at),
+     the courier box above becomes the order's tracking: every step the
+     till, the shop's staff and, later, a courier recorded, newest first,
+     each with who recorded it; a step added here (the courier and the
+     tracking number; handed to the courier, at the courier's hub, out for
+     delivery; could not deliver, a problem, delivered; an update for the
+     customer), for the order's parcel or another; and a correction to any
+     step, which is a step of its own: nothing written is ever changed.
+     The database decides (order_tracking_admin): who may, which step fits
+     the order as it is, and what it does to the order. Handed to the
+     courier, on an order the till has rung up, sends it On its way as the
+     till's Dispatched does; Delivered, once every parcel's newest step is
+     Delivered, marks it delivered by the shop; could not deliver, or a
+     problem, holds it (no reminder, and not marked delivered by itself)
+     until a later step moves that parcel on. Before the file, the courier
+     box is exactly as it was (shipFor, above). */
+  var TRACK_KINDS = [
+    ['courier', 'Courier and tracking number'],
+    ['dispatched', 'Handed to the courier'],
+    ['at_hub', 'At the courier\'s hub'],
+    ['out_for_delivery', 'Out for delivery'],
+    ['attempt_failed', 'The courier could not deliver it this time'],
+    ['problem', 'A problem with the delivery'],
+    ['delivered', 'Delivered'],
+    ['update', 'An update for the customer']
+  ];
+  /* The words of a step as the customer reads them: the same as the
+     database writes on the order (tracking_line) and the customer's pages
+     show (assets/progress.js, stepText). tests/tracking.test.cjs keeps the
+     three the same. */
+  var TRACK_WORDS = {
+    dispatched: 'Handed to the courier',
+    at_hub: 'At the courier\'s hub',
+    out_for_delivery: 'Out for delivery',
+    attempt_failed: 'The courier could not deliver it this time',
+    problem: 'A problem with the delivery',
+    delivered: 'Delivered by the courier'
+  };
+  function trackText(e) {
+    e = e || {};
+    var n = Math.floor(Number(e.shipment)) || 1, note = e.note ? String(e.note) : '';
+    var pre = n > 1 ? 'Parcel ' + n + ': ' : '';
+    if (e.kind === 'correction') return pre + 'Correction: ' + note;
+    if (e.kind === 'update') return pre + note;
+    var base = e.kind === 'courier'
+      ? ([e.courier, e.tracking].filter(Boolean).join(' \u00b7 ') || 'Tracking details')
+      : (TRACK_WORDS[e.kind] || '');
+    return pre + base + (note ? ': ' + note : '');
+  }
+  var TRACK_FROM = { platform: 'from the till', courier: 'from the courier', website: 'by the website',
+                     earlier: 'kept from before the history began' };
+  var TRACK_WHY = {
+    not_allowed: 'Your role may not record deliveries: it needs the Orders permission.',
+    unreadable: 'That could not be read. Reload the page and try again.',
+    not_found: 'This order could not be found. Reload the page.',
+    not_delivery: 'This order is collected at the shop, so it has no courier steps.',
+    cancelled: 'This order has been cancelled.',
+    handed_over: 'This order was handed over at the shop, so it has no courier steps.',
+    not_confirmed: 'Confirm the order first.',
+    no_entry: 'The step to correct could not be found. Reload the page.',
+    not_correctable: 'A correction cannot itself be corrected: correct the step it was about once more.',
+    bad_shipment: 'Parcels are numbered in turn: choose one of the parcels offered.',
+    not_on_its_way: 'The order is not On its way yet: record Handed to the courier for parcel 1 first.',
+    too_long: 'One of the boxes is too long.',
+    note_needed: 'This step needs a few words: say what happened.',
+    later_than_now: 'The time cannot be later than now.',
+    before_the_order: 'That time is before the order was placed.',
+    not_rung_up: 'Ring the order up at the till first: an order goes On its way once it has been rung up.',
+    bad_tracking: 'The tracking number can have letters, numbers, spaces and - / . # only.',
+    bad_link: 'The tracking page must be the courier\'s own web address, starting https://',
+    nothing: 'Give the courier, the tracking number or the tracking page.'
+  };
+  var TRACK_LINK = /^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?(\/[^\s<>"'`\\]*)?$/;
+  /* A key of the page's own for each step it sends: pressed twice, or sent
+     again after a lost answer, the database keeps it once. */
+  function trackKey() {
+    var a = new Uint8Array(12), c = window.crypto || window.msCrypto;
+    if (c && c.getRandomValues) c.getRandomValues(a);
+    else for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+    return 'adm-' + Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('') +
+      '-' + Date.now().toString(36);
+  }
+  /* What a step will do to the order, said before it is saved. */
+  function trackHint(o, kind, parcel) {
+    var s = o.status || 'pending', moving = ['dispatched', 'at_hub', 'out_for_delivery', 'attempt_failed', 'problem', 'delivered'];
+    var notYet = 'The order is not On its way yet: record Handed to the courier for parcel 1 first.';
+    if (parcel > 1 && s === 'confirmed') return 'A second parcel can be recorded once the order is On its way.';
+    if (kind === 'courier') {
+      return parcel > 1 ? 'Shown to the customer with parcel ' + parcel + '\'s other steps.'
+        : 'Kept on the order as its courier and tracking number. The customer sees them on their order and, once it is on its way, is emailed them.';
+    }
+    if (kind === 'update') return 'Shown to the customer on their order, as written.';
+    if (kind === 'dispatched' && parcel === 1 && s === 'confirmed') {
+      return o.pos_sale_id
+        ? 'This also sends the order On its way, as the till\'s Dispatched does: the customer is emailed, and it is marked delivered automatically 7 days from now unless they confirm first (they may ask for 3 more days, twice).'
+        : 'The till has not rung this order up yet. Ring it up first, then record this.';
+    }
+    if (moving.indexOf(kind) > -1 && s === 'confirmed') return notYet;
+    if (kind === 'attempt_failed' || kind === 'problem') {
+      return 'This holds the order: no reminder goes, and it is not marked delivered automatically, until a later step for this parcel (at the hub, out for delivery, delivered) or a correction of this one. When the hold lifts, the customer has at least 3 more days.';
+    }
+    if (kind === 'delivered') {
+      if (s === 'delivered') return 'The order is already marked delivered: this is kept as a step of its history.';
+      return o.pos_sale_id
+        ? 'Once every parcel\'s newest step is Delivered, the order is marked delivered by the shop, and the customer is emailed.'
+        : 'This order was never rung up at the till, so its status stays as it is: change it below once it has been delivered.';
+    }
+    return s === 'confirmed' ? notYet : 'Shown to the customer on their order. If the order is held for this parcel, this lifts the hold.';
+  }
+  /* The order read again after a step, and its card drawn afresh in place,
+     with the words of what happened. */
+  var TRACK_SAID = {};
+  function refreshOrder(o, card, said) {
+    TRACK_SAID[o.id] = said || '';
+    Promise.resolve(sb.from('orders').select('*, order_items(sku, name, price, qty)').eq('id', o.id))
+      .then(function (r) {
+        var row = r && !r.error ? (r.data || []).filter(function (x) { return x && x.id === o.id; })[0] : null;
+        if (!row || !card || !card.parentNode) return;
+        for (var i = 0; i < ordRows.length; i++) if (ordRows[i] && ordRows[i].id === row.id) ordRows[i] = row;
+        var fresh = orderRow(row), cards = {};
+        cards[row.id] = fresh;
+        card.parentNode.replaceChild(fresh, card);
+        requestsFor([row], cards);
+        trackingFor([row], cards);
+      }, function () {});
+  }
+  function trackFor(o) {
+    if (o.fulfilment === 'collection' || ['confirmed', 'dispatched', 'delivered'].indexOf(o.status || '') < 0) return null;
+    var box = document.createElement('div');
+    box.className = 'ord-ship ord-track';
+    box.style.marginTop = '8px';
+    var events = null, failed = false, showAll = false, said = '';
+    function parcels() {
+      var m = 1;
+      (events || []).forEach(function (e) { var n = Number(e.shipment) || 1; if (n > m) m = n; });
+      return m;
+    }
+    function paint() {
+      box.innerHTML = '';
+      var line = document.createElement('div');
+      line.className = 'hint ord-ship-line';
+      var bits = [o.ship_courier, o.ship_tracking ? 'tracking ' + o.ship_tracking : ''].filter(Boolean);
+      line.innerHTML = '<b>Courier and tracking:</b> ' + escapeHtml(bits.join(', ') || 'not recorded yet') +
+        (TRACK_LINK.test(String(o.ship_tracking_url || ''))
+          ? ' \u00b7 <a href="' + escapeHtml(o.ship_tracking_url) + '" target="_blank" rel="noopener noreferrer">tracking page</a>' : '');
+      box.appendChild(line);
+      if (o.tracking_hold_at) {
+        var hold = document.createElement('div');
+        hold.className = 'ord-trk-hold';
+        hold.textContent = 'Held since ' + shortAt(o.tracking_hold_at) + ': the newest step says the courier could not deliver it, ' +
+          'or there is a problem. No reminder goes, and it is not marked delivered automatically, until a later step.';
+        box.appendChild(hold);
+      }
+      var stat = document.createElement('span');
+      stat.className = 'stat';
+      var hist = document.createElement('div');
+      hist.className = 'ord-trk-hist';
+      var quiet = document.createElement('div');
+      quiet.className = 'hint';
+      if (failed) quiet.textContent = 'The tracking history could not be read just now.';
+      else if (!events) quiet.textContent = 'Reading the tracking history\u2026';
+      else if (!events.length) quiet.textContent = 'No tracking steps recorded yet.';
+      if (quiet.textContent) hist.appendChild(quiet);
+      else {
+        var fixed = {};
+        events.forEach(function (e) { if (e.kind === 'correction' && e.corrects) fixed[e.corrects] = true; });
+        var newest = events.slice().reverse();
+        var shown = showAll ? newest : newest.slice(0, 6);
+        var ul = document.createElement('ul');
+        ul.className = 'ord-trk-list';
+        ul.setAttribute('aria-label', 'Tracking steps, newest first');
+        shown.forEach(function (e) {
+          var li = document.createElement('li');
+          if (fixed[e.id]) li.className = 'is-corrected';
+          else if (e.kind === 'correction') li.className = 'is-correction';
+          var at = document.createElement('span');
+          at.className = 'ord-trk-at';
+          at.textContent = shortAt(e.happened_at);
+          var tx = document.createElement('span');
+          tx.className = 'ord-trk-txt';
+          tx.textContent = trackText(e) + (fixed[e.id] ? ' (corrected)' : '');
+          var by = document.createElement('span');
+          by.className = 'ord-trk-by';
+          by.textContent = e.source === 'staff' ? 'by ' + (e.staff_name || 'a member of staff') : (TRACK_FROM[e.source] || '');
+          li.appendChild(at); li.appendChild(tx); li.appendChild(by);
+          if (e.kind === 'courier' && TRACK_LINK.test(String(e.tracking_url || ''))) {
+            var a = document.createElement('a');
+            a.className = 'ord-trk-link';
+            a.href = e.tracking_url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            a.textContent = 'tracking page';
+            li.appendChild(a);
+          }
+          if (e.kind !== 'correction') {
+            var fx = document.createElement('button');
+            fx.type = 'button';
+            fx.className = 'btn btn-out btn-sm ord-trk-fix';
+            fx.textContent = 'Correct';
+            fx.setAttribute('aria-label', 'Correct the step: ' + trackText(e));
+            fx.addEventListener('click', function () { correctForm(e, stat); });
+            li.appendChild(fx);
+          }
+          ul.appendChild(li);
+        });
+        hist.appendChild(ul);
+        if (newest.length > shown.length) {
+          var more = document.createElement('button');
+          more.type = 'button';
+          more.className = 'btn btn-out btn-sm ord-trk-all';
+          more.textContent = 'Show all ' + newest.length + ' steps';
+          more.addEventListener('click', function () { showAll = true; paint(); });
+          hist.appendChild(more);
+        }
+      }
+      box.appendChild(hist);
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.style.marginTop = '6px';
+      var add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'btn btn-out btn-sm ord-trk-add';
+      add.textContent = 'Add a tracking step';
+      add.disabled = !events && !failed;
+      add.addEventListener('click', function () { addForm(stat); });
+      row.appendChild(add);
+      row.appendChild(stat);
+      if (said) { stat.textContent = said; stat.className = 'stat ok'; }
+      box.appendChild(row);
+    }
+    function field(f, label, el, cls) {
+      var l = document.createElement('label');
+      l.className = 'hint ord-trk-field' + (cls ? ' ' + cls : '');
+      var w = document.createElement('span');
+      w.textContent = label;
+      l.appendChild(w);
+      el.style.width = '100%';
+      l.appendChild(el);
+      f.appendChild(l);
+      return w;
+    }
+    function textIn(cls, max, value, placeholder) {
+      var i = document.createElement('input');
+      i.type = 'text';
+      i.className = cls;
+      i.maxLength = max;
+      i.value = value || '';
+      i.placeholder = placeholder || '';
+      return i;
+    }
+    function buttons(f, label, cls) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.style.marginTop = '8px';
+      var save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'btn btn-gold btn-sm ' + cls;
+      save.textContent = label;
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'btn btn-out btn-sm ord-trk-cancel';
+      cancel.textContent = 'Cancel';
+      cancel.addEventListener('click', function () { paint(); });
+      row.appendChild(save); row.appendChild(cancel);
+      f.appendChild(row);
+      return save;
+    }
+    function send(args, stat, save) {
+      save.disabled = true;
+      stat.textContent = 'Saving\u2026'; stat.className = 'stat busy';
+      Promise.resolve(sb.rpc('order_tracking_admin', args)).then(function (r) {
+        var dd = r && !r.error ? r.data : null;
+        if (!dd || !dd.ok) {
+          save.disabled = false;
+          stat.textContent = 'Not saved'; stat.className = 'stat err';
+          tell(TRACK_WHY[dd && dd.why] || (r && r.error && r.error.message) || 'That could not be saved just now.',
+               { title: 'Not saved' });
+          return;
+        }
+        var ev = dd.event || null;
+        var a = AUDIT();
+        if (a && ev && !dd.again) {
+          a.record({ action: 'added', module: 'Orders', record: o.ref || 'an order',
+                     changes: [{ field: 'tracking step', from: '', to: trackText(ev) }] });
+        }
+        var words = dd.again ? 'Already recorded \u2713'
+          : dd.moved === 'dispatched' ? 'Saved \u2713 On its way: the customer is emailed within 15 minutes.'
+          : dd.moved === 'delivered' ? 'Saved \u2713 Marked delivered by the shop.'
+          : dd.stays === 'other_parcels' ? 'Saved \u2713 It stays On its way until every parcel\'s newest step is Delivered.'
+          : dd.stays === 'not_rung_up' ? 'Saved \u2713 Never rung up at the till, so its status is as it was.'
+          : 'Saved \u2713';
+        var card = box.closest ? box.closest('.card') : null;
+        if (card) refreshOrder(o, card, words);
+        else { said = words; paint(); }
+      }, function (e) {
+        save.disabled = false;
+        stat.textContent = 'Not saved'; stat.className = 'stat err';
+        tell((e && e.message) || 'That could not be saved just now.', { title: 'Not saved' });
+      });
+    }
+    function addForm(stat) {
+      var open = box.querySelector('.ord-trk-form');
+      if (open) { var first = open.querySelector('select'); if (first) first.focus(); return; }
+      var key = trackKey(), max = parcels();
+      var f = document.createElement('div');
+      f.className = 'ord-ship-form ord-trk-form';
+      var kind = document.createElement('select');
+      kind.className = 'ord-trk-kind';
+      TRACK_KINDS.forEach(function (k) {
+        var op = document.createElement('option');
+        op.value = k[0]; op.textContent = k[1];
+        kind.appendChild(op);
+      });
+      kind.value = o.status === 'confirmed' ? 'dispatched' : 'at_hub';
+      field(f, 'Step', kind);
+      var parcel = document.createElement('select');
+      parcel.className = 'ord-trk-parcel';
+      for (var n = 1; n <= Math.min(9, max + 1); n++) {
+        var op = document.createElement('option');
+        op.value = String(n);
+        op.textContent = n <= max ? 'Parcel ' + n : 'A new parcel (parcel ' + n + ')';
+        parcel.appendChild(op);
+      }
+      field(f, 'Parcel', parcel);
+      var when = document.createElement('input');
+      when.type = 'datetime-local';
+      when.className = 'ord-trk-when';
+      field(f, 'When (leave empty for now)', when);
+      var cb = document.createElement('div');
+      cb.className = 'ord-trk-courier';
+      var cIn = textIn('ord-trk-c', 60, '', 'Yango, Zampost, the shop\'s own driver');
+      var tIn = textIn('ord-trk-t', 60, '', 'As the courier gives it');
+      var uIn = textIn('ord-trk-u', 300, '', 'https://\u2026');
+      uIn.inputMode = 'url'; uIn.autocapitalize = 'off'; uIn.spellcheck = false;
+      field(cb, 'Courier', cIn);
+      field(cb, 'Tracking number', tIn);
+      field(cb, 'Tracking page (optional)', uIn);
+      f.appendChild(cb);
+      var note = textIn('ord-trk-note', 200, '', '');
+      var noteWord = field(f, 'A note for the customer (optional)', note);
+      var says = document.createElement('p');
+      says.className = 'hint ord-trk-says';
+      f.appendChild(says);
+      /* The courier boxes start from what the parcel has now. */
+      function fill() {
+        var n = Number(parcel.value) || 1, c = { courier: '', tracking: '', url: '' };
+        if (n === 1) c = { courier: o.ship_courier, tracking: o.ship_tracking, url: o.ship_tracking_url };
+        else {
+          var fixed = {};
+          (events || []).forEach(function (e) { if (e.kind === 'correction' && e.corrects) fixed[e.corrects] = true; });
+          (events || []).forEach(function (e) {
+            if (e.kind === 'courier' && (Number(e.shipment) || 1) === n && !fixed[e.id]) {
+              c = { courier: e.courier, tracking: e.tracking, url: e.tracking_url };
+            }
+          });
+        }
+        cIn.value = c.courier || ''; tIn.value = c.tracking || ''; uIn.value = c.url || '';
+      }
+      function sync() {
+        var k = kind.value, n = Number(parcel.value) || 1;
+        cb.hidden = k !== 'courier';
+        noteWord.textContent = k === 'update' ? 'The update for the customer'
+          : k === 'problem' ? 'What the problem is'
+          : 'A note for the customer (optional)';
+        note.placeholder = k === 'update' ? 'Left Lusaka this morning'
+          : k === 'problem' ? 'The parcel was damaged on the way' : '';
+        says.textContent = trackHint(o, k, n);
+      }
+      kind.addEventListener('change', sync);
+      parcel.addEventListener('change', function () { fill(); sync(); });
+      fill(); sync();
+      var save = buttons(f, 'Save', 'ord-trk-save');
+      box.appendChild(f);
+      kind.focus();
+      save.addEventListener('click', function () {
+        var k = kind.value, at = null;
+        if (when.value) {
+          var t = new Date(when.value);
+          if (isNaN(t.getTime())) { tell('That time could not be read.', { title: 'Not saved' }); return; }
+          at = t.toISOString();
+        }
+        var url = uIn.value.trim();
+        if (k === 'courier' && url && !TRACK_LINK.test(url)) { tell(TRACK_WHY.bad_link, { title: 'Not saved' }); return; }
+        if ((k === 'update' || k === 'problem') && !note.value.trim()) { tell(TRACK_WHY.note_needed, { title: 'Not saved' }); return; }
+        send({ p_id: o.id, p_kind: k, p_note: note.value.trim() || null, p_at: at, p_shipment: Number(parcel.value) || 1,
+               p_courier: k === 'courier' ? cIn.value.trim() || null : null,
+               p_tracking: k === 'courier' ? tIn.value.trim() || null : null,
+               p_url: k === 'courier' ? url || null : null, p_corrects: null, p_key: key }, stat, save);
+      });
+    }
+    function correctForm(e, stat) {
+      var open = box.querySelector('.ord-trk-form');
+      if (open) open.parentNode.removeChild(open);
+      var key = trackKey();
+      var f = document.createElement('div');
+      f.className = 'ord-ship-form ord-trk-form ord-trk-correct';
+      var what = document.createElement('p');
+      what.className = 'hint';
+      what.textContent = 'Correcting: ' + shortAt(e.happened_at) + ' \u00b7 ' + trackText(e) +
+        '. The step stays in the history, marked corrected, and the customer sees the correction under it.';
+      f.appendChild(what);
+      var note = textIn('ord-trk-note', 200, '', 'Not out for delivery yet: the van broke down');
+      field(f, 'What was wrong, and what is right', note);
+      var save = buttons(f, 'Save the correction', 'ord-trk-save');
+      box.appendChild(f);
+      note.focus();
+      save.addEventListener('click', function () {
+        if (!note.value.trim()) { tell(TRACK_WHY.note_needed, { title: 'Not saved' }); return; }
+        send({ p_id: o.id, p_kind: 'correction', p_note: note.value.trim(), p_at: null,
+               p_shipment: Number(e.shipment) || 1, p_courier: null, p_tracking: null, p_url: null,
+               p_corrects: e.id, p_key: key }, stat, save);
+      });
+    }
+    box.vbpFill = function (list) {
+      if (list === null) failed = true;
+      else events = list;
+      said = TRACK_SAID[o.id] || '';
+      delete TRACK_SAID[o.id];
+      paint();
+    };
+    paint();
+    return box;
+  }
+  /* The history of every order in a page of the list, read at once (staff
+     with the Orders permission read it; supabase-tracking.sql), oldest
+     first; each order's box then draws its own. */
+  function trackingFor(batch, cards) {
+    var ids = [];
+    batch.forEach(function (o) {
+      var card = cards[o.id], box = card && card.querySelector('.ord-track');
+      if (box && box.vbpFill) ids.push(o.id);
+    });
+    if (!ids.length) return;
+    function fillAll(rows) {
+      ids.forEach(function (id) {
+        var box = cards[id] && cards[id].querySelector('.ord-track');
+        if (!box || !box.vbpFill) return;
+        box.vbpFill(rows === null ? null : rows.filter(function (e) { return e.order_id === id; }));
+      });
+    }
+    Promise.resolve(sb.from('order_tracking')
+      .select('id, order_id, shipment, kind, happened_at, recorded_at, note, courier, tracking, tracking_url, corrects, source, staff_name')
+      .in('order_id', ids)
+      .order('happened_at', { ascending: true })
+      .order('recorded_at', { ascending: true })
+      .limit(2000))
+      .then(function (r) { fillAll(r && !r.error ? (r.data || []) : null); }, function () { fillAll(null); });
   }
 
   /* BUILD 76 · what the till has done with an order, in a sentence. */
@@ -2338,8 +2800,9 @@
       line.textContent = pair[1];
       d.appendChild(line);
     });
-    /* BUILD 89 · the courier and the tracking number (supabase-delivery.sql). */
-    var shipBox = shipFor(o);
+    /* BUILD 89 · the courier and the tracking number (supabase-delivery.sql).
+       BUILD 103 · the order's tracking, once supabase-tracking.sql is there. */
+    var shipBox = ('tracking_hold_at' in o) ? trackFor(o) : shipFor(o);
     if (shipBox) d.appendChild(shipBox);
     /* BUILD 87 · the customer's requests on it, filled in by requestsFor. */
     var reqHost = document.createElement('div');

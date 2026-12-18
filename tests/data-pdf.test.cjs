@@ -317,6 +317,39 @@ is(texts.indexOf('Thank you ? ? ? Chanda ?') > -1, 'each emoji is one "?", howev
 is(/Emoji and letters these fonts cannot show are printed as "\?"\. The data file \(JSON\), on the same page of your account, has them as you wrote them\./.test(words(pages[0])),
    'and the first page says so, and that the data file has them as written');
 
+/* ======================================================================= */
+console.log('\nWebsite 103: an order\'s tracking steps');
+{
+  /* As the page has them: progress.js (the words) loaded before account.js. */
+  const src = (f) => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8');
+  const box = { document: { createElement: () => ({}) }, location: { search: '', hash: '' }, console };
+  box.window = box;
+  vm.createContext(box);
+  vm.runInContext(src('progress.js'), box, { filename: 'progress.js' });
+  vm.runInContext(src('account.js'), box, { filename: 'account.js' });
+  const B = box.VBP_ACCOUNT;
+  ['money', 'date', 'timezone', 'shopName', 'product'].forEach((k) => { B.hooks[k] = A.hooks[k]; });
+  const withSteps = full();
+  withSteps.orders[0].tracking = [
+    { at: '2026-11-15T12:10:00Z', recorded_at: '2026-11-15T12:11:00Z', parcel: 1, step: 'update', note: 'Picked up from the shop', from: 'the shop' },
+    { at: '2026-11-15T13:00:00Z', recorded_at: '2026-11-15T13:00:00Z', parcel: 1, step: 'out_for_delivery', from: 'the shop', corrected: true },
+    { at: '2026-11-15T13:30:00Z', recorded_at: '2026-11-15T13:30:00Z', parcel: 1, step: 'correction', note: 'Not out yet: the van broke down',
+      from: 'the shop', corrects: { at: '2026-11-15T13:00:00Z', step: 'out_for_delivery' } },
+    { at: '2026-11-16T09:00:00Z', recorded_at: '2026-11-16T09:05:00Z', parcel: 2, step: 'at_hub', note: 'Kabwe', from: 'the courier' },
+  ];
+  const tPdf = latin(B.dataPdf(withSteps, OPTS));
+  const tRows = rowsOf(pagesOf(tPdf));
+  const up = tRows['Delivery updates'] || '';
+  is(structure(tPdf).ok && /Picked up from the shop/.test(up) && /Out for delivery \(corrected\)/.test(up) &&
+     /Correction: Not out yet: the van broke down/.test(up) && /Parcel 2: At the courier's hub: Kabwe \(from the courier\)/.test(up),
+     'every step under Delivery updates, in the order page\'s words: a corrected step marked, its correction, a second parcel, the courier\'s own',
+     up);
+  is(up.indexOf('Picked up from the shop') === up.lastIndexOf('Picked up from the shop'),
+     'and the shop\'s updates, which carry the same lines, are not printed as well', up);
+  const plain = rowsOf(pagesOf(latin(B.dataPdf(full(), OPTS))))['Delivery updates'] || '';
+  is(/Picked up from the shop/.test(plain), 'an order without steps prints its updates, as before', plain);
+}
+
 console.log('\n' + (failures ? '  ✗ ' + failures + ' of ' + checks + ' checks FAILED'
                              : '  your personal data, on A4: all ' + checks + ' checks passed'));
 process.exit(failures ? 1 : 0);

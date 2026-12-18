@@ -659,6 +659,57 @@ select achk(pg_temp.err($q$select public.newsletter_leave('admin93@mail.test', '
 reset role;
 select set_config('request.jwt.claims', '', false);
 
+-- ================================================ 14. an order's tracking history (build 103)
+-- supabase-tracking.sql, with the real may() of the hardening. The owner
+-- adds a step to the order the till sent on its way; the customer may not;
+-- the till's courier write is copied in; the customer reads their own
+-- order's history and the other customer reads nothing; and nobody, the
+-- owner included, may change a step once it is written.
+reset role;
+select set_config('request.jwt.claims', '', false);
+set role anon;
+select pg_temp.as_anon();
+select achk(to_regclass('public.order_tracking') is null
+            or (public.vbp_pos_order_shipping(ak(), 'VB-AH801', 'Zampost', 'ZP-AH801', 'https://zampost.example/t/ZP-AH801', 'At the counter') ->> 'ok')::boolean,
+  'tracking: the till writes the courier through its door as before');
+reset role;
+select achk(to_regclass('public.order_tracking') is null
+            or exists (select 1 from public.order_tracking t join public.orders o on o.id = t.order_id
+                        where o.ref = 'VB-AH801' and t.kind = 'courier' and t.tracking = 'ZP-AH801' and t.source = 'platform'),
+  'tracking: and it is copied into the history, marked as the platform''s');
+set role authenticated;
+select pg_temp.as_sess('00000000-0000-0000-0000-0000000000a1', 'aal2', '93000000-0000-0000-0000-0000000000a0');
+select achk(to_regclass('public.order_tracking') is null
+            or (public.order_tracking_admin('aaaaaaaa-8080-0000-0000-000000000001', 'at_hub', 'Lusaka hub', null, 1,
+                                            null, null, null, null, 'ah103-hub-0001') ->> 'ok')::boolean,
+  'tracking: the owner adds a step in Admin > Orders');
+select achk(to_regclass('public.order_tracking') is null
+            or (public.order_tracking_admin('aaaaaaaa-8080-0000-0000-000000000001', 'at_hub', 'Lusaka hub', null, 1,
+                                            null, null, null, null, 'ah103-hub-0001') ->> 'again')::boolean,
+  'tracking: pressed twice, it is kept once');
+select achk(to_regclass('public.order_tracking') is null
+            or pg_temp.err($q$update public.order_tracking set note = 'changed' where note = 'Lusaka hub'$q$) like '%permission denied%',
+  'tracking: the owner may not change a step once written');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c3');
+select achk(to_regclass('public.order_tracking') is null
+            or public.order_tracking_admin('aaaaaaaa-8080-0000-0000-000000000001', 'delivered', null, null, 1,
+                                           null, null, null, null, 'ah103-cust-0001') ->> 'why' = 'not_allowed',
+  'tracking: a customer may not add a step');
+select achk(to_regclass('public.order_tracking') is null
+            or (select count(*) from public.order_tracking) = 0,
+  'tracking: a customer reads nothing from the table itself');
+select achk(to_regclass('public.order_tracking') is null
+            or (select bool_or(e ->> 'note' = 'Lusaka hub')
+                  from jsonb_array_elements(public.order_tracking_mine(array['aaaaaaaa-8080-0000-0000-000000000001'::uuid])
+                                            -> 'orders' -> 'aaaaaaaa-8080-0000-0000-000000000001') e),
+  'tracking: the customer reads their own order''s history');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c9');
+select achk(to_regclass('public.order_tracking') is null
+            or public.order_tracking_mine(array['aaaaaaaa-8080-0000-0000-000000000001'::uuid]) -> 'orders' = '{}'::jsonb,
+  'tracking: another customer reads nothing of it');
+reset role;
+select set_config('request.jwt.claims', '', false);
+
 reset role;
 select case when ok then '  ✓ ' else '  ✗ ' end || what from after_checks order by n;
 select case when count(*) filter (where not ok) = 0

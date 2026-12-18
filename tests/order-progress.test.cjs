@@ -29,6 +29,10 @@
         plain https page never written into an email; the shop told, once,
         when a customer changes or removes their delivery instructions, and
         not of those given at checkout or on a cancelled order.
+    10. BUILD 103 · held by a tracking step (supabase-tracking.sql): before
+        that SQL, everything goes on as before; a held order gets no
+        reminder and is not marked delivered by itself, nor is one held
+        between the read and the write; once the hold is lifted, it is.
    =========================================================================== */
 const http = require('http');
 const path = require('path');
@@ -44,7 +48,7 @@ const ago = ms => new Date(Date.now() - ms).toISOString();
 const ahead = ms => new Date(Date.now() + ms).toISOString();
 const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 
-let SETTINGS, PRIV, DB, MAIL, NO_COLUMNS, NO_SHIP, RACE;
+let SETTINGS, PRIV, DB, MAIL, NO_COLUMNS, NO_SHIP, NO_HOLD, RACE, ORDER_PATCHES;
 function reset() {
   SETTINGS = {
     general: { businessName: 'Vaultique', currency: 'ZMW' },
@@ -56,7 +60,9 @@ function reset() {
   MAIL = [];
   NO_COLUMNS = false;
   NO_SHIP = false;
+  NO_HOLD = false;
   RACE = null;
+  ORDER_PATCHES = [];
 }
 reset();
 const base = (o) => Object.assign({
@@ -111,13 +117,23 @@ const server = http.createServer(async (req, res) => {
     if (!service) return send(401, {});
     if (NO_COLUMNS && /dispatched_at|ship_note/.test(u.search)) return send(400, { message: 'column orders.ship_note does not exist' });
     if (NO_SHIP && /ship_courier|delivery_instructions/.test(u.search)) return send(400, { code: '42703', message: 'column orders.ship_courier does not exist' });
+    if (NO_HOLD && /tracking_hold_at/.test(u.search)) return send(400, { code: '42703', message: 'column orders.tracking_hold_at does not exist' });
     const fs = filters(u.search.slice(1));
     if (req.method === 'GET') {
-      const rows = DB.orders.filter(r => matches(r, fs)).map(r => Object.assign({}, r));
+      // Only the columns asked for, as Supabase answers (one not set: null).
+      const sel = u.searchParams.get('select');
+      const pick = (r) => {
+        if (!sel || sel === '*') return Object.assign({}, r);
+        const o = {};
+        sel.split(',').forEach((c) => { c = c.trim(); o[c] = r[c] === undefined ? null : r[c]; });
+        return o;
+      };
+      const rows = DB.orders.filter(r => matches(r, fs)).map(pick);
       if (RACE && /status=eq\.dispatched/.test(u.search)) { RACE(); RACE = null; }
       return send(200, rows);
     }
     if (req.method === 'PATCH') {
+      ORDER_PATCHES.push(u.search);
       const patch = JSON.parse(body);
       const hit = DB.orders.filter(r => matches(r, fs));
       hit.forEach(r => Object.assign(r, patch));
@@ -443,6 +459,43 @@ const server = http.createServer(async (req, res) => {
        'not for those given at checkout (told with the order), nor on a cancelled order');
     r = await run();
     is(r.instructions === 0 && mails('desk@example.com').length === 2, 'run again: nothing more');
+
+    console.log('\n10. BUILD 103 · held by a tracking step');
+    reset();
+    NO_HOLD = true;
+    DB.orders.push(base({ id: 'h0', ref: 'VB-HLD00', dispatched_at: ago(7 * D), dispatch_mailed_at: ago(7 * D),
+                          reminded_at: ago(2 * D), auto_deliver_at: ago(60000) }));
+    DB.orders.push(base({ id: 'h0b', ref: 'VB-HLD0B', ship_courier: 'Zampost', ship_tracking: 'ZP-9', ship_set_at: ago(60000) }));
+    r = await run();
+    is(order('VB-HLD00').status === 'delivered' && order('VB-HLD00').delivered_by === 'auto' && r.delivered === 1 && r.held === 0,
+       'before supabase-tracking.sql: an order past its day is marked delivered as before', J(r));
+    is(mails('buyer@example.com').some(x => /VB-HLD0B/.test(x.subject) && /Courier: Zampost/.test(x.text) && /ZP-9/.test(x.text)),
+       'and "on its way" still carries the courier and the number (the delivery columns are still asked for)',
+       J(MAIL.map(x => x.subject)));
+    reset();
+    DB.orders.push(base({ id: 'h1', ref: 'VB-HLD01', dispatched_at: ago(7 * D), dispatch_mailed_at: ago(7 * D),
+                          reminded_at: ago(2 * D), auto_deliver_at: ago(60000), tracking_hold_at: ago(H) }));
+    DB.orders.push(base({ id: 'h2', ref: 'VB-HLD02', dispatch_mailed_at: ago(5 * D), dispatched_at: ago(5 * D),
+                          auto_deliver_at: ahead(D), remind_days: 2, tracking_hold_at: ago(H) }));
+    r = await run();
+    is(order('VB-HLD01').status === 'dispatched' && order('VB-HLD01').delivered_at == null && r.delivered === 0,
+       'held (the courier could not deliver it, or a problem): not marked delivered by itself, its day passed or not', J(r));
+    is(MAIL.length === 0 && order('VB-HLD02').reminded_at == null && r.reminded === 0 && r.held === 2,
+       'and no reminder goes: the day it would name is not the day any more', J({ r, subjects: MAIL.map(x => x.subject) }));
+    is(!ORDER_PATCHES.some(q => /[?&]id=eq\.h[12](&|$)/.test(q)),
+       'a held order is not even asked to be marked delivered or reminded (the write\'s own filter, and the database, would stop it again)',
+       J(ORDER_PATCHES));
+    reset();
+    DB.orders.push(base({ id: 'h3', ref: 'VB-HLD03', dispatched_at: ago(7 * D), dispatch_mailed_at: ago(7 * D),
+                          reminded_at: ago(2 * D), auto_deliver_at: ago(60000), tracking_hold_at: null }));
+    RACE = () => Object.assign(order('VB-HLD03'), { tracking_hold_at: ago(1000) });
+    r = await run();
+    is(order('VB-HLD03').status === 'dispatched' && r.delivered === 0 && MAIL.length === 0,
+       'held a moment after the check read it: still not marked delivered (the write asks again)', J({ r, s: order('VB-HLD03').status }));
+    Object.assign(order('VB-HLD03'), { tracking_hold_at: null });
+    r = await run();
+    is(order('VB-HLD03').status === 'delivered' && order('VB-HLD03').delivered_by === 'auto' && r.delivered === 1,
+       'the hold lifted and the day passed: marked delivered as usual', J(r));
   } catch (e) {
     fail('the test ran to its end', e && e.stack);
   }

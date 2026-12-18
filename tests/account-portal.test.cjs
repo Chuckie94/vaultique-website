@@ -112,6 +112,20 @@ function reset() {
       { id: 'rq2', ref: 'RQ-MWI1AB', order_id: 'o3', order_ref: 'VB-MWI1', customer_id: 'u-mwila', kind: 'cancel', reason: 'too_slow',
         detail: 'Mwila\'s request', items: [], status: 'requested', created_at: '2026-11-05T09:00:00Z' },
     ],
+    /* Website 103: an order's tracking history. Who in the team wrote a
+       step, and a courier's own reference for it, are the team's. */
+    order_tracking: [
+      { id: 't1', order_id: 'o1', shipment: 1, kind: 'out_for_delivery', happened_at: '2026-11-03T08:00:00Z', recorded_at: '2026-11-03T08:01:00Z',
+        note: null, courier: null, tracking: null, tracking_url: null, corrects: null, source: 'staff', source_id: 'adm-key-1',
+        staff_id: 'staff-uuid-1', staff_name: 'A team member' },
+      { id: 't2', order_id: 'o1', shipment: 1, kind: 'correction', happened_at: '2026-11-03T09:00:00Z', recorded_at: '2026-11-03T09:00:00Z',
+        note: 'Not out yet: the van broke down', corrects: 't1', source: 'staff', source_id: 'adm-key-2', staff_id: 'staff-uuid-1',
+        staff_name: 'A team member' },
+      { id: 't3', order_id: 'o1', shipment: 2, kind: 'at_hub', happened_at: '2026-11-03T10:00:00Z', recorded_at: '2026-11-03T10:00:00Z',
+        note: 'Kabwe depot', source: 'courier', source_id: 'courier-ref-555', staff_id: null, staff_name: null },
+      { id: 't4', order_id: 'o3', shipment: 1, kind: 'at_hub', happened_at: '2026-11-05T10:00:00Z', recorded_at: '2026-11-05T10:00:00Z',
+        note: 'At the hub for the other customer', source: 'staff', source_id: 'adm-key-9', staff_name: 'A team member' },
+    ],
   };
   CALLS = []; MAILS = []; THROTTLE = {}; MAIL_ON = true;
 }
@@ -328,6 +342,24 @@ const server = http.createServer(async (req, res) => {
        d.requests[0].answer === 'Bring it in any day.' && d.requests[0].items[0].name === 'Stand-in dress' &&
        J(Object.keys(d.requests[0])) === J(['ref', 'order_ref', 'kind', 'reason', 'detail', 'wants', 'items', 'status', 'answer', 'created_at', 'decided_at', 'done_at']),
        'website 87: their requests to the shop and its answers, and nothing of who in the team answered', J(d.requests));
+    /* Website 103: each order's tracking steps. */
+    const tr = (d.orders.find((o) => o.ref === 'VB-CHA1') || {}).tracking || [];
+    is(tr.length === 3 && tr[0].step === 'out_for_delivery' && tr[0].corrected === true &&
+       J(tr[1].corrects) === J({ at: '2026-11-03T08:00:00Z', step: 'out_for_delivery' }) && tr[2].parcel === 2 &&
+       tr[2].note === 'Kabwe depot' && tr[2].from === 'the courier' && tr[0].from === 'the shop',
+       'website 103: their order\'s tracking steps, a correction with what it corrected, a second parcel, and who recorded each', J(tr));
+    is(!('tracking' in (d.orders.find((o) => o.ref === 'VB-CHA2') || {})),
+       'an order with no steps carries no tracking list at all');
+    is(!/staff-uuid|adm-key|courier-ref|At the hub for the other customer/.test(text),
+       'never who in the team wrote a step, the page\'s key for it, a courier\'s reference, or the other customer\'s steps');
+    {
+      const kept = DB.order_tracking;
+      delete DB.order_tracking;
+      const before = await ask('chanda-jwt', { action: 'data' });
+      DB.order_tracking = kept;
+      is(before.code === 200 && before.body.orders.length === 2 && before.body.orders.every((o) => !('tracking' in o)),
+         'before supabase-tracking.sql: the file is as it was, with no tracking lists', J(before.code));
+    }
     is(!/Mwila|VB-MWI1|u-mwila|Other customer|Ndola/.test(text), 'nothing of the other customer\'s, anywhere in the file');
     is(!/private-link-token|chat-ownership-token|secret-a|rejoin|progress_token|"token"|553188|2950|Team note|A team member|provider_tx_id|dispatch_mailed_at|staff\.member|ONL-77|shop_told_at|customer_told/.test(text),
        'and nothing that proves ownership, no card digits, no team notes, no bookkeeping', text.slice(0, 300));

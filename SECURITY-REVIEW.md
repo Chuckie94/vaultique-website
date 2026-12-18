@@ -16,6 +16,10 @@ item 16.*
 personal data on A4, passkeys and the fresh check): item 17, and row 17,
 found while building the fresh check.*
 
+*Brought up to date in build 103 (an order's tracking history): item 18,
+and row 18, found while working out why one of the build's drills was
+missed.*
+
 The brief's §3.3, item by item: what could go wrong, what was checked and
 how, what was found, and what keeps it checked from now on.
 
@@ -49,6 +53,7 @@ review does not cover" at the end.
 | 15 | Build 95's first upload was stopped by GitHub's push protection: a test held the example secret key Supabase's local tool prints for everybody (not the shop's key; GitHub took nothing). A key in a real one's shape has no place in the folder, whoever's it is. | `tests/supabase-keys.test.cjs`, `tests/secure-publish.test.cjs` | Build 95, sent again: the tests' stand-in keys are put together as they run; `secure-publish.test.cjs` reads every file an upload carries for a Supabase secret key or access token, a Flutterwave secret key or a private key, in a real one's shape. |
 | 16 | Build 99, before delivery: a page, file or picture that the customer app's worker was still keeping when Settings › Shop app was turned off could make its store again just after the stores were emptied, so "every store is emptied" did not always hold (the build's browser test caught it). Nothing kept was used: with the switch off the worker answers nothing. | `sw.js` | Every write goes through one place and starts only while the app is on; switching off waits for the writes under way, then empties the stores; looking for a kept copy no longer makes a store. Three checks in `customer-app.test.cjs`, each failing on the worker as it was; three drills. |
 | 17 | Build 102, while building the fresh check its plan asked for: closing an account needed only the page's own sign-in, so a phone left signed in (or a session taken from one) was enough to remove a customer's account with its addresses, wishlist and the link to its orders. | `account-delete.js`, `assets/account.js` | The customer confirms it is them first, by password or (where passkeys are on) passkey, with a sign-in of its own; the server asks Supabase about that sign-in and closes the account only for the same login, signed in within the last ten minutes. 11 of the 32 checks in `account-delete.test.cjs` fail on build 101's function (the other 21 are the ones that say "as before"); six drills, each caught: four on the function, two in Chromium. |
+| 18 | Build 103, before delivery: the same tracking entry sent for two different orders at the very same moment (one page id, or later one courier's message id) would have been answered with the other order's entry. Only staff allowed Orders, who may read every order's history anyway, and the website's server could have sent one. Found while working out why drill S9 was missed. | `supabase-tracking.sql` | Refused as unreadable, as the same id sent one after the other already was. `tracking.sql` checks both; with the first check taken out (as a race would pass it), the check on another order fails on the function as it was. |
 
 Each of 1 to 4 is a check in `tests/security-scan.test.cjs`, which fails if
 the fault comes back. 5 to 10 are checked by the privacy proof in
@@ -56,7 +61,7 @@ the fault comes back. 5 to 10 are checked by the privacy proof in
 
 ---
 
-## The items (thirteen from build 94; the fourteenth from build 99; the fifteenth from build 100; the sixteenth from build 101; the seventeenth from build 102)
+## The items (thirteen from build 94; the fourteenth from build 99; the fifteenth from build 100; the sixteenth from build 101; the seventeenth from build 102; the eighteenth from build 103)
 
 ### 1. Injection
 
@@ -606,6 +611,95 @@ site.
 `chat-settings.browser.cjs`, `chat-notify.browser.cjs`, and the build's
 drills.
 
+### 18. An order's tracking history (build 103)
+
+*Could go wrong:* a new table keeps every step of every delivery order,
+with the name of whoever in the team wrote it and the page's own id for
+it. A customer could read another customer's steps, or who wrote them; a
+visitor with an order's number could read its history without the
+order's own key; a step could be changed or removed after it was written,
+and a history that can be rewritten is worth nothing in a dispute; a
+customer, or staff without Orders ticked, could add steps or mark an
+order delivered; a step sent twice (a second press, a courier's message
+sent again) could be kept twice; a courier's link could be a script, or a
+page that is not https; a name or a note could carry markup into the
+admin page or the customer's; and an order with a problem could still be
+marked delivered by itself by the 15-minute check.
+
+*Checked, and how:*
+- **Who reads it.** Row-level security is on: staff with Orders ticked
+  read the table; visitors cannot read it at all, and a signed-in
+  customer reads none of it directly. A customer reads their own orders'
+  steps only through `order_tracking_mine` (200 orders at most; another
+  customer's order gives nothing), and a visitor one order's steps only
+  through its private link, `order_tracking_link`, which needs the order's
+  own key (a wrong key, another order's key, a number that is not one:
+  "not found", and nothing more). Either gives the time, the parcel, the
+  step, the shop's words, the courier, the tracking number, a link and
+  whether it was corrected; never who in the team wrote it, the page's id
+  or a courier's own reference. The server's portal (`account-portal.js`)
+  copies only the same into the customer's data file and its A4 document.
+- **Who writes it.** Only the website's server (the service key) may add
+  to the table, and only add. Staff add steps through
+  `order_tracking_admin`, which needs Orders ticked (and the second step
+  at sign-in, as every admin action since build 76); a customer, staff without
+  Orders and visitors are refused. The till's door and the older courier
+  box write the order as before, and a trigger copies what they wrote into
+  the history, once.
+- **Kept as written.** A trigger refuses every change and every removal,
+  even by a role allowed to change the table; the one removal allowed is
+  the order's own (its history goes with it). A mistake is put right by a
+  new entry, a correction naming the entry it corrects, shown beside it;
+  a correction is never corrected (the step is recorded again). Nobody is
+  granted update or delete. The database's owner, typing in Supabase's
+  own SQL Editor, is not stopped: it owns the database, and a restore
+  from a backup must be able to write the history back.
+- **Never twice.** Each entry keeps where it came from and that place's
+  own id for it, and the pair is unique in the table: a second press, or
+  a message sent again, is answered "already recorded" with the entry
+  kept the first time. The same id on another order is refused, whether
+  it comes after or at the same moment (row 18).
+- **Links.** A courier's link is kept only when it is an https page
+  (letters, digits, dots and hyphens for the site; no spaces, quotes or
+  angle brackets), as the order's own link has been since build 89. The
+  pages link it only when it still has that shape, and the older courier
+  box in Admin › Orders now asks the same before it makes a link (the
+  database already refused any other kind there).
+- **Text, never markup.** Every name, note, courier and tracking number
+  goes into the pages as text: `tracking.browser.cjs` writes a staff name
+  and a note holding a script and a picture tag, and finds neither in the
+  page.
+- **Delivered only when it was.** Dispatched and Delivered move an order
+  exactly as the till's own buttons do, and only once it has been rung up
+  at the till; Delivered marks the order delivered by the shop only when
+  every parcel's newest step says delivered. A step saying the courier
+  could not deliver it, or a problem, holds the order: no reminder goes,
+  and it is not marked delivered by itself until a later step. That is
+  kept three times over: the 15-minute check leaves held orders out, its
+  write asks the database again that the order is not held, and the
+  database refuses that write while it is. When the hold lifts after the
+  day has passed, the customer has the order's extra days again from that
+  moment (three, as the till gives them). Collection orders never take
+  courier steps.
+- **Nothing new reached.** No new secret, no new site, no new server
+  function and no new key. One new SQL file, which only adds (a table, a
+  column on orders, triggers and functions); the hardening keeps the
+  private link's function open to visitors (it is on its own list), and
+  nothing else of the history. `order_tracking_add`, for the website's
+  server, is not called by any function yet (build 105 will, for
+  couriers).
+
+*Not tried:* Supabase itself (the same rules ran on the stand-in), and the
+admin page and the customer's pages on a real phone (the build's notes
+list what only a phone can show).
+
+*Kept checked by:* `tests/tracking.sql` (95), `tests/after-the-hardening.sql`
+(its section 14), the privacy proof (`order_tracking` and its three
+functions), `tools/db-check.sh` (steps 3 and 14), `tracking.test.cjs`,
+`tracking.browser.cjs`, `order-progress.test.cjs`, `account-portal.test.cjs`,
+`data-pdf.test.cjs`, `health.test.cjs`, and the build's 42 drills, each
+caught.
+
 ---
 
 ## What this review does not cover
@@ -633,3 +727,6 @@ drills.
 - **Passkeys on real phones, and Supabase's passkey service** (build 102).
   Tried with Chromium's test authenticator and a stand-in for Supabase;
   step Z7 is the check on the live site.
+- **Couriers' own systems** (build 103). The tracking history holds what
+  the shop's staff and the till enter. Couriers sending their own steps
+  are build 105, and will be reviewed then.

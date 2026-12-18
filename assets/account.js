@@ -597,7 +597,29 @@
   var DELIVERY_COLS = ', delivery_instructions, instructions_at, ship_courier, ship_tracking, ship_tracking_url, ' +
     'ship_updates, pos_invoice_no';
 
+  /* BUILD 103 · each order's tracking history (supabase-tracking.sql),
+     read with the orders for the delivery orders that can have one, and
+     kept on each as tracking_steps. Before that file, or when it cannot be
+     read just now, the orders are exactly as they were. */
+  function withTracking(rows) {
+    var list = Array.isArray(rows) ? rows : [];
+    var ids = list.filter(function (o) {
+      return o && o.id && o.fulfilment !== 'collection' && ['pending', 'cancelled'].indexOf(o.status || 'pending') < 0;
+    }).slice(0, 200).map(function (o) { return o.id; });
+    if (!ids.length || !sb || typeof sb.rpc !== 'function') return Promise.resolve(list);
+    return Promise.resolve(sb.rpc('order_tracking_mine', { p_ids: ids })).then(function (r) {
+      var got = r && !r.error && r.data && r.data.ok ? r.data.orders : null;
+      if (got && typeof got === 'object') {
+        list.forEach(function (o) { if (o && Array.isArray(got[o.id])) o.tracking_steps = got[o.id]; });
+      }
+      return list;
+    }, function () { return list; });
+  }
+
   function myOrders() {
+    return ordersOnly().then(withTracking);
+  }
+  function ordersOnly() {
     if (!sb || !signedIn() || !historyOn()) return Promise.resolve([]);
     function ask(cols) {
       var q = sb.from('orders')
@@ -1407,6 +1429,20 @@
         }));
     }
 
+    /* BUILD 103 · one line for each tracking step (the download's shape:
+       at, parcel, step, note, courier, tracking, from, corrects, corrected),
+       in the words the order's page uses (assets/progress.js). */
+    function trackingPrinted(list) {
+      var PG = window.VBP_PROGRESS || null;
+      return list.map(function (t) {
+        if (!t || typeof t !== 'object') return '';
+        var ev = { kind: t.step, shipment: t.parcel, note: t.note, courier: t.courier, tracking: t.tracking };
+        var words = PG && typeof PG.stepText === 'function' ? PG.stepText(ev) : String(t.note || t.step || '');
+        return (t.at ? dpWhen(t.at) + ': ' : '') + words +
+          (t.from === 'the courier' ? ' (from the courier)' : '') + (t.corrected ? ' (corrected)' : '');
+      }).filter(Boolean);
+    }
+
     /* ================= 4. orders ======================================= */
     section('Your orders');
     var orders = Array.isArray(d.orders) ? d.orders : [];
@@ -1417,6 +1453,9 @@
       var ups = (Array.isArray(o.ship_updates) ? o.ship_updates : []).map(function (u) {
         return (u && u.at ? dpWhen(u.at) + ': ' : '') + (u && u.text ? String(u.text) : '');
       }).filter(Boolean);
+      /* BUILD 103 · the order's tracking history, every step, when it has
+         one: in place of the updates, which carry the same lines. */
+      if (Array.isArray(o.tracking) && o.tracking.length) ups = trackingPrinted(o.tracking);
       kv([['Where it stands', stage(o).word],
           ['How it reaches you', collect ? 'Collected from the shop' : 'Delivery'],
           ['Name', o.name], ['Phone', o.phone], ['Email', o.email],
@@ -2937,6 +2976,20 @@
       var p = el('p', 'acd-track');
       p.appendChild(a);
       host.appendChild(p);
+    }
+    /* BUILD 103 · the tracking history, when the order has one, in place of
+       the updates, which carry the same lines (assets/progress.js says what
+       is left out so that no step shows twice). */
+    var PG = window.VBP_PROGRESS || null;
+    if (PG && typeof PG.historyLines === 'function' && Array.isArray(o.tracking_steps) && o.tracking_steps.length) {
+      var hl = PG.historyList(PG.historyLines(o.tracking_steps, {
+        dispatchedAt: o.dispatched_at, deliveredAt: o.delivered_at, note: o.ship_note
+      }), 'acd-updates acd-history', 'acd-up');
+      if (hl) {
+        host.appendChild(el('h3', 'acd-h', 'Delivery updates'));
+        host.appendChild(hl);
+      }
+      return;
     }
     var ups = Array.isArray(o.ship_updates) ? o.ship_updates.slice().reverse() : [];
     if (!ups.length) return;

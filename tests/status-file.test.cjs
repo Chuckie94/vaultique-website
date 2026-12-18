@@ -104,7 +104,7 @@ is(rows.length === folder.length && rows.length === cte('files').split('\n').len
 is(names.slice().sort().join() === folder.join(), 'exactly the folder\'s files, each once',
    'not listed: ' + folder.filter((f) => names.indexOf(f) < 0).join(', ') + '; not in the folder: ' + names.filter((f) => folder.indexOf(f) < 0).join(', '));
 is(rows.every((r, i) => r.n === i + 1), 'numbered 1 to ' + rows.length + ', with no gap');
-is(ORDER.length === 45 && names.join() === ORDER.concat(['supabase-safety-check.sql']).join(),
+is(ORDER.length === 46 && names.join() === ORDER.concat(['supabase-safety-check.sql']).join(),
    'in the order tools/db-check.sh runs them (SETUP.md\'s), with the safety check last');
 const kindOf = (f) => (f === 'supabase-hardening.sql' ? 'hardening' : f === 'supabase-safety-check.sql' ? 'check' : FILES.indexOf(f) > -1 ? 'old' : 'new');
 is(rows.every((r) => r.kind === kindOf(r.file)), 'each of the right kind: the 28 older files, the hardening, the ' + AFTER.length + ' made after it, and the check',

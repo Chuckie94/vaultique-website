@@ -8,6 +8,88 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 103 · 1.73.0 · Each order's tracking history, and the staff side
+
+The owner: "Why do you need to write the plan for me? Just plan and build,
+let me know if there's any concern". So the plan's next build
+(PLAN-CUSTOMER-APP-6, §8, build 103) was planned and built as it stood, and
+the concerns are in the build's notes.
+
+- **Each delivery order keeps its tracking history** (`supabase-tracking.sql`,
+  new; table `order_tracking`): every step, with when it happened and when it
+  was written; its parcel (1 to 9: an order sent in one parcel is parcel 1,
+  as every order before); what it was (the courier, dispatched, at the hub,
+  out for delivery, could not deliver, a problem, delivered, an update, a
+  correction); the shop's words; the courier, tracking number and link
+  (https only); and where it came from (staff, the till, the website, a
+  courier) with that place's own id for it, so the same step is never kept
+  twice. Kept as written: no change and no removal (but with the order
+  itself, or by the database's owner in Supabase's SQL Editor); a mistake
+  is put right by a correction, shown beside the step it corrects. The courier details and short updates orders already have are
+  copied in once, marked as kept before the history began; what the till's
+  door and the older courier box write is copied in as they write it.
+- **Who reads and writes it.** Staff with Orders ticked read every order's
+  history; a customer only their own orders' (`order_tracking_mine`); a
+  visitor one order's, through its private link with its own key
+  (`order_tracking_link`); never who in the team wrote a step. Staff add
+  steps through `order_tracking_admin` (Orders ticked, and the second step
+  at sign-in); the website's server through `order_tracking_add`, for build
+  105's couriers (nothing calls it yet).
+- **The order moves as the till moves it.** Dispatched moves an order that
+  is Preparing to On its way, with the till's usual days counted from now (7;
+  two extensions of 3; a reminder 2 days before); Delivered marks it
+  delivered by the shop once every parcel's newest step says delivered; both
+  only once it has been rung up at the till. Each step also writes a line in
+  the order's short updates (the newest 20), naming the step it copies, so
+  the till and older pages read it. Collection orders never take courier
+  steps.
+- **A step can hold the order** (`orders.tracking_hold_at`): could not
+  deliver, or a problem. No reminder goes, and the 15-minute check does not
+  mark it delivered by itself, until a later step; when the hold lifts after
+  the day has passed, the customer has the order's extra days again from
+  then. `order-progress.js` leaves held orders out, its write asks the
+  database again, and the database refuses that write while the order is
+  held. Before the SQL, it reads as build 102 did.
+- **Admin › Orders** (`assets/admin/shell.js`, `admin.css`): each delivery
+  order has its tracking box: the courier line (a link only when it is an
+  https page), the hold, the history (the newest six, then *Show all*), who
+  wrote each step, *Correct* beside each, and **Add a tracking step**: the
+  step, the parcel, when, the courier details (filled in from the parcel)
+  and the shop's words. A second press keeps it once (the page's own id for
+  it); the card is read again and says what happened ("On its way: the
+  customer is emailed within 15 minutes.", "Marked delivered by the shop.",
+  "It stays On its way until every parcel's newest step is Delivered.").
+  Before the SQL, the box is build 102's courier box. Fixed in passing: a
+  filter changed while the list was still loading was lost; and the older
+  courier box made a link of the order's tracking link without asking
+  whether it was an https page (the database already refused any other).
+- **The customer's timeline reads the history** (`assets/progress.js`,
+  `assets/account.js`, `assets/app.js`, `styles.css`): the order page and the
+  private link show the history in place of the short updates, newest
+  first, the two matched so that no step shows twice; a corrected step
+  struck through, "(corrected)"; a step from the courier marked so; a second
+  parcel's own tracking link; more than five steps, *Show all*. Before the
+  SQL, or with no step yet, the short updates as before.
+- **The personal data** (`account-portal.js`, `account.js`): each order's
+  tracking steps in the data file and its A4 document, with what was
+  corrected; never who in the team wrote them, nor any id.
+- Infrastructure Health lists the new file (`health.js`);
+  `supabase-status.sql` reports it (47 files); the hardening keeps the
+  private link's function open to visitors and nothing else of the history;
+  `netlify.toml` hides the file.
+- Tests: `tests/tracking.sql` (95; a new chain in `tools/sql-tests.sh`: 28
+  chains, 1,011 checks), `tracking.test.cjs` (28) and `tracking.browser.cjs`
+  (43), new. Changed: `order-progress.test.cjs` (56 to 63; its stand-in now
+  answers only the columns asked for, as Supabase does),
+  `account-portal.test.cjs` (40 to 44), `data-pdf.test.cjs` (48 to 51),
+  `health.test.cjs` (62 to 64), `tests/after-the-hardening.sql` (114 to
+  123), `tools/db-check.sh` (step 14, and the private link asked straight
+  after the hardening), the privacy proof (`order_tracking` and its three
+  functions; 29 checks), `status-file`, `security-scan` (two pieces of an
+  address reviewed), `backup-cycle` and `status-report` (47 files). 42
+  drills, each caught. One SQL file to run (`supabase-tracking.sql`);
+  nothing to set in Netlify.
+
 ## Build 102 · 1.72.0 · Every message in the shop's words; the personal data on A4; passkeys, built and off
 
 The owner: "check and continue with build 102. In the same build, check the

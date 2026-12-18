@@ -27,8 +27,8 @@
      notes     one line on what changed, shown in the deployment history
    ===================================================================== */
 window.VBP_VERSION = {
-  version: '1.72.0',
-  build: 102,
-  builtAt: '2026-12-17T14:35:00Z',
-  notes: "Every email the shop sends, the automated ones included, can now be worded in Settings > Emails (the newsletter's own words stay in Settings > Newsletter); with nothing changed, each is word for word what build 101 sent. Download my personal data is now an A4 PDF, arranged in sections, with the full file for other apps one link below it. Passkeys are built and off: once they are switched on in Supabase and then in Settings > Customer Accounts > Passkeys, a customer can sign in with their phone's fingerprint, face or screen lock, and add, rename and remove passkeys in their account (Security and privacy > Passkeys); the email and password work as before. Closing an account now asks the customer to confirm it is them first, with their password (or a passkey, where passkeys are on). No SQL to run."
+  version: '1.73.0',
+  build: 103,
+  builtAt: '2026-12-18T02:38:00Z',
+  notes: "Each delivery order now keeps its tracking history: every step (the courier and tracking number, dispatched, at the hub, out for delivery, could not deliver, a problem, delivered, an update), each kept as it was written, with a correction recorded beside the step it corrects. In Admin > Orders, staff with Orders ticked add each step with Add a tracking step; Dispatched and Delivered move the order as the till's buttons do, once it has been rung up; a step saying the courier could not deliver it, or a problem, holds the order (no reminder, and not marked delivered by itself) until a later step. An order can go in more than one parcel. The customer's order page and the order's private link show the history in place of the short updates, never who in the team wrote a step. Run supabase-tracking.sql once; until then everything works as in build 102."
 };

@@ -104,6 +104,11 @@ run shopping         $POS supabase-payment-history.sql tests/order-progress-fixt
 run risk             $POS supabase-payment-history.sql tests/order-progress-fixture.sql supabase-order-progress.sql supabase-online-refund.sql supabase-lenco.sql supabase-risk.sql supabase-risk.sql tests/risk.sql
 # Build 92: the backups' records (supabase-backup.sql), run twice.
 run backup           $POS supabase-backup.sql supabase-backup.sql tests/backup.sql
+# Build 103: an order's tracking history (supabase-tracking.sql), run twice
+# over delivery (build 89), with an order whose courier and updates were
+# recorded before it; the roles' ticks it stands on, as the hardening
+# writes them (tests/tracking-fixture.sql).
+run tracking         $POS supabase-payment-history.sql tests/order-progress-fixture.sql supabase-order-progress.sql supabase-delivery.sql tests/tracking-fixture.sql supabase-tracking.sql supabase-tracking.sql tests/tracking.sql
 as "dropdb --if-exists $DB" >/dev/null 2>&1
 
 # Build 80 · an order's progress (supabase-order-progress.sql). Its own

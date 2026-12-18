@@ -1431,7 +1431,10 @@ as $$
     'vbp_pos_order_shipping',
     -- build 90 (supabase-shopping.sql): a gift list, opened with its own
     -- long key; and the rule a visitor's review is checked against
-    'gift_list_get', 'reviews_open_to_all']::text[];
+    'gift_list_get', 'reviews_open_to_all',
+    -- build 103 (supabase-tracking.sql): an order's tracking history,
+    -- behind the order's private link, opened only with that order's own key
+    'order_tracking_link']::text[];
 $$;
 
 do $$

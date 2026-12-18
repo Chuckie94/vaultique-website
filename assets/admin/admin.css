@@ -1261,3 +1261,25 @@
 .ih-keycheck li.ih-no .ih-mark { color: var(--err, #b3261e); }
 .ih-keycheck li.ih-skip .ih-mark { color: var(--muted, #6b6b6b); }
 
+/* BUILD 103 · an order's tracking history in Admin > Orders. A corrected
+   step says so in words as well as being struck through; the hold is a
+   sentence, not a colour alone. */
+.ord-trk-hold{margin-top:6px;padding:6px 10px;border-radius:6px;background:#FFF4E5;border:1px solid #E8B36B;color:#6B4200;font-size:12.5px;line-height:1.45}
+.ord-trk-hist{margin-top:6px}
+.ord-trk-list{list-style:none;margin:4px 0 0;padding:0;font-size:12.5px}
+.ord-trk-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:5px 0;border-top:1px solid var(--line)}
+.ord-trk-list li:first-child{border-top:0}
+.ord-trk-at{color:var(--muted);white-space:nowrap;min-width:8.5em}
+.ord-trk-txt{flex:1 1 220px;min-width:0;overflow-wrap:anywhere;color:var(--ink)}
+.ord-trk-by{color:var(--muted);font-size:12px}
+.ord-trk-link{font-size:12px}
+.ord-trk-list li.is-corrected .ord-trk-txt{text-decoration:line-through;text-decoration-thickness:1px}
+.ord-trk-list li.is-correction .ord-trk-txt{font-weight:600}
+.ord-trk-fix{padding:2px 8px;font-size:11px}
+.ord-trk-all{margin-top:4px}
+.ord-trk-form{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#FBFAF7}
+.ord-trk-field{display:block;margin-top:6px}
+.ord-trk-field > span{display:block;margin-bottom:2px}
+.ord-trk-form input[type=datetime-local]{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:6px;background:#fff;font-family:'Jost',sans-serif;font-size:14px;color:var(--ink);outline:none}
+.ord-trk-courier[hidden]{display:none}
+.ord-trk-says{margin-top:8px;line-height:1.45}

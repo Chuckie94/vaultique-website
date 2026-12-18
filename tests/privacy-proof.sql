@@ -158,6 +158,18 @@ insert into public.order_requests (id, order_id, order_ref, customer_id, kind, r
   ('a1a1a1a1-0000-4000-8000-00000000000b', 'a1a1a1a1-0000-4000-8000-000000000002', 'VB-PPA01', 'a1a1a1a1-0000-4000-8000-000000000001', 'cancel', 'changed_mind'),
   ('b2b2b2b2-0000-4000-8000-00000000000b', 'b2b2b2b2-0000-4000-8000-000000000002', 'VB-PPB01', 'b2b2b2b2-0000-4000-8000-000000000001', 'cancel', 'changed_mind')
 on conflict (id) do nothing;
+-- Build 103: a step in each one's order's tracking history, and one in an
+-- order of somebody else's (supabase-tracking.sql).
+insert into public.order_tracking (id, order_id, kind, note, source) values
+  ('a1a1a1a1-0000-4000-8000-000000000012', 'a1a1a1a1-0000-4000-8000-000000000002', 'update', 'At the Lusaka hub', 'platform'),
+  ('b2b2b2b2-0000-4000-8000-000000000012', 'b2b2b2b2-0000-4000-8000-000000000002', 'update', 'Left for Ndola', 'platform')
+on conflict (id) do nothing;
+insert into public.order_tracking (order_id, kind, note, source)
+select o.id, 'update', 'A parcel of somebody else''s', 'platform'
+  from public.orders o
+ where o.ref !~ '^VB-PP' and o.id::text !~ '^(a1a1a1a1|b2b2b2b2)'
+   and not exists (select 1 from public.order_tracking t where t.order_id::text !~ '^(a1a1a1a1|b2b2b2b2)')
+ order by o.created_at limit 1;
 insert into public.risk_cases (id, moment, order_id, order_ref, score, level, mode) values
   ('a1a1a1a1-0000-4000-8000-000000000011', 'order_placed', 'a1a1a1a1-0000-4000-8000-000000000002', 'VB-PPA01', 10, 'low', 'watch'),
   ('b2b2b2b2-0000-4000-8000-000000000011', 'order_placed', 'b2b2b2b2-0000-4000-8000-000000000002', 'VB-PPB01', 10, 'low', 'watch')
@@ -588,7 +600,8 @@ declare
                       'b2b2b2b2-0000-4000-8000-000000000007', 'b2b2b2b2-0000-4000-8000-00000000000b',
                       'b2b2b2b2-0000-4000-8000-00000000000d', 'b2b2b2b2-0000-4000-8000-00000000000e',
                       'b2b2b2b2-0000-4000-8000-00000000000f', 'b2b2b2b2-0000-4000-8000-000000000010',
-                      'b2b2b2b2-0000-4000-8000-000000000011', 'b2b2b2b2-0000-4000-8000-000000000006']::uuid[];
+                      'b2b2b2b2-0000-4000-8000-000000000011', 'b2b2b2b2-0000-4000-8000-000000000006',
+                      'b2b2b2b2-0000-4000-8000-000000000012']::uuid[];
 begin
   before_ := pg_temp.pp_bob();
   kept0 := pg_temp.pp_kept();
@@ -705,7 +718,7 @@ select pg_temp.pp_check(count(*) = 0, 'nobody, the owner included, changes or re
          coalesce(' — ' || string_agg(name || ' ' || who || ' ' || way || ' ' || got, ', '), ''))
   from pg_temp.pp_cell where way in ('change', 'remove') and got <> '-'
    and name in ('audit_chain', 'audit_anchors', 'payment_events', 'payment_webhooks', 'payment_settings_audit',
-                'staff_signins', 'risk_cases', 'refunds', 'restore_findings', 'backup_runs');
+                'staff_signins', 'risk_cases', 'refunds', 'restore_findings', 'backup_runs', 'order_tracking');
 
 select pg_temp.pp_check(count(*) = 0, 'every table a person may read answers them, rather than failing on a rule meant for others' ||
          coalesce(' — fails: ' || string_agg(t.name || ' (' || n.who || ')', ', '), ''))
@@ -786,7 +799,8 @@ select pg_temp.pp_check(count(*) = 0, 'no function lets a visitor or Alice chang
 -- (O) are compared as reached or not, since earlier checks add their own.
 create temp table pp_expected (name text, who text, r text, a text, c text, d text);
 -- Reviewed for build 94, line by line (PRIVACY-PROOF.md says why each is
--- as it is); build 95 added job_health, job_runs and monitor_alerts. The letters: A Alice's rows, B Bob's, S the staff's, O others;
+-- as it is); build 95 added job_health, job_runs and monitor_alerts;
+-- build 103 order_tracking. The letters: A Alice's rows, B Bob's, S the staff's, O others;
 -- a capital for every row of that kind, a small letter for some, - none.
 --   table                       person     read     add      change   remove
 insert into pg_temp.pp_expected values
@@ -936,6 +950,12 @@ insert into pg_temp.pp_expected values
   ('order_requests',          'chat',    '-',     '-',     '-',     '-'),
   ('order_requests',          'clerk',   'ABO',   '-',     '-',     '-'),
   ('order_requests',          'owner',   'ABO',   '-',     '-',     '-'),
+  ('order_tracking',          'visitor', '-',     '-',     '-',     '-'),
+  ('order_tracking',          'A',       '-',     '-',     '-',     '-'),
+  ('order_tracking',          'B',       '-',     '-',     '-',     '-'),
+  ('order_tracking',          'chat',    '-',     '-',     '-',     '-'),
+  ('order_tracking',          'clerk',   'ABO',   '-',     '-',     '-'),
+  ('order_tracking',          'owner',   'ABO',   '-',     '-',     '-'),
   ('orders',                  'visitor', '-',     '-',     '-',     '-'),
   ('orders',                  'A',       'A',     '-',     '-',     '-'),
   ('orders',                  'B',       'B',     '-',     '-',     '-'),

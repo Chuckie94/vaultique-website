@@ -1278,6 +1278,15 @@ html.vbp-gated, html.vbp-gated body { background: var(--navy); overflow: hidden;
 .acd-updates,.pg-updates{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .acd-updates li,.pg-updates li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;font-size:13.5px;color:var(--ink)}
 .acd-up-at,.pg-up-at{color:var(--muted);white-space:nowrap}
+/* BUILD 103 · the tracking history in place of the updates: a corrected
+   step says so in words, and is struck through; a correction stands out;
+   a second parcel's own tracking page is a plain link under its line. */
+.acd-history li > a,.pg-history li > a{grid-column:2;font-size:13px;color:var(--navy);text-decoration:underline;text-underline-offset:2px}
+.acd-history li.is-corrected .acd-up-txt,.pg-history li.is-corrected .pg-up-txt{text-decoration:line-through;text-decoration-thickness:1px;color:var(--muted)}
+.acd-up-fix,.pg-up-fix{text-decoration:none;display:inline-block;margin-left:2px}
+.acd-history li.is-correction .acd-up-txt,.pg-history li.is-correction .pg-up-txt{font-weight:500}
+.acd-up-from,.pg-up-from{color:var(--muted)}
+.acd-history li.acd-up-more,.pg-history li.pg-up-more{display:block}
 .acd-up-txt,.pg-up-txt{overflow-wrap:anywhere}
 .pg-ship{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface)}
 .pg-ship-line{font-size:14px;color:var(--ink);margin:0 0 4px}

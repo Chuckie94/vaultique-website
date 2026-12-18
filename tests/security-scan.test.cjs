@@ -179,6 +179,8 @@ const REVIEWED_IN_ADDRESS = {
   'moment': '_risk.js: one of the four fixed moments (payment_start, payment_paid, refund, order_placed)',
   'col': '_risk.js and order-progress.js: a fixed column name chosen by the code',
   "guard || ''": "order-progress.js: a fixed condition ('&status=eq.dispatched') or nothing",
+  'cols': 'order-progress.js ask(): the fixed column lists COLS, SHIP_COLS and HOLD_COLS, joined by the code (build 103)',
+  "hold ? '&tracking_hold_at=is.null' : ''": "order-progress.js: a fixed condition (not held, once supabase-tracking.sql is there) or nothing (build 103)",
   "lower ? ',risk_level.in.(' + lower + ')' : ''": '_risk.js: the fixed risk levels below this one',
   "sid ? '&or=(session_id.is.null,session_id.neq.' + enc(sid) + ')' : ''": '_staff.js: enc() inside',
   'mine': "rewards.js: 'rewards_codes?user_id=eq.' + encodeURIComponent(me.id), built just above",

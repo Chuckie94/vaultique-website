@@ -78,9 +78,9 @@ longer contains the check listed for it (`tools/build-site.cjs`, step 11).
 | `unsubscribe` | Coming off the newsletter, or stopping product alerts, without signing in (build 93): `/unsubscribe`, the one-press links in emails (signed for one address or one customer's alerts, `_unsubscribe.js`), and the mail clients' own Unsubscribe button (RFC 8058) |
 | `staff-signin` | The admin page's check-in after a sign-in (the device, and where), and wrong passwords counted for an account across devices (build 93, `_staff.js`) |
 | `staff-watch` | Every fifteen minutes (build 93): staff sign-ins from Supabase's own record that are not written down yet, a new device or country emailed to the owner, the record kept to 180 days |
-| `order-progress` | Every fifteen minutes (build 80): an order's emails (on its way, the reminder, delivered, refunded), and marking delivered when the days run out; from build 87, customers' requests: the shop told of each new one, the customer of each answer; from build 89, the courier and tracking number in the on-its-way email (or one of their own when given later), and the shop told when a customer changes their delivery instructions |
+| `order-progress` | Every fifteen minutes (build 80): an order's emails (on its way, the reminder, delivered, refunded), and marking delivered when the days run out; from build 87, customers' requests: the shop told of each new one, the customer of each answer; from build 89, the courier and tracking number in the on-its-way email (or one of their own when given later), and the shop told when a customer changes their delivery instructions; from build 103, an order held by a tracking step (the courier could not deliver it, or a problem) is neither reminded nor marked delivered until a later step |
 | `account-delete` | Closing a customer's account, the login included; never a login on the admin list (build 80); from build 102 only with a fresh check: a sign-in of the same login, by password or passkey, within ten minutes |
-| `account-portal` | The customer portal's records that only the shop may read, for the signed-in customer alone: the newsletter yes or no, refunds on their way, "Download my personal data" (build 86; their requests in it from 87) |
+| `account-portal` | The customer portal's records that only the shop may read, for the signed-in customer alone: the newsletter yes or no, refunds on their way, "Download my personal data" (build 86; their requests in it from 87; each order's tracking steps from 103, never who in the team wrote them) |
 | `pay-refund` | The platform's online refunds (build 81): sends a refund the platform's door wrote down to Flutterwave, once, and records the answer; only with the door's key |
 | `account-signup` | Creating a customer account; the confirm link goes through the shop's own email |
 | `send-email` | The admin's "Send a test email" and "Send welcome", each answered within eight seconds (build 97); from build 102 a test of any one email, as saved, from Settings › Emails and Settings › Newsletter |
@@ -454,6 +454,14 @@ node tests/passkeys.browser.cjs          passkeys, a real exchange with Chromium
                                          a stand-in that checks each signature: signing in, adding, renaming,
                                          removing, every failure, another account's, the fresh check, closing
                                          an account, the admin's switch (build 102)
+node tests/tracking.test.cjs             each order's tracking history, outside the browser: the step words the
+                                         same in the database, the customer's pages and the admin; the history
+                                         and the short updates matched so no step shows twice; the portal's
+                                         copy, never who wrote a step (build 103)
+node tests/tracking.browser.cjs          the tracking history in Chromium: Admin > Orders (the list, the hold,
+                                         a step added once, corrections, refusals, links), the customer's
+                                         order page and the private link, and everything before the SQL
+                                         (build 103)
 bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Supabase: the 28 files, the
                                          hardening twice, the files made after it (build 80) twice each and the
                                          hardening again, the older files refusing, then tests/hardening.sql,
@@ -477,7 +485,9 @@ bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Su
                                          monitor's alerts (tests/monitor.sql) (build 95); and the checkout
                                          agreement and the welcome email's record (tests/agreement.sql)
                                          (build 97); and supabase-status.sql after each file in turn, on a
-                                         database built file by file (tests/status-report.js) (build 98)
+                                         database built file by file (tests/status-report.js) (build 98);
+                                         and each order's tracking history with the hardening's own rules
+                                         (tests/after-the-hardening.sql, section 14) (build 103)
 bash tools/sql-tests.sh                  every psql chain above, each on a fresh database (build 79), and the
                                          till's door, the payment history and an order's progress
                                          (tests/order-progress-db.sh) (build 80), the online refunds
@@ -486,8 +496,9 @@ bash tools/sql-tests.sh                  every psql chain above, each on a fresh
                                          build 87), Lenco payments (tests/lenco.sql, build 88), delivery
                                          (tests/delivery.sql, tests/delivery-kept.sql, build 89),
                                          shopping (tests/shopping.sql, build 90), the fraud check and
-                                         the sealed record (tests/risk.sql, build 91) and the backups'
-                                         records (tests/backup.sql, build 92)
+                                         the sealed record (tests/risk.sql, build 91), the backups'
+                                         records (tests/backup.sql, build 92) and each order's tracking
+                                         history (tests/tracking.sql, build 103)
 ```
 
 The browser ones need Playwright (`npm ci` in `tests/`), the SQL ones any

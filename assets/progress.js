@@ -18,6 +18,10 @@
    BUILD 100 · THE TIMELINE (timeline(), below): every order, rung up at
    the till or not, from the moment it was placed, on the order's own
    page in the account and behind its private link alike.
+
+   BUILD 103 · AN ORDER'S TRACKING HISTORY (historyLines(), below): the
+   steps the shop, and later a courier, recorded (supabase-tracking.sql),
+   shown where the shop's updates were, and in their place.
    ===================================================================== */
 (function () {
   'use strict';
@@ -64,10 +68,13 @@
       refund: o.refund_state ? { state: o.refund_state, amount: o.refund_amount, ref: o.refund_ref,
                                  note: o.refund_note, at: o.refund_at } : null,
       // BUILD 89 · the courier and the tracking number (supabase-delivery.sql)
+      // BUILD 103 · and the tracking history, when the page read one
       ship: (o.ship_courier || o.ship_tracking || o.ship_tracking_url ||
-             (Array.isArray(o.ship_updates) && o.ship_updates.length))
+             (Array.isArray(o.ship_updates) && o.ship_updates.length) ||
+             (Array.isArray(o.tracking_steps) && o.tracking_steps.length))
         ? { courier: o.ship_courier || null, tracking: o.ship_tracking || null, url: o.ship_tracking_url || null,
-            updates: Array.isArray(o.ship_updates) ? o.ship_updates : [] }
+            updates: Array.isArray(o.ship_updates) ? o.ship_updates : [],
+            history: Array.isArray(o.tracking_steps) && o.tracking_steps.length ? o.tracking_steps : null }
         : null
     };
   }
@@ -91,6 +98,14 @@
       a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer';
       box.appendChild(a);
     }
+    /* BUILD 103 · the tracking history, when there is one, in place of
+       the updates (which carry the same lines): newest first, five of them
+       as before, and the rest a press away. */
+    if (Array.isArray(sh.history) && sh.history.length) {
+      var hl = historyList(historyLines(sh.history, p), 'pg-updates pg-history', 'pg-up', 5);
+      if (hl) box.appendChild(hl);
+      return box.childNodes.length ? box : null;
+    }
     var ups = (Array.isArray(sh.updates) ? sh.updates : []).slice(-5).reverse();
     if (ups.length) {
       var list = el('ul', 'pg-updates');
@@ -103,6 +118,106 @@
       box.appendChild(list);
     }
     return box.childNodes.length ? box : null;
+  }
+
+  /* ---------------------------------------------------------------------
+     BUILD 103 · AN ORDER'S TRACKING HISTORY (supabase-tracking.sql:
+     order_tracking_out, oldest first: { id, shipment, kind, at, note,
+     courier, tracking, url, corrects, from }).
+
+     Since build 103 the shop's updates on the order (ship_updates, at most
+     20, which the till and older pages still read) and this history carry
+     the same lines, so a page shows the history when the order has one and
+     the updates when it has not, never both. Within the history, what the
+     order's own steps already show is not said twice: the first parcel's
+     courier and tracking number (shown above the list), and "Handed to the
+     courier" or "Delivered by the courier" recorded at the same moment as
+     the order's On its way or Delivered, with nothing more to say. A step
+     the shop later corrected stays, marked corrected; the correction is a
+     line of its own. A second parcel says so on each of its lines. */
+  var STEP_WORDS = {
+    dispatched: 'Handed to the courier',
+    at_hub: 'At the courier\'s hub',
+    out_for_delivery: 'Out for delivery',
+    attempt_failed: 'The courier could not deliver it this time',
+    problem: 'A problem with the delivery',
+    delivered: 'Delivered by the courier'
+  };
+  /* The words of one step: the same as the database writes on the order's
+     updates (supabase-tracking.sql, tracking_line). */
+  function stepText(e) {
+    e = e || {};
+    var n = Math.floor(Number(e.shipment)) || 1, note = e.note ? String(e.note) : '';
+    var pre = n > 1 ? 'Parcel ' + n + ': ' : '';
+    if (e.kind === 'correction') return pre + 'Correction: ' + note;
+    if (e.kind === 'update') return pre + note;
+    var base = e.kind === 'courier'
+      ? ([e.courier, e.tracking].filter(Boolean).join(' \u00b7 ') || 'Tracking details')
+      : (STEP_WORDS[e.kind] || '');
+    return pre + base + (note ? ': ' + note : '');
+  }
+  function near(a, b, minutes) {
+    var x = Date.parse(a || ''), y = Date.parse(b || '');
+    return !isNaN(x) && !isNaN(y) && Math.abs(x - y) <= minutes * 60000;
+  }
+  /* The lines to show, newest first. t: the order's progress (fromRow,
+     the private link's progress): dispatchedAt, deliveredAt, note. */
+  function historyLines(events, t) {
+    t = t || {};
+    var list = (Array.isArray(events) ? events : []).filter(function (e) {
+      return e && typeof e === 'object' && typeof e.kind === 'string';
+    });
+    var fixed = {};
+    list.forEach(function (e) { if (e.kind === 'correction' && e.corrects) fixed[String(e.corrects)] = true; });
+    var out = [];
+    list.forEach(function (e) {
+      var n = Math.floor(Number(e.shipment)) || 1, corrected = !!fixed[String(e.id)];
+      if (n === 1 && !corrected) {
+        if (e.kind === 'courier' && !e.note) return;
+        if (e.kind === 'dispatched' && near(e.at, t.dispatchedAt, 10) && (!e.note || String(e.note) === String(t.note || ''))) return;
+        if (e.kind === 'delivered' && near(e.at, t.deliveredAt, 10) && !e.note) return;
+      }
+      out.push({ id: e.id || null, at: e.at || null, text: stepText(e), kind: e.kind, parcel: n, corrected: corrected,
+                 correction: e.kind === 'correction', from: e.from === 'courier' ? 'courier' : 'shop',
+                 url: e.kind === 'courier' && n > 1 ? trackLink(e.url) : '' });
+    });
+    return out.reverse();
+  }
+  /* The lines, as a list (null when there are none). cls: the list's
+     classes; pre: each part's class prefix; limit: how many to show before
+     "Show all" (none: every one). */
+  function historyList(lines, cls, pre, limit) {
+    if (!lines || !lines.length) return null;
+    var list = el('ul', cls);
+    list.setAttribute('aria-label', 'Delivery steps');
+    function line(x) {
+      var li = el('li', x.corrected ? 'is-corrected' : (x.correction ? 'is-correction' : null));
+      li.appendChild(el('span', pre + '-at', x.at ? when(x.at) : ''));
+      var tx = el('span', pre + '-txt', x.text);
+      if (x.corrected) tx.appendChild(el('span', pre + '-fix', ' (corrected)'));
+      if (x.from === 'courier') tx.appendChild(el('span', pre + '-from', ' \u00b7 from the courier'));
+      li.appendChild(tx);
+      if (x.url) {
+        var a = el('a', pre + '-track', 'Track parcel ' + x.parcel);
+        a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        li.appendChild(a);
+      }
+      return li;
+    }
+    var first = limit && lines.length > limit + 1 ? lines.slice(0, limit) : lines;
+    first.forEach(function (x) { list.appendChild(line(x)); });
+    if (first.length < lines.length) {
+      var more = el('li', pre + '-more');
+      var b = el('button', 'btn btn-outline btn-sm', 'Show all ' + lines.length + ' steps');
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        list.removeChild(more);
+        lines.slice(first.length).forEach(function (x) { list.appendChild(line(x)); });
+      });
+      more.appendChild(b);
+      list.appendChild(more);
+    }
+    return list;
   }
 
   /* "23 Nov 2026, 10:30", in the customer's own time. */
@@ -393,5 +508,7 @@
   window.VBP_PROGRESS = { LABELS: LABELS, fromRow: fromRow, steps: steps, headline: headline,
                           badgeClass: badgeClass, when: when, draw: draw, sorry: sorry, trackLink: trackLink,
                           // build 100
-                          timeline: timeline, timelineSteps: timelineSteps, fromLink: fromLink, sayFor: sayFor };
+                          timeline: timeline, timelineSteps: timelineSteps, fromLink: fromLink, sayFor: sayFor,
+                          // build 103
+                          stepText: stepText, historyLines: historyLines, historyList: historyList };
 })();

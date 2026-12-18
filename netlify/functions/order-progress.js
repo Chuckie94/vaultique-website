@@ -24,6 +24,12 @@
 //      accepted, done), once each. Before that SQL there is no table, and
 //      this step says nothing and changes nothing.
 //
+// BUILD 103 · An order the shop has held (supabase-tracking.sql: its newest
+// tracking step says the courier could not deliver it, or there is a
+// problem) gets no reminder (2) and is not marked delivered by itself (3)
+// until a later step lifts the hold; the database then gives the customer
+// at least three more days. Before that SQL nothing is ever held.
+//
 // Without the service key, or before supabase-order-progress.sql has been
 // run, it stops at once and changes nothing. Without email set up in
 // Settings > Notifications, 3 still happens and nothing is marked as sent,
@@ -45,6 +51,9 @@ const COLS = 'id,ref,name,email,fulfilment,status,total,ship_note,dispatched_at,
    asked for with the rest when that file has been run, and left out when it
    has not, so the emails before it go on exactly as they did. */
 const SHIP_COLS = ',ship_courier,ship_tracking,ship_tracking_url,ship_set_at,ship_mailed_at';
+/* BUILD 103 · the hold (supabase-tracking.sql), the same way: asked for
+   when that file has been run, left out when it has not. */
+const HOLD_COLS = ',tracking_hold_at';
 
 const iso = (ms) => new Date(ms).toISOString();
 const first = (name) => (String(name || '').trim().split(/\s+/)[0]) || 'there';
@@ -134,18 +143,29 @@ async function run() {
 
   // Before the SQL the columns are not there, and this first read says so.
   // BUILD 89: with the courier's columns when supabase-delivery.sql is there.
-  let onway, ship = true;
+  // BUILD 103: and the hold when supabase-tracking.sql is (which needs the
+  // delivery file first), so each earlier website goes on as it did.
+  let onway, ship = true, hold = true;
+  const ask = (cols) => P.svc('GET', 'orders?select=' + cols + '&status=eq.dispatched&order=auto_deliver_at.asc&limit=200');
   try {
-    onway = await P.svc('GET', 'orders?select=' + COLS + SHIP_COLS + '&status=eq.dispatched&order=auto_deliver_at.asc&limit=200');
-  } catch (e) {
-    ship = false;
+    onway = await ask(COLS + SHIP_COLS + HOLD_COLS);
+  } catch (e0) {
+    hold = false;
     try {
-      onway = await P.svc('GET', 'orders?select=' + COLS + '&status=eq.dispatched&order=auto_deliver_at.asc&limit=200');
-    } catch (e2) {
-      return { skipped: 'the order progress is not set up (supabase-order-progress.sql)' };
+      onway = await ask(COLS + SHIP_COLS);
+    } catch (e) {
+      ship = false;
+      try {
+        onway = await ask(COLS);
+      } catch (e2) {
+        return { skipped: 'the order progress is not set up (supabase-order-progress.sql)' };
+      }
     }
   }
   onway = onway || [];
+  // BUILD 103 · held: no reminder and no marking delivered by itself.
+  const held = (x) => hold && !!x.tracking_hold_at;
+  out.held = onway.filter(held).length;
   const toldNow = {};
 
   // 1) On its way, once; with the courier and the tracking number when the
@@ -185,7 +205,7 @@ async function run() {
   // 2) The reminder, so many days before the day; not in the same run as 1.
   const now = Date.now();
   for (const o of onway.filter((x) => !toldNow[x.id] && !x.reminded_at && x.email && x.auto_deliver_at
-                                    && Number(x.remind_days) > 0
+                                    && !held(x) && Number(x.remind_days) > 0
                                     && now >= Date.parse(x.auto_deliver_at) - Number(x.remind_days) * 86400000
                                     && now < Date.parse(x.auto_deliver_at)).slice(0, MAX_PER_STEP)) {
     if (late()) break;
@@ -197,12 +217,13 @@ async function run() {
   }
 
   // 3) The day has passed: marked delivered. Asked of the database as it is
-  //    now, so an order confirmed a moment ago is left alone.
+  //    now, so an order confirmed a moment ago is left alone; and, since
+  //    build 103, one held a moment ago too (the database also refuses it).
   for (const o of onway.filter((x) => x.auto_deliver_at && Date.parse(x.auto_deliver_at) <= now && !x.delivered_at
-                                    && x.fulfilment !== 'collection')) {
+                                    && x.fulfilment !== 'collection' && !held(x))) {
     if (late()) break;
     const r = await P.svc('PATCH', 'orders?id=eq.' + enc(o.id) + '&status=eq.dispatched&delivered_at=is.null' +
-                          '&auto_deliver_at=lte.' + enc(iso(now)),
+                          '&auto_deliver_at=lte.' + enc(iso(now)) + (hold ? '&tracking_hold_at=is.null' : ''),
                           { status: 'delivered', delivered_at: iso(now), delivered_by: 'auto', updated_at: iso(now) });
     if (r && r.length) out.delivered++;
   }

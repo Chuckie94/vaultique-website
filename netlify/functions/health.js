@@ -184,6 +184,9 @@ const LATER = [
      backup copy asks of the database (Admin > Infrastructure Health). */
   { file: 'supabase-agreement.sql',        build: 97, what: 'the checkout agreement and the welcome email\'s record',
     probe: 'orders?select=agreed_at&limit=0' },
+  /* Build 103: an order's tracking history. */
+  { file: 'supabase-tracking.sql',         build: 103, what: 'an order\'s tracking history',
+    probe: 'order_tracking?select=id&limit=0' },
 ];
 async function probe(q) {
   try { await P.svc('GET', q); return true; } catch (e) {
