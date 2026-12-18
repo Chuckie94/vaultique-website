@@ -181,7 +181,11 @@
     signupConsentText: '',
     /* Build 90: the portal's shopping (supabase-shopping.sql), each on
        unless switched off in Settings > Customer Accounts. */
-    productAlerts: true, giftLists: true, shoppingPrefs: true, orderAgain: true
+    productAlerts: true, giftLists: true, shoppingPrefs: true, orderAgain: true,
+    /* Build 102: passkeys (assets/account.js), off until the owner has
+       switched them on in Supabase and then in Settings > Customer Accounts,
+       and offered only on the address they belong to. */
+    passkeys: false, passkeyDomain: 'vaultiqueboutique.com'
   };
   // Settings > Delivery & Collection. Defaults match the admin's, and the
   // wording matches the paragraph that used to be printed into the product
@@ -1241,6 +1245,23 @@
       return recent.map(bySku).filter(Boolean).map(function (p, i) { return productCard(p, i, false); });
     };
     ACCT.hooks.shopName = function () { return (SETTINGS && SETTINGS.businessName) || 'Vaultique Boutique Point'; };
+    /* BUILD 102 · the shop's time zone (Settings > General), for the times
+       in Download my personal data. */
+    ACCT.hooks.timezone = function () { return (SETTINGS && SETTINGS.timezone) || 'Africa/Lusaka'; };
+    /* BUILD 102 · the fresh check before closing the account, changing the
+       password, or adding or removing a passkey (assets/account.js,
+       confirmIdentity): a second client that keeps nothing. No storage and
+       no refreshing, and a name of its own, so it never touches the sign-in
+       this page runs on. A new one for each check, so no check outlives the
+       action it was for. */
+    var CHECKS = 0;
+    ACCT.hooks.checkClient = function () {
+      if (!WEB || !window.supabase || !window.supabase.createClient) return null;
+      return window.supabase.createClient(WEB.SUPABASE_URL, WEB.SUPABASE_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false,
+                storageKey: 'vbp-fresh-check-' + (++CHECKS) }
+      });
+    };
     /* BUILD 90 · the portal's shopping pages: Order again, Recently
        purchased, Shopping preferences. Pieces go to the cart the shop's
        own way, at today's prices, never more than it has. */

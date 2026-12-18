@@ -253,6 +253,33 @@ const theyAsked = { id: 'c-1', sender: 'customer', body: 'Do you have the tote i
     is(tapped.open && tapped.search === '', 'opens the website with the conversation showing, and the address tidied', J(tapped));
     await ctx.close();
 
+    /* Build 102: the two notes in the shop's own words (Settings > Live Chat). */
+    console.log('\nBuild 102: the two notes, in the shop\'s own words');
+    POLL = Object.assign({}, POLL, { unread: 0, messages: [theyAsked] });
+    ({ ctx, page } = await open({ offerNoteText: 'Shall we ping you when we answer?', replyNoteText: '  Your answer is in.\n' }));
+    await write(page, 'Is it still in stock?');
+    await page.click('#chatMin');
+    await page.waitForTimeout(300);
+    t = await toastText(page);
+    is(/Shall we ping you when we answer\?/.test(t) && !/We will reply here soon/.test(t) && /Notify me/.test(t),
+       'closing the chat offers the notification in the shop\'s words', t);
+    POLL = Object.assign({}, POLL, { unread: 1, messages: [theyAsked, shopSays('Yes, in tan and black.')] });
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForFunction(() => /Your answer is in/.test((document.getElementById('chatToast') || {}).textContent || ''),
+      null, { timeout: 6000 }).catch(() => {});
+    t = await toastText(page);
+    is(/^Your answer is in\.\s*Open chat/.test(t.replace(/\u00d7/g, '').trim()) && !/We have replied/.test(t),
+       'and the note when the shop replies, on one line, in its words', t);
+    await ctx.close();
+    POLL = Object.assign({}, POLL, { unread: 0, messages: [theyAsked] });
+    ({ ctx, page } = await open({ offerNoteText: '   ', replyNoteText: '' }));
+    await write(page, 'Is it still in stock?');
+    await page.click('#chatMin');
+    await page.waitForTimeout(300);
+    t = await toastText(page);
+    is(/We will reply here soon\. Get a notification when we do\?/.test(t), 'a box left empty: the words it had first', t);
+    await ctx.close();
+
     console.log('\nWhen it is not offered');
     ({ ctx, page } = await open({ replyPush: false }));
     await write(page, 'Hello');

@@ -184,6 +184,10 @@ exports.handler = async function (event) {
     if (await LIM.over(event, 'pay_check')) return LIM.refused('pay_check');
     let formats = true;
     try { P.formats(); } catch (e) { formats = false; }
+    /* BUILD 102 · the words of every email (assets/admin/emails.js): in
+       the bundle or not, for tools/live-check.cjs. Yes or no, nothing more. */
+    let emails = true;
+    try { require('./_emails').lib(); } catch (e) { emails = false; }
     const testKey = process.env.FLW_SECRET_KEY_TEST || '';
     const liveKey = process.env.FLW_SECRET_KEY_LIVE || '';
     const out = {
@@ -192,6 +196,7 @@ exports.handler = async function (event) {
       live: !!liveKey,
       hash: !!process.env.FLW_WEBHOOK_HASH,
       formats,
+      emails,
     };
     // BUILD 88 · what can be paid right now, and Lenco's keys: there or not.
     const on = await offer();

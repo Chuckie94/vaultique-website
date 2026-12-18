@@ -72,26 +72,29 @@ function dueNow(waiting, feed, meta, pricing, F, style) {
 
 /* One email for one customer, about each of their pieces. stop (build 93):
    the one-press link that stops all of that customer's alerts. */
-function compose(list, name, money, origin, stop) {
+/* BUILD 102 · the words are in Settings > Emails (one piece back, one
+   cheaper, or several). The one-press way to stop every alert is always
+   added under them: it is not the shop's to take away. */
+async function compose(list, name, money, origin, stop) {
   const link = (sku) => (origin ? origin + '/product/' + enc(sku) : '');
-  const lines = ['Hello ' + first(name) + ','];
-  list.forEach(({ a, p, now }) => {
+  const pieces = list.map(({ a, p, now }) => {
     const title = p.name || a.name || a.sku;
     const l = link(p.sku);
-    lines.push(a.kind === 'back'
+    return a.kind === 'back'
       ? title + ' is back in stock' + (now ? ', at ' + money(now) : '') + '.' + (l ? '\n' + l : '')
-      : title + ' is now ' + money(now) + ', down from ' + money(a.price_at) + ' when you asked.' + (l ? '\n' + l : ''));
+      : title + ' is now ' + money(now) + ', down from ' + money(a.price_at) + ' when you asked.' + (l ? '\n' + l : '');
   });
-  lines.push(list.length > 1 ? 'Each is as the shop has it now, and can sell out again quickly.'
-                             : 'It is as the shop has it now, and can sell out again quickly.');
-  lines.push('You asked for this email on {shop}\'s website, and it is sent once.' +
-             (origin ? ' To see or stop your alerts: ' + origin + '/account/alerts' : ' Your alerts are in your account.'));
-  if (stop && stop.url) lines.push('Stop all your alerts in one press, without signing in: ' + stop.url);
   const one = list.length === 1 ? list[0] : null;
-  const subject = one
-    ? (one.a.kind === 'back' ? 'Back in stock: ' : 'Price drop: ') + (one.p.name || one.a.name || one.a.sku)
-    : 'News about pieces you asked about';
-  return { subject, lines };
+  const id = !one ? 'alertSeveral' : one.a.kind === 'back' ? 'alertBackInStock' : 'alertPriceDrop';
+  const m = await require('./_emails').compose(id, {
+    first_name: first(name), name: String(name || ''),
+    piece: one ? (one.p.name || one.a.name || one.a.sku) : '',
+    pieces: pieces.join('\n\n'),
+    see_alerts: origin ? 'To see or stop your alerts: ' + origin + '/account/alerts' : 'Your alerts are in your account.'
+  });
+  const lines = m.lines.slice();
+  if (stop && stop.url) lines.push('Stop all your alerts in one press, without signing in: ' + stop.url);
+  return { subject: m.subject, lines };
 }
 
 async function run() {
@@ -158,7 +161,7 @@ async function run() {
     }
     if (!taken.length) continue;
     const stop = U.link('a', taken[0].a.customer_id, origin);
-    const mail = compose(taken, names[taken[0].a.customer_id], money, origin, stop);
+    const mail = await compose(taken, names[taken[0].a.customer_id], money, origin, stop);
     if (await M.shopMail(taken[0].a.email, mail.subject, mail.lines, stop ? { unsubscribe: stop } : null)) {
       out.emails++;
       out.sent += taken.length;

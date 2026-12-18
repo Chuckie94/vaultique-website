@@ -90,7 +90,14 @@ const CRITICAL = [
   'agreement',
   // BUILD 98 · who may call each function (CALLERS.md): a function that
   // stopped checking its callers is the failure every other check misses.
-  'callers'
+  'callers',
+  // BUILD 102 · every email in the shop's own words (Settings > Emails): a
+  // slip here changes what every customer is sent, or loses the link that
+  // confirms an account, the code, or the way off a list. And a customer's
+  // own copy of their data, on A4 (Download my personal data).
+  'emails', 'emails-same', 'emails-settings', 'data-pdf',
+  // BUILD 102 · passkeys: a real exchange with the browser's test authenticator, and the fresh check
+  'passkeys'
 ];   // build 86: account-portal and portal, a customer's own records; build 87: customer-requests, which can cancel an order;
      // build 88: Lenco, the checkout and its settings, and what may never be published;
      // build 89: delivery (a customer's instructions, the courier and tracking number, the platform's door) and the invoice;

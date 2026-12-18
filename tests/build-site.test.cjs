@@ -311,8 +311,10 @@ try {
   // 72 since build 99: both pages load assets/app-window.js, the shop
   // assets/shop-app.js, the admin assets/admin/settings/shop-app.js, and the
   // new offline page assets/offline.js.
-  is(stamps === 72 && wrong.length === 0, 'all 72 in the three pages, each matching its file', stamps + ' / ' + wrong.slice(0, 3).join(', '));
-  is(/72 script and stylesheet addresses fingerprinted/.test(r.out), 'and the deploy log says how many');
+  // 74 since build 102: the admin loads assets/admin/emails.js (the words of
+  // every email) and assets/admin/settings/emails.js (Settings > Emails).
+  is(stamps === 74 && wrong.length === 0, 'all 74 in the three pages, each matching its file', stamps + ' / ' + wrong.slice(0, 3).join(', '));
+  is(/74 script and stylesheet addresses fingerprinted/.test(r.out), 'and the deploy log says how many');
   const unstamp = (s) => s.replace(/\?v=[0-9a-f]{10}"/g, '"');
   is(unstamp(read(path.join(DIST, 'index.html'))) === read(path.join(SITE, 'index.html')),
      'index.html: nothing else in the page is changed');
@@ -519,6 +521,7 @@ try {
   const included = (/included_files\s*=\s*\[([^\]]*)\]/.exec(toml) || [])[1] || '';
   is(/"config\.js"/.test(included) && /"assets\/formats\.js"/.test(included), 'the functions still take config.js and formats.js with them');
   is(/"assets\/version\.js"/.test(included), 'and assets/version.js, for the health check (build 84)');
+  is(/"assets\/admin\/emails\.js"/.test(included), 'and assets/admin/emails.js, the words of every email (build 102)');
 
   /* Build 98: the version of Node, written down, and the same as the checks'. */
   const envBlock = /\n\[build\.environment\]\n([\s\S]*?)(\n\[|$)/.exec(toml);

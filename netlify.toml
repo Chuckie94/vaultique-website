@@ -57,7 +57,11 @@
   #
   # assets/version.js (build 84) is for the health check (health.js), so
   # that it says which build is live from the same file the admin reads.
-  included_files = ["config.js", "assets/formats.js", "assets/version.js"]
+  #
+  # assets/admin/emails.js (build 102) is the words of every email the
+  # website sends (_emails.js), the same file Settings > Emails previews
+  # with. Under assets/admin/: the customer app never has it.
+  included_files = ["config.js", "assets/formats.js", "assets/version.js", "assets/admin/emails.js"]
 
 # ---------------------------------------------------------------------
 # The product pulse.

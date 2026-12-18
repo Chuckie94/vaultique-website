@@ -117,6 +117,15 @@ async function summaryLines(o) {
   if (sec.length) lines.push('Security, the last day: ' + sec.join('; ') + '.');
   return lines;
 }
+/* BUILD 102 · the daily check's email, its words in Settings > Emails. */
+async function dailyMail(o, now, tz) {
+  const m = await require('./_emails').compose('monitorDaily', {
+    date: M.whenIn(now, tz).replace(/,? \d\d:\d\d$/, ''),
+    summary: (await summaryLines(o)).join('\n\n'),
+    health_link: P.siteOrigin({ headers: {} }) + '/admin.html#/health'
+  });
+  return { subject: m.subject, lines: m.lines };
+}
 function worthSending(o) {
   const i = o.incidents || {};
   return (o.open || []).length > 0 || (o.cleared || []).length > 0 || o.failedRuns > 0 ||
@@ -225,7 +234,7 @@ async function run(nowArg) {
 
   // The alerts due now: one message, by email and to the phone.
   if (settings.send && due.length) {
-    const msg = M.compose(due, tz, P.siteOrigin({ headers: {} }));
+    const msg = await M.compose(due, tz, P.siteOrigin({ headers: {} }));
     const r = await send(settings, msg);
     const way = how(r);
     if (way) {
@@ -252,12 +261,7 @@ async function run(nowArg) {
                 lastCopy: copies[0] || null, incidents: incidents || {} };
     st.summaryDay = today;
     if (worthSending(o)) {
-      const lines = ['The shop\'s checks for the last day, as Admin > Infrastructure Health shows them.']
-        .concat(await summaryLines(o))
-        .concat(['Admin > Infrastructure Health: ' + P.siteOrigin({ headers: {} }) + '/admin.html#/health',
-                 'This summary comes once a day, only when there is something to say. It can be switched off on the same page.']);
-      const r = await send(settings, { subject: 'The shop\'s daily check, ' + M.whenIn(now, tz).replace(/,? \d\d:\d\d$/, '') + ' ({shop})', lines },
-                           { emailOnly: true });
+      const r = await send(settings, await dailyMail(o, now, tz), { emailOnly: true });
       out.summary = r.email ? 'sent' : 'not sent';
     } else {
       out.summary = 'nothing to say';
@@ -286,4 +290,4 @@ exports.handler = M.recorded('monitor', async function () {
     return { statusCode: 500, body: JSON.stringify({ error: String((e && e.message) || e).slice(0, 200) }) };
   }
 });
-exports._internals = { run, probeAll, summaryLines, worthSending, send, recipients };
+exports._internals = { run, probeAll, summaryLines, worthSending, send, recipients, dailyMail };

@@ -235,10 +235,14 @@ const server = http.createServer((req, res) => {
        (netlify/functions/account-delete.js; tests/account-delete.test.cjs). */
     if (p === '/.netlify/functions/account-delete' && req.method === 'POST') {
       const asker = who(req);
-      CLOSES.push({ email: asker ? asker.email : null });
+      /* Build 102: with the fresh check's own sign-in, as "fresh". */
+      const checked = TOKENS[String(body.fresh || '')] || null;
+      CLOSES.push({ email: asker ? asker.email : null, checkedAs: checked ? checked.email : null,
+                    checkIsNew: !!body.fresh && body.fresh !== String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') });
       if (!asker) return send(401, { error: 'Please sign in again, then close your account.' });
       if (asker.admin) return send(403, { admin: true, error: 'This login is one of the shop\u2019s administrators, so it cannot ' +
         'be closed from the shop. That is done in the admin, Settings > Users & Roles.' });
+      if (!checked || checked.id !== asker.id) return send(401, { check: true, error: 'That check has run out.' });
       return send(200, { ok: true });
     }
     if (p.startsWith('/.netlify/functions/')) return send(200, {});
@@ -501,18 +505,25 @@ async function signIn(page, email) {
       await page.click('.ac-danger');                      // the first press asks again
       await page.waitForFunction(() => /permanently/.test((document.querySelector('.ac-danger') || {}).textContent || ''), null, { timeout: 5000 });
       await page.click('.ac-danger');                      // "Yes, close it permanently"
+      /* Build 102: then the fresh check, with the password. */
+      await page.waitForSelector('#ac_fresh_pw', { timeout: 5000 });
+      await page.fill('#ac_fresh_pw', PASSWORD);
+      await page.click('.ac-fresh-go');
     }
     const ctxC = await context(browser);
     const closer = await ctxC.newPage(); watch(closer);
     await signIn(closer, 'buyer@example.com');
     let before = CLOSES.length;
     await pressClose(closer);
-    await closer.waitForFunction(() => !document.querySelector('.ac-order') && !!document.querySelector('input[type=password]'),
+    /* Build 102: the sign-in's own email box, since the fresh check has a password box of its own. */
+    await closer.waitForFunction(() => !document.querySelector('.ac-order') && !!document.querySelector('#ac_email'),
       null, { timeout: 15000 }).catch(() => {});
     const gone = await closer.evaluate(() => ({ orders: document.querySelectorAll('.ac-order').length,
-      signInShown: !!document.querySelector('input[type=password]') }));
+      signInShown: !!document.querySelector('#ac_email') }));
     is(CLOSES.length === before + 1 && CLOSES[before].email === 'buyer@example.com' && gone.orders === 0 && gone.signInShown,
        'Close my account asks the website\'s function, as the customer, and leaves the page signed out', J({ calls: CLOSES.slice(before), gone }));
+    is(CLOSES[before] && CLOSES[before].checkedAs === 'buyer@example.com' && CLOSES[before].checkIsNew,
+       'build 102: with a fresh check of the same login (a sign-in of its own, not the page\'s)', J(CLOSES.slice(before)));
     await ctxC.close();
     const ctxAd = await context(browser);
     const adminShop = await ctxAd.newPage(); watch(adminShop);
@@ -521,7 +532,7 @@ async function signIn(page, email) {
     await pressClose(adminShop);
     await adminShop.waitForFunction(() => /Users & Roles/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
     const kept = await adminShop.evaluate(() => ({ said: /cannot be closed from the shop/.test(document.body.innerText),
-      stillIn: !document.querySelector('input[type=password]') }));
+      stillIn: !document.querySelector('#ac_email') && !document.querySelector('#ac_fresh_pw') }));
     is(CLOSES.length === before + 1 && kept.said && kept.stillIn,
        'an admin login pressing it on the shop is told why not, and stays signed in', J(kept));
     await ctxAd.close();

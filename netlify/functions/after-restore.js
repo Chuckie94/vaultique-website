@@ -168,14 +168,17 @@ async function mailReport(r) {
   if (!to) return false;
   const lost = r.findings.filter((f) => f.kind === 'payment_not_in_copy');
   const refunds = r.findings.filter((f) => f.kind === 'refund_not_in_copy');
-  return M.shopMail(to, 'After the restore: what the payment gateways say', [
-    'The website was restored from the copy of ' + r.since.replace('T', ' ').slice(0, 16) + ' UTC. Refunds are held until you press "The restore is finished" in Admin > Settings > Backups.',
-    r.settled + ' payment' + (r.settled === 1 ? '' : 's') + ' waiting in the copy ' + (r.settled === 1 ? 'was' : 'were') + ' confirmed paid by the gateway, and the customers emailed.',
-    lost.length ? 'Paid after the copy, so their orders were lost with it (contact each customer):\n' + lost.map((f) => '- ' + f.reference + ', ' + f.currency + ' ' + f.amount + ', ' + f.gateway + (f.mode === 'test' ? ' (test)' : '')).join('\n')
-                : 'No payment was made after the copy.',
-    refunds.length ? 'Refunded after the copy (do not refund these again):\n' + refunds.map((f) => '- ' + f.reference + ', ' + f.amount + (f.mode === 'test' ? ' (test)' : '')).join('\n')
-                   : 'No refund was made after the copy.',
-  ].concat(r.notes.length ? ['Notes:\n' + r.notes.map((n) => '- ' + n).join('\n')] : []));
+  // BUILD 102 · its words are in Settings > Emails.
+  const m = await require('./_emails').compose('afterRestore', {
+    copy_time: r.since.replace('T', ' ').slice(0, 16),
+    settled: r.settled + ' payment' + (r.settled === 1 ? '' : 's') + ' waiting in the copy ' + (r.settled === 1 ? 'was' : 'were') + ' confirmed paid by the gateway, and the customers emailed.',
+    lost: lost.length ? 'Paid after the copy, so their orders were lost with it (contact each customer):\n' + lost.map((f) => '- ' + f.reference + ', ' + f.currency + ' ' + f.amount + ', ' + f.gateway + (f.mode === 'test' ? ' (test)' : '')).join('\n')
+                      : 'No payment was made after the copy.',
+    refunds: refunds.length ? 'Refunded after the copy (do not refund these again):\n' + refunds.map((f) => '- ' + f.reference + ', ' + f.amount + (f.mode === 'test' ? ' (test)' : '')).join('\n')
+                            : 'No refund was made after the copy.',
+    notes: r.notes.length ? 'Notes:\n' + r.notes.map((n) => '- ' + n).join('\n') : ''
+  });
+  return M.shopMail(to, m.subject, m.lines);
 }
 
 exports.handler = async function (event) {

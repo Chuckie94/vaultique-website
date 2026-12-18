@@ -28,6 +28,15 @@
        shop. If the list cannot be read, nothing is closed.
      * Closing accounts switched off (Settings > Customer Accounts): the
        shop then closes an account when asked.
+     * BUILD 102 · anything without a fresh check (PLAN-CUSTOMER-APP-6.md,
+       section 7). The page asks the customer to prove again who they are,
+       with their password or a passkey, as a sign-in of its own, and sends
+       that sign-in's token as "fresh" in the body. It must be Supabase's,
+       for the same login as the Authorization token, and say (its amr
+       claim) that it signed in within the last ten minutes. So a phone left
+       signed in is not enough to close the account, and a check passed by
+       somebody else's login closes nothing. A page from before build 102
+       sends no check, and is told to reload.
    ===================================================================== */
 'use strict';
 const P = require('./_pay');
@@ -60,6 +69,49 @@ async function onAdminList(who) {
     (who.email && String(a.email || '').trim().toLowerCase() === who.email)));
 }
 
+/* BUILD 102 · the fresh check. What a token says of itself, read only
+   after Supabase has accepted it (whoIs): its middle part, as JSON. */
+const FRESH_MINUTES = 10;
+function claims(token) {
+  try {
+    const part = String(token || '').split('.')[1];
+    if (!part || part.length > 8000) return null;
+    const c = JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+    return c && typeof c === 'object' && !Array.isArray(c) ? c : null;
+  } catch (e) {
+    return null;
+  }
+}
+/* When the token's sign-in happened, in seconds: the newest of the ways it
+   was signed in (Supabase's amr claim: password, passkey, ...). 0 when it
+   says nothing. A refreshed token keeps its sign-in's time, so an old
+   sign-in never looks fresh. */
+function signedInAt(token) {
+  const c = claims(token);
+  if (!c || !Array.isArray(c.amr)) return 0;
+  let at = 0;
+  for (const m of c.amr) {
+    const t = Number(m && m.timestamp);
+    if (Number.isFinite(t) && t > at) at = t;
+  }
+  return at;
+}
+function isFresh(token, nowMs) {
+  const at = signedInAt(token);
+  if (!at) return false;
+  const age = (nowMs === undefined ? Date.now() : nowMs) / 1000 - at;
+  return age <= FRESH_MINUTES * 60 && age >= -120;     // two minutes either way for the clocks
+}
+function readBody(event) {
+  try {
+    const raw = event && event.body ? (event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body) : '';
+    const b = raw ? JSON.parse(raw) : {};
+    return b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+  } catch (e) {
+    return {};
+  }
+}
+
 async function removeLogin(id) {
   const key = P.serviceKey();
   const res = await fetch(authBase() + '/admin/users/' + encodeURIComponent(id), {
@@ -82,7 +134,13 @@ const SAY = {
   admin: 'This login is one of the shop’s administrators, so it cannot be closed from the shop. ' +
          'That is done in the admin, Settings > Users & Roles.',
   failed: 'Your account could not be closed just now. Nothing has been removed. Please try again in a ' +
-          'minute, or message us.'
+          'minute, or message us.',
+  // build 102 · the fresh check
+  noCheck: 'Closing your account now asks you to confirm it is you first. Reload this page, then close ' +
+           'your account again. Nothing has been removed.',
+  checkAgain: 'That check has run out. Please confirm it is you again, then close your account. Nothing ' +
+              'has been removed.',
+  otherLogin: 'That check was for a different account, so nothing has been removed.'
 };
 
 exports.handler = async function (event) {
@@ -97,6 +155,14 @@ exports.handler = async function (event) {
     const s = (await settings('customer-accounts')) || {};
     if (s.accountDeletion === false) return P.json(403, { error: SAY.off });
     if (await onAdminList(who)) return P.json(403, { error: SAY.admin, admin: true });
+
+    // BUILD 102 · the fresh check: the same login, signed in just now
+    const fresh = String(readBody(event).fresh || '').trim();
+    if (!fresh) return P.json(401, { error: SAY.noCheck, check: true });
+    const checked = fresh === token ? who : fresh.length > 8192 ? null : await whoIs(fresh);
+    if (!checked) return P.json(401, { error: SAY.checkAgain, check: true });
+    if (checked.id !== who.id) return P.json(403, { error: SAY.otherLogin, check: true });
+    if (!isFresh(fresh)) return P.json(401, { error: SAY.checkAgain, check: true });
 
     if (!(await removeLogin(who.id))) return P.json(502, { error: SAY.failed });
 
@@ -116,4 +182,4 @@ exports.handler = async function (event) {
   }
 };
 
-module.exports._internals = { whoIs, onAdminList, removeLogin, SAY };
+module.exports._internals = { whoIs, onAdminList, removeLogin, SAY, signedInAt, isFresh, FRESH_MINUTES };

@@ -15,6 +15,11 @@
    checked is exactly what would reach the database. What the shop front
    does with the words is enquire-chat.browser.cjs; what the notification
    function does with the hours is chat-push.test.cjs.
+
+   BUILD 102: the words of the notes and notifications the chat sends by
+   itself (the customer's three, the team's six), their boxes, what they
+   save and what they refuse. What the phones show is chat-push.test.cjs;
+   what the chat window shows is chat-notify.browser.cjs.
    =========================================================================== */
 const http = require('http');
 const fs = require('fs');
@@ -268,6 +273,71 @@ const ENQ = {
       const b = page.locator('.card').filter({ hasText: 'Telling a customer you have replied' }).first();
       await b.screenshot({ path: path.join(process.env.SHOT_DIR, 'settings-reply-notify.png') });
     }
+    await ctx.close();
+
+    /* ================================================================== */
+    console.log('\nBuild 102: the words of the notes and notifications the chat sends by itself');
+    const ORIG = {
+      offerNoteText: 'We will reply here soon. Get a notification when we do?',
+      notifyReplyText: 'We have replied to your message. Tap to read it.',
+      replyNoteText: 'We have replied to your message.',
+      notifyNewTitle: '{who} wrote to the shop', notifyNewText: 'Tap to answer.',
+      notifyPassedTitle: 'A conversation was passed to you', notifyPassedText: '{who} is waiting for an answer.',
+      notifyMentionTitle: '{author} mentioned you', notifyMentionText: 'In the chat with {who}.'
+    };
+    const TEAM = 'What your team\u2019s notifications say';
+    ({ ctx, page } = await open({ access: OWNER, pub: {}, priv: {} }));
+    const rep2 = await card(page, 'Telling a customer you have replied');
+    const team = await card(page, TEAM);
+    const inCard = (c, ks) => ks.every(k => c && c.fields.some(f => f.id === 'f_' + k && f.value === ORIG[k] && f.placeholder === ORIG[k]));
+    is(inCard(rep2, ['offerNoteText', 'notifyReplyText', 'replyNoteText']),
+       'the customer\'s three: the offer of a notification, the notification, and the note while the website is open, ' +
+       'each holding its words until now (and showing them in grey when emptied)', J(rep2 && rep2.fields));
+    is(inCard(team, ['notifyNewTitle', 'notifyNewText', 'notifyPassedTitle', 'notifyPassedText', 'notifyMentionTitle', 'notifyMentionText']),
+       'your team\'s six: a customer writes, a conversation passed, named in a note, each title and the words under it', J(team && team.fields));
+    is(team && /\{who\}/.test(team.note) && /\{author\}/.test(team.note) && /empty box says the words it had first/.test(team.note),
+       'the note says what {who} and {author} are filled in with, and what an empty box says', team && team.note);
+    is(await hidden(page, 'f_notifyNewTitle'), 'your team\'s are folded away to begin with, like Saved answers');
+    await page.fill('#f_notifyReplyText', 'The shop has answered you.');
+    await page.fill('#f_replyNoteText', 'We have answered.');
+    await page.locator('.card').filter({ hasText: TEAM }).locator('.grp-fold-btn').click();
+    await page.fill('#f_notifyNewTitle', 'New message from {who}');
+    await page.fill('#f_notifyMentionTitle', '{author} needs you about {who}');
+    await page.fill('#f_notifyMentionText', '');
+    await save(page);
+    w = (await chatWrites(page)).pop();
+    const d2 = (w && w.row.data) || {};
+    is(/Saved/.test(await status(page)) && d2.notifyReplyText === 'The shop has answered you.' && d2.replyNoteText === 'We have answered.' &&
+       d2.notifyNewTitle === 'New message from {who}' && d2.notifyMentionTitle === '{author} needs you about {who}',
+       'the words typed are saved in the Live Chat row, {who} and {author} as typed', J(d2));
+    is(d2.notifyMentionText === '' && d2.notifyPassedTitle === ORIG.notifyPassedTitle && d2.offerNoteText === ORIG.offerNoteText,
+       'an emptied box is saved empty (the original words are then said), the others keep theirs', J(d2));
+    for (const [id, typed, want] of [
+      ['notifyNewTitle', '{shop} has a message', /Only \{who\} can be filled in here/],
+      ['notifyMentionTitle', '{author} named {customer}', /Only \{author\} and \{who\} can be filled in here/],
+      ['notifyReplyText', 'Hello {who}', /Nothing is filled in here/],
+      ['replyNoteText', 'We have answered {', /Nothing is filled in here/]]) {
+      const before = (await chatWrites(page)).length;
+      await page.fill('#f_' + id, typed);
+      await save(page);
+      const said = await errOf(page, 'f_' + id);
+      is(want.test(said) && (await chatWrites(page)).length === before, '"' + typed + '": "' + said + '", and nothing saved', said);
+      await page.fill('#f_' + id, ORIG[id]);
+    }
+    await page.locator('#f_replyPush').evaluate(b => b.click());
+    await page.waitForTimeout(200);
+    is(await hidden(page, 'f_offerNoteText') && await hidden(page, 'f_notifyReplyText') && !(await hidden(page, 'f_replyNoteText')),
+       'with the offer off, its two boxes go away; the note while the website is open stays (it shows either way)');
+    await ctx.close();
+    /* A word that cannot be filled in, in the folded section, saved by an
+       older page or typed elsewhere: Save opens the fold to show it. */
+    ({ ctx, page } = await open({ access: OWNER, pub: { chat: { notifyPassedText: '{who} waits in {room}' } }, priv: {} }));
+    const was = await hidden(page, 'f_notifyPassedText');
+    await page.fill('#f_enquireFaq', 'A question for you.');
+    await save(page);
+    const said2 = await errOf(page, 'f_notifyPassedText');
+    is(was && !(await hidden(page, 'f_notifyPassedText')) && /Only \{who\}/.test(said2) && (await chatWrites(page)).length === 0,
+       'a {word} it cannot fill in, in your team\'s folded section: Save opens it to say so, and saves nothing', J([was, said2]));
     await ctx.close();
 
     /* ================================================================== */

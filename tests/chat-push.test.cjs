@@ -16,6 +16,9 @@
    and Mozilla's, and this test hands those addresses to its own push
    service; one naming an address inside a network, or any other site, is
    never posted to, never counted as failing and never deleted.
+
+   BUILD 102: the words of each notification are the shop's own, from
+   Settings > Live Chat; with nothing written, exactly the words before.
    =========================================================================== */
 const http = require('http');
 const path = require('path');
@@ -232,6 +235,94 @@ const server = http.createServer((req, res) => {
     is(replyDeleted.length === 0, 'and none of them is deleted or counted as failing: they are simply not used', JSON.stringify(replyDeleted));
     is(logged.filter((m) => /not sent: .* is not a browser push service/.test(m)).length === 3 && !logged.some((m) => /wpush|send\/x|\/push\//.test(m)),
        'each is named in the log by its host alone, never its whole address', logged.join(' | '));
+
+    /* ---- build 102: the notifications' words, the shop's own ---- */
+    console.log('\nBuild 102: the words, in Settings > Live Chat');
+    const { WORDS, words } = mod._internals;
+    const W = (set, name, values) => words(set, name, values);
+    is(W({}, 'notifyNewTitle', { who: 'Precious' }) === 'Precious wrote to the shop' &&
+       W({}, 'notifyNewText', { who: 'Precious' }) === 'Tap to answer.' &&
+       W({}, 'notifyPassedTitle', { who: 'Precious' }) === 'A conversation was passed to you' &&
+       W({}, 'notifyPassedText', { who: 'Precious' }) === 'Precious is waiting for an answer.' &&
+       W({}, 'notifyMentionTitle', { author: 'Mwila', who: 'Precious' }) === 'Mwila mentioned you' &&
+       W({}, 'notifyMentionText', { author: 'Mwila', who: 'Precious' }) === 'In the chat with Precious.' &&
+       W({}, 'notifyReplyText', {}) === 'We have replied to your message. Tap to read it.',
+       'nothing written: each notification says exactly what it said before build 102');
+    /* The page's defaults are what the shop sees in the boxes; saving the
+       page unchanged must change nothing the phones show. */
+    const fs = require('fs'), vm = require('vm');
+    let pageDefaults = null, pageSetting = null;
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'assets', 'admin', 'settings', 'chat.js'), 'utf8'), {
+      window: { VBP_ADMIN: { store: { registerDefaults: (k, d) => { if (k === 'chat') pageDefaults = d; } },
+                             registerSetting: (x) => { pageSetting = x; } } },
+      document: {}
+    });
+    const differ = Object.keys(WORDS).filter((k) => !pageDefaults || pageDefaults[k] !== WORDS[k].text);
+    is(pageSetting && !differ.length, 'Settings > Live Chat shows the same words in its boxes, so saving it unchanged changes nothing',
+       differ.join(', '));
+    const chatSrc = fs.readFileSync(path.join(__dirname, '..', 'assets', 'chat.js'), 'utf8');
+    const note = (k) => chatSrc.indexOf(k + ": '" + pageDefaults[k] + "'") > -1 &&
+                        chatSrc.indexOf('ownWords(SET.' + k + ", '" + pageDefaults[k] + "')") > -1;
+    is(!!pageDefaults && note('replyNoteText') && note('offerNoteText'),
+       'and the chat window\'s two notes by its button say the page\'s words until the shop writes its own');
+
+    const OWN = { pushPreview: false,
+      notifyNewTitle: 'New message from {who}', notifyNewText: 'Open Live Chats to answer {who}.',
+      notifyPassedTitle: 'Yours now: {who}', notifyPassedText: '{who} needs you.',
+      notifyMentionTitle: '{author} needs you', notifyMentionText: 'About {who}.',
+      notifyReplyText: 'The shop has answered you.' };
+    chatSettings = OWN;
+    before = pushes.length;
+    await call({ kind: 'message', conversation: 'c1', message: 'm20' });
+    let got = pushes[before] ? open(pushes[before].body) : {};
+    is(got.title === 'New message from Precious' && got.body === 'Open Live Chats to answer Precious.',
+       'a customer writes: the shop\'s words, {who} filled in, as the phone opens it', JSON.stringify(got));
+    before = pushes.length;
+    await call({ kind: 'handover', conversation: 'c1', to: '11111111-1111-1111-1111-111111111111' });
+    got = pushes[before] ? open(pushes[before].body) : {};
+    is(got.title === 'Yours now: Precious' && got.body === 'Precious needs you.',
+       'a conversation passed to somebody: the shop\'s words', JSON.stringify(got));
+    before = pushes.length;
+    await call({ kind: 'mention', conversation: 'c1', note: 'n1' });
+    got = pushes[before] ? open(pushes[before].body) : {};
+    is(got.title === 'Mwila needs you' && got.body === 'About Precious.',
+       'named in a colleague\'s note: the shop\'s words, {author} and {who} filled in', JSON.stringify(got));
+    replySubs = [{ id: 'rs1', endpoint: here, p256dh: ua.getPublicKey().toString('base64url'),
+                   auth: authSecret.toString('base64url'), fails: 0, created_at: new Date().toISOString() }];
+    lastCustomerAt = new Date().toISOString();
+    before = pushes.length;
+    await call({ kind: 'reply', conversation: 'r1', message: 'm21' });
+    got = pushes[before] ? open(pushes[before].body) : {};
+    is(got.title === 'Vaultique Boutique Point' && got.body === 'The shop has answered you.' && got.url === '/?chat=open',
+       'the customer\'s notification that the shop has replied: the shop\'s words, under the shop\'s name', JSON.stringify(got));
+
+    chatSettings = Object.assign({}, OWN, { pushPreview: true });
+    before = pushes.length;
+    await call({ kind: 'message', conversation: 'c1', message: 'm22' });
+    got = pushes[before] ? open(pushes[before].body) : {};
+    is(got.title === 'New message from Precious' && /black tote/.test(got.body || ''),
+       'with "Show what the customer wrote" on, the words under it are still what they wrote', JSON.stringify(got));
+
+    chatSettings = { pushPreview: false, notifyNewTitle: '{shop} has a message from {who}', notifyNewText: '  \n ' };
+    before = pushes.length;
+    await call({ kind: 'message', conversation: 'c1', message: 'm23' });
+    got = pushes[before] ? open(pushes[before].body) : {};
+    is(got.title === 'Precious wrote to the shop' && got.body === 'Tap to answer.',
+       'a {word} it cannot fill in, or a box left empty: the original words, never the brackets', JSON.stringify(got));
+    is(W({ notifyNewTitle: 'Hi {who' }, 'notifyNewTitle', { who: 'P' }) === 'P wrote to the shop' &&
+       W({ notifyNewTitle: 'Hi who}' }, 'notifyNewTitle', { who: 'P' }) === 'P wrote to the shop' &&
+       W({ notifyNewTitle: '{WHO} wrote' }, 'notifyNewTitle', { who: 'P' }) === 'P wrote to the shop' &&
+       W({ notifyReplyText: 'Hello {who}' }, 'notifyReplyText', { who: 'P' }) === 'We have replied to your message. Tap to read it.' &&
+       W({ notifyNewTitle: 42 }, 'notifyNewTitle', { who: 'P' }) === 'P wrote to the shop',
+       'a stray bracket, a {WORD} in capitals, {who} where the customer\'s notification fills nothing in, or not words at all: the original words');
+    is(W({ notifyNewTitle: 'Message\nfrom  {who}\u2028now\u0007' }, 'notifyNewTitle', { who: 'P' }) === 'Message from P now',
+       'always one line: line breaks and control characters become one space');
+    is(W({ notifyMentionTitle: '{who} via {author}' }, 'notifyMentionTitle', { who: '{author}', author: 'Mwila' }) === '{author} via Mwila',
+       'what a customer typed as their name goes in as it is, never read again for {words}');
+    const long = W({ notifyNewTitle: 'x'.repeat(200) + ' {who}' }, 'notifyNewTitle', { who: 'P' });
+    is(long.length === 120 && /\u2026$/.test(long) && W({ notifyReplyText: 'y'.repeat(400) }, 'notifyReplyText', {}).length === 240,
+       'never longer than a phone shows: titles 120 characters, the words under them 240, cut with "…"', String(long.length));
+    chatSettings = {};
   } catch (e) { is(false, 'threw: ' + (e && e.stack)); }
   server.close();
   console.log(failures ? '\n  ✗ ' + failures + ' of ' + checks + ' checks FAILED' : '\n  the phone buzz: all ' + checks + ' checks passed');

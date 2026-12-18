@@ -32,6 +32,7 @@
 // =====================================================================
 const P = require('./_pay');
 const M = require('./_mail');
+const E = require('./_emails');     // build 102: the words, from Settings > Emails
 
 const MAX_PER_STEP = 25;      // a scheduled function has thirty seconds
 const STOP_AFTER_MS = 20000;
@@ -75,41 +76,48 @@ function shipLines(o) {
   if (o.ship_tracking_url && /^https:\/\/[^\s<>"'`]+$/.test(o.ship_tracking_url)) out.push('Track it: ' + o.ship_tracking_url);
   return out.length ? [out.join('\n')] : [];
 }
-function onItsWay(o) {
+/* BUILD 102 · The words of each email are in assets/admin/emails.js, and the
+   shop can change them in Settings > Emails. Here: what fills them in.
+   With nothing changed, each is word for word what build 101 sent
+   (tests/emails-same.test.cjs). */
+function yourOrder(o) {
   const l = link(o);
-  return ['Your order ' + o.ref + ' is on its way to you.' + (o.ship_note ? '\n' + o.ship_note : '')]
-    .concat(shipLines(o))
-    .concat(['Once it has arrived, please press Confirm delivery on your order. If it has not arrived by ' +
-          when(o.auto_deliver_at) + ', press Ask for more time; otherwise it will be marked delivered then.',
-          l ? 'Your order: ' + l : 'You can see your order on your account page.']);
+  return l ? 'Your order: ' + l : 'You can see your order on your account page.';
+}
+function orderValues(o) {
+  return { name: o.name || '', first_name: first(o.name), ref: o.ref, your_order: yourOrder(o), order_link: link(o) };
+}
+function courier(o) {
+  const s = shipLines(o);
+  return s.length ? s[0] : '';
+}
+function onItsWay(o) {
+  return E.compose('orderOnItsWay', Object.assign(orderValues(o), {
+    shop_note: o.ship_note || '', courier: courier(o), deliver_by: when(o.auto_deliver_at)
+  }));
 }
 /* BUILD 89 · the courier or tracking number, given after the "on its way"
    email went: told once more, with them. */
 function tracking(o) {
-  const l = link(o);
-  return ['Here are the delivery details for your order ' + o.ref + ', which is on its way to you.']
-    .concat(shipLines(o))
-    .concat([l ? 'Your order: ' + l : 'You can see your order on your account page.']);
+  return E.compose('orderTracking', Object.assign(orderValues(o), { courier: courier(o) }));
 }
 function reminder(o) {
-  const l = link(o);
   const left = Math.max(0, (Number(o.extend_max) || 0) - (Number(o.extend_used) || 0));
-  return ['Your order ' + o.ref + ' will be marked delivered on ' + when(o.auto_deliver_at) + '.',
-          'If it has arrived, please press Confirm delivery. If it has not, press Ask for more time' +
-          (left ? ' (' + (Number(o.extend_days) || 3) + ' more days, ' + left + (left === 1 ? ' time' : ' times') + ' left).' : '.') +
-          ' If there is a problem, reply to this email.',
-          l ? 'Your order: ' + l : 'You can see your order on your account page.'];
+  return E.compose('orderReminder', Object.assign(orderValues(o), {
+    deliver_by: when(o.auto_deliver_at),
+    more_days: String(Number(o.extend_days) || 3),
+    times_left: left ? left + (left === 1 ? ' time' : ' times') : ''
+  }));
 }
 function delivered(o) {
-  const collected = o.fulfilment === 'collection';
-  return ['Your order ' + o.ref + (collected ? ' has been collected.' : ' has been delivered.') +
-          (o.delivered_by === 'auto' ? ' The days to say it had arrived have passed, so it is now marked delivered.' : ''),
-          'Thank you for shopping with {shop}. If anything is not right, reply to this email.'];
+  const id = o.fulfilment === 'collection' ? 'orderCollected'
+           : o.delivered_by === 'auto' ? 'orderDeliveredAuto' : 'orderDelivered';
+  return E.compose(id, orderValues(o));
 }
 function refunded(o, money) {
-  return ['We have refunded ' + money(o.refund_amount) + ' for your order ' + o.ref +
-          (o.refund_ref ? ' (reference ' + o.refund_ref + ')' : '') + '.' + (o.refund_note ? '\n' + o.refund_note : ''),
-          'It goes back the way you paid. Mobile money usually arrives within a day; a card can take up to a week.'];
+  return E.compose('orderRefund', Object.assign(orderValues(o), {
+    amount: money(o.refund_amount), refund_ref: o.refund_ref || '', refund_note: o.refund_note || ''
+  }));
 }
 
 async function mark(id, col, guard) {
@@ -145,7 +153,8 @@ async function run() {
   for (const o of onway.filter((x) => x.dispatched_at && !x.dispatch_mailed_at && x.email
                                     && x.dispatched_at > fresh).slice(0, MAX_PER_STEP)) {
     if (late()) break;
-    if (await M.shopMail(o.email, 'Your order ' + o.ref + ' is on its way', ['Hello ' + first(o.name) + ','].concat(onItsWay(o)))) {
+    const m = await onItsWay(o);
+    if (await M.shopMail(o.email, m.subject, m.lines)) {
       await mark(o.id, 'dispatch_mailed_at');
       if (ship && o.ship_set_at) {
         await P.svc('PATCH', 'orders?id=eq.' + enc(o.id), { ship_mailed_at: iso(Date.now()) }, 'return=minimal').catch(() => {});
@@ -164,7 +173,8 @@ async function run() {
                                       && (x.ship_courier || x.ship_tracking || x.ship_tracking_url)
                                       && (!x.ship_mailed_at || x.ship_mailed_at < x.ship_set_at)).slice(0, MAX_PER_STEP)) {
       if (late()) break;
-      if (await M.shopMail(o.email, 'Delivery details for your order ' + o.ref, ['Hello ' + first(o.name) + ','].concat(tracking(o)))) {
+      const m = await tracking(o);
+      if (await M.shopMail(o.email, m.subject, m.lines)) {
         await P.svc('PATCH', 'orders?id=eq.' + enc(o.id), { ship_mailed_at: iso(Date.now()) }, 'return=minimal').catch(() => {});
         toldNow[o.id] = true;
         out.tracking++;
@@ -179,7 +189,8 @@ async function run() {
                                     && now >= Date.parse(x.auto_deliver_at) - Number(x.remind_days) * 86400000
                                     && now < Date.parse(x.auto_deliver_at)).slice(0, MAX_PER_STEP)) {
     if (late()) break;
-    if (await M.shopMail(o.email, 'Has your order ' + o.ref + ' arrived?', ['Hello ' + first(o.name) + ','].concat(reminder(o)))) {
+    const m = await reminder(o);
+    if (await M.shopMail(o.email, m.subject, m.lines)) {
       await mark(o.id, 'reminded_at', '&status=eq.dispatched');
       out.reminded++;
     }
@@ -202,8 +213,8 @@ async function run() {
   for (const o of (done || [])) {
     if (late()) break;
     if (!o.email || o.delivered_by === 'customer') continue;
-    const subject = 'Your order ' + o.ref + (o.fulfilment === 'collection' ? ' has been collected' : ' has been delivered');
-    if (await M.shopMail(o.email, subject, ['Hello ' + first(o.name) + ','].concat(delivered(o)))) {
+    const m = await delivered(o);
+    if (await M.shopMail(o.email, m.subject, m.lines)) {
       await mark(o.id, 'delivered_mailed_at');
       out.toldDelivered++;
     }
@@ -217,7 +228,8 @@ async function run() {
     for (const o of refunds) {
       if (late()) break;
       if (!o.email || !o.refund_state) continue;
-      if (await M.shopMail(o.email, 'Your refund for order ' + o.ref, ['Hello ' + first(o.name) + ','].concat(refunded(o, money)))) {
+      const m = await refunded(o, money);
+      if (await M.shopMail(o.email, m.subject, m.lines)) {
         await mark(o.id, 'refund_mailed_at');
         out.refunds++;
       }
@@ -263,19 +275,21 @@ async function instructionEmails(late, fresh) {
   let n = 0;
   for (const o of due) {
     if (late()) break;
-    const lines = [o.delivery_instructions
-        ? 'The customer has changed the delivery instructions for order ' + o.ref + '. They now read:\n' + o.delivery_instructions
-        : 'The customer has removed the delivery instructions for order ' + o.ref + '.',
-      [o.name, o.phone].filter(Boolean).join(', ') + (o.address ? '\nDelivery to: ' + o.address : ''),
-      'Please make sure whoever takes the order out has them. They are on the order in Admin > Orders, and are sent ' +
-      'to the platform with the order.'];
-    if (await M.shopMail(shopTo, 'Delivery instructions changed: order ' + o.ref, lines)) {
+    const m = await instructionsMail(o);
+    if (await M.shopMail(shopTo, m.subject, m.lines)) {
       await P.svc('PATCH', 'orders?id=eq.' + enc(o.id) + '&instructions_at=eq.' + enc(o.instructions_at),
                   { instructions_told_at: iso(Date.now()) }, 'return=minimal').catch(() => {});
       n++;
     }
   }
   return n;
+}
+
+function instructionsMail(o) {
+  return E.compose(o.delivery_instructions ? 'shopInstructionsChanged' : 'shopInstructionsRemoved', {
+    ref: o.ref, instructions: o.delivery_instructions || '',
+    customer: [o.name, o.phone].filter(Boolean).join(', ') + (o.address ? '\nDelivery to: ' + o.address : '')
+  });
 }
 
 /* ---- BUILD 87 · customers' requests (supabase-customer-requests.sql) ----
@@ -298,15 +312,12 @@ function pieces(rq) {
     .map((i) => (Number(i.qty) > 1 ? i.qty + ' \u00d7 ' : '') + (i.name || i.sku || ''))
     .filter(Boolean).join(', ');
 }
-function forTheShop(rq, o) {
-  const ref = rq.order_ref;
-  const what = {
-    cancel: 'A customer has asked to cancel order ' + ref + '.',
-    return: 'A customer has asked to return pieces from order ' + ref + '.',
-    exchange: 'A customer has asked to exchange pieces from order ' + ref + '.',
-    problem: 'A customer has reported a problem with order ' + ref + '.'
-  }[rq.kind] || 'A customer has asked about order ' + ref + '.';
-  const lines = [what];
+/* BUILD 102 · the words of each request email are in Settings > Emails. A
+   kind the database does not know (it allows only these four) keeps
+   build 101's words, which are not editable. */
+const SHOP_REQUEST = { cancel: 'shopRequestCancel', return: 'shopRequestReturn', exchange: 'shopRequestExchange',
+                       problem: 'shopRequestProblem' };
+function requestFacts(rq, o) {
   const facts = [];
   if (o && o.name) facts.push('Customer: ' + o.name);
   facts.push('Reason: ' + (REASON_SAID[rq.reason] || rq.reason));
@@ -314,52 +325,57 @@ function forTheShop(rq, o) {
   if (rq.wants) facts.push('Would like instead: ' + rq.wants);
   if (rq.detail) facts.push('In their words: ' + rq.detail);
   facts.push('Request ' + rq.ref + ', ' + when(rq.created_at) + '.');
-  lines.push(facts.join('\n'));
-  lines.push('Accept or decline it in Admin > Orders on the website, or in the business platform\'s Online Orders. ' +
-             'The customer is emailed your answer.');
-  return lines;
+  return facts.join('\n');
 }
-function forTheCustomer(rq, o) {
+async function forTheShop(rq, o) {
+  const ref = rq.order_ref;
+  const id = SHOP_REQUEST[rq.kind];
+  if (id) return E.compose(id, { ref, details: requestFacts(rq, o) });
+  return { subject: 'Customer request: order ' + ref, lines: [
+    'A customer has asked about order ' + ref + '.',
+    requestFacts(rq, o),
+    'Accept or decline it in Admin > Orders on the website, or in the business platform\'s Online Orders. ' +
+    'The customer is emailed your answer.'] };
+}
+const CUSTOMER_REQUEST = {
+  accepted: { cancel: 'requestAcceptedCancel', return: 'requestAcceptedReturn', exchange: 'requestAcceptedExchange',
+              problem: 'requestAcceptedProblem' },
+  declined: { cancel: 'requestDeclinedCancel', return: 'requestDeclinedReturn', exchange: 'requestDeclinedExchange',
+              problem: 'requestDeclinedProblem' },
+  done: { cancel: 'requestDoneCancel', return: 'requestDoneReturn', exchange: 'requestDoneExchange',
+          problem: 'requestDoneProblem' }
+};
+async function forTheCustomer(rq, o) {
   const ref = rq.order_ref;
   const pcs = pieces(rq);
   const paidOnline = o && o.payment_method === 'online' && o.payment_status === 'paid';
-  const asked = {
-    cancel: 'to cancel your order ' + ref,
-    return: 'to return ' + (pcs || 'pieces') + ' from your order ' + ref,
-    exchange: 'to exchange ' + (pcs || 'pieces') + ' from your order ' + ref,
-    problem: 'about the problem with your order ' + ref
-  }[rq.kind] || 'about your order ' + ref;
-  const lines = [];
-  let subject;
-  if (rq.status === 'accepted') {
-    subject = 'Your request for order ' + ref + ': accepted';
-    lines.push(rq.kind === 'problem'
-      ? 'We have looked at the problem you reported with your order ' + ref + ', and we will put it right.'
-      : 'We have accepted your request ' + asked + '.');
-    if (rq.kind === 'cancel') {
-      lines.push(paidOnline
-        ? 'You paid online, so your money comes back the way you paid. We will email you when the refund is made.'
-        : 'We will email you again once it is cancelled.');
-    } else {
-      lines.push('We will be in touch to arrange it.');
-    }
-  } else if (rq.status === 'declined') {
-    subject = 'Your request for order ' + ref + ': not accepted';
-    lines.push('We are sorry: we could not accept your request ' + asked + '.');
-  } else {
-    subject = rq.kind === 'cancel' ? 'Your order ' + ref + ' is cancelled' : 'Your request for order ' + ref + ': done';
-    lines.push({
-      cancel: 'Your order ' + ref + ' is cancelled, as you asked.',
-      return: 'Your return from order ' + ref + ' is done.',
-      exchange: 'Your exchange from order ' + ref + ' is done.',
-      problem: 'The problem with your order ' + ref + ' has been put right.'
-    }[rq.kind] || 'Your request about order ' + ref + ' is done.');
-  }
+  const status = rq.status === 'accepted' || rq.status === 'declined' ? rq.status : 'done';
   // The shop's word, the first time the customer hears, and with a refusal.
-  if (rq.answer && (rq.customer_told == null || rq.status === 'declined')) lines.push('From the shop: ' + rq.answer);
-  lines.push('If you have a question, reply to this email.');
+  const answer = rq.answer && (rq.customer_told == null || rq.status === 'declined') ? rq.answer : '';
   const base = P.siteOrigin();
-  if (base) lines.push('Your order: ' + base + '/account/orders/' + enc(ref));
+  const page = base ? base + '/account/orders/' + enc(ref) : '';
+  let id = CUSTOMER_REQUEST[status][rq.kind];
+  if (id === 'requestAcceptedCancel' && paidOnline) id = 'requestAcceptedCancelPaid';
+  if (id) {
+    return E.compose(id, { first_name: first(o && o.name), name: (o && o.name) || '', ref, pieces: pcs || 'pieces',
+                           shop_answer: answer, order_page: page });
+  }
+  // Build 101's words, for a kind the database does not know.
+  const lines = ['Hello ' + first(o && o.name) + ','];
+  let subject;
+  if (status === 'accepted') {
+    subject = 'Your request for order ' + ref + ': accepted';
+    lines.push('We have accepted your request about your order ' + ref + '.', 'We will be in touch to arrange it.');
+  } else if (status === 'declined') {
+    subject = 'Your request for order ' + ref + ': not accepted';
+    lines.push('We are sorry: we could not accept your request about your order ' + ref + '.');
+  } else {
+    subject = 'Your request for order ' + ref + ': done';
+    lines.push('Your request about order ' + ref + ' is done.');
+  }
+  if (answer) lines.push('From the shop: ' + answer);
+  lines.push('If you have a question, reply to this email.');
+  if (page) lines.push('Your order: ' + page);
   return { subject, lines };
 }
 
@@ -396,11 +412,8 @@ async function requestEmails(late, fresh) {
     for (const rq of fresh1) {
       if (late() || !shopTo) break;
       const o = byId[String(rq.order_id)] || null;
-      const subject = {
-        cancel: 'Customer request: cancel order ', return: 'Customer request: a return from order ',
-        exchange: 'Customer request: an exchange from order ', problem: 'Customer request: a problem with order '
-      }[rq.kind] || 'Customer request: order ';
-      if (await M.shopMail(shopTo, subject + rq.order_ref, forTheShop(rq, o))) {
+      const m = await forTheShop(rq, o);
+      if (await M.shopMail(shopTo, m.subject, m.lines)) {
         await P.svc('PATCH', 'order_requests?id=eq.' + enc(rq.id) + '&shop_told_at=is.null',
                     { shop_told_at: iso(Date.now()) }, 'return=minimal');
         told.shop++;
@@ -412,8 +425,8 @@ async function requestEmails(late, fresh) {
     if (late()) break;
     const o = byId[String(rq.order_id)];
     if (!o || !o.email) continue;
-    const m = forTheCustomer(rq, o);
-    if (await M.shopMail(o.email, m.subject, ['Hello ' + first(o.name) + ','].concat(m.lines))) {
+    const m = await forTheCustomer(rq, o);
+    if (await M.shopMail(o.email, m.subject, m.lines)) {
       await P.svc('PATCH', 'order_requests?id=eq.' + enc(rq.id), { customer_told: rq.status }, 'return=minimal');
       told.customer++;
     }
@@ -465,7 +478,8 @@ async function tellRefunds(ids, budget) {
     const took = await P.svc('PATCH', 'orders?id=eq.' + enc(o.id) + '&refund_mailed_at=is.null',
                              { refund_mailed_at: iso(Date.now()) }).catch(() => null);
     if (!(took && took.length)) continue;
-    if (await M.shopMail(o.email, 'Your refund for order ' + o.ref, ['Hello ' + first(o.name) + ','].concat(refunded(o, money)))) {
+    const m = await refunded(o, money);
+    if (await M.shopMail(o.email, m.subject, m.lines)) {
       n++;
     } else {
       await P.svc('PATCH', 'orders?id=eq.' + enc(o.id), { refund_mailed_at: null }, 'return=minimal').catch(() => {});
@@ -475,4 +489,6 @@ async function tellRefunds(ids, budget) {
 }
 
 exports._internals = { run, when, link, tellRefunds, requestEmails, forTheShop, forTheCustomer, FRESH_HOURS, MAX_PER_STEP,
-                       shipLines, onItsWay, tracking, instructionEmails };
+                       shipLines, onItsWay, tracking, instructionEmails,
+                       // build 102: each email, made as it is sent
+                       reminder, delivered, refunded, instructionsMail };

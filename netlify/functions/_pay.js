@@ -1086,25 +1086,24 @@ async function attentionEmail(s, pay, d) {
   // exactly as they were.
   const gw = d.provider === 'lenco' ? 'Lenco' : 'Flutterwave';
   const twice = !!d.duplicateOf;
+  // BUILD 102 · the words are in Settings > Emails; a TEST payment's first
+  // line and "[TEST]" stay as they are (W-04).
+  const m = await require('./_emails').compose(twice ? 'shopPaidTwice' : 'shopPaymentAttention', {
+    ref, gateway: gw, shop,
+    payment: 'The order: ' + money(Number(pay.amount)) + '\n' +
+      'Received: ' + got + how + '\n' +
+      (d.flw_ref ? 'Flutterwave reference: ' + d.flw_ref + '\n' : '') +
+      (d.lenco_ref ? 'Lenco reference: ' + d.lenco_ref + '\n' : '') +
+      'Our reference: ' + pay.tx_ref +
+      (twice ? '\nThe payment that paid the order: ' + d.duplicateOf : ''),
+    customer: 'Customer: ' + (o.name || '') + '\nPhone: ' + (o.phone || '') + '\nEmail: ' + (o.email || ''),
+  });
   const sendMail = require('./send-email')._internals.sendMail;
   await sendMail(Object.assign(M.accountConfig(account), {
     senderName: n.senderName || shop,
     to: shopTo,
-    subject: (test ? '[TEST] ' : '') + (twice ? 'Paid twice, refund one: order ' : 'Payment needs attention: order ') + ref,
-    text: (test ? 'A TEST payment, made in Test mode: no money moved.\n\n' : '') +
-      (twice ? 'A second payment came in for order ' + ref + ', which another payment had already paid.\n\n'
-             : 'A payment came in for order ' + ref + ', but it does not match the order.\n\n') +
-      'The order: ' + money(Number(pay.amount)) + '\n' +
-      'Received: ' + got + how + '\n' +
-      (d.flw_ref ? 'Flutterwave reference: ' + d.flw_ref + '\n' : '') +
-      (d.lenco_ref ? 'Lenco reference: ' + d.lenco_ref + '\n' : '') +
-      'Our reference: ' + pay.tx_ref + '\n' +
-      (twice ? 'The payment that paid the order: ' + d.duplicateOf + '\n' : '') + '\n' +
-      (twice ? 'The order is paid once and counted once. This second payment is not counted anywhere: ' +
-               'refund it to the customer from your ' + gw + ' account, then let them know.\n\n'
-             : 'Nothing has been marked paid, and the order stays open. Check the payment in your ' +
-               gw + ' dashboard, then contact the customer.\n\n') +
-      'Customer: ' + (o.name || '') + '\nPhone: ' + (o.phone || '') + '\nEmail: ' + (o.email || ''),
+    subject: (test ? '[TEST] ' : '') + m.subject,
+    text: (test ? 'A TEST payment, made in Test mode: no money moved.\n\n' : '') + m.text,
   }));
   return { sent: 1 };
 }
@@ -1183,40 +1182,55 @@ async function confirmByEmail(s, orderId, mode, late, provider) {
     const sendMail = require('./send-email')._internals.sendMail;
     const base = Object.assign(M.accountConfig(account), { senderName: n.senderName || shop });
     let sent = 0;
+    // BUILD 102 · a live payment's words are in Settings > Emails; a TEST
+    // payment's stay exactly as they are, never editable (W-04).
+    const E = require('./_emails');
+    const summary = parts.join('\n');
     if (s.pay.onlineConfirmEmail !== false && o.email) {
       try {
-        await sendMail(Object.assign({}, base, {
-          to: o.email,
-          subject: test ? '[TEST] Test payment \u2014 order ' + o.ref + ', no money taken'
-                        : 'Payment received \u2014 order ' + o.ref,
-          text: 'Hello ' + (o.name || '') + ',\n\n' +
-                (test ? 'This was a TEST payment, made while the shop was testing online payment. ' +
-                        'No money was taken, and this is not a receipt.'
-                      : 'Thank you. We have received your payment.') + '\n\n' +
-                parts.join('\n') + '\n\n' +
-                (test ? '' : 'We will be in touch about your order shortly.\n\n') + (n.signature || shop),
-        }));
+        let subject, text;
+        if (test) {
+          subject = '[TEST] Test payment \u2014 order ' + o.ref + ', no money taken';
+          text = 'Hello ' + (o.name || '') + ',\n\n' +
+                 'This was a TEST payment, made while the shop was testing online payment. ' +
+                 'No money was taken, and this is not a receipt.' + '\n\n' + summary + '\n\n' + (n.signature || shop);
+        } else {
+          const m = await E.compose('paymentReceived', {
+            name: o.name || '', first_name: (String(o.name || '').trim().split(/\s+/)[0]) || 'there', ref: o.ref, summary, shop,
+          });
+          subject = m.subject;
+          text = m.text + '\n\n' + (n.signature || shop);
+        }
+        await sendMail(Object.assign({}, base, { to: o.email, subject, text }));
         sent++;
       } catch (e) { /* the payment stands whether or not the email goes */ }
     }
     const shopTo = s.contact.email || n.replyTo || n.senderEmail;
     if (s.pay.onlineNotifyShop !== false && shopTo) {
       try {
-        await sendMail(Object.assign({}, base, {
-          to: shopTo,
-          subject: (late ? '[CHECK STOCK] ' : '') +
-                   (test ? '[TEST] Test payment: order ' + o.ref + ' \u2014 no money moved'
-                         : 'Paid online: order ' + o.ref + ' \u2014 ' + money(o.paid_amount)),
-          text: (late ? 'PAID LATE. This payment arrived after the payment window had closed, when the order ' +
+        // "[CHECK STOCK]" and the PAID LATE warning stay in front, always.
+        const lateSaid = late ? 'PAID LATE. This payment arrived after the payment window had closed, when the order ' +
                         'had already been cancelled for not being paid, and it has brought the order back. ' +
                         'Nothing was set aside for it meanwhile, so the piece may have sold since: check it is ' +
                         'still there before you confirm the order, and if it is not, refund the customer from ' +
-                        'your ' + gw + (gw === 'Lenco' ? ' account' : ' dashboard') + '.\n\n' : '') +
-                (test ? 'A TEST payment was made on the website, in Test mode. No money moved: ' + gwTest +
-                        '. The order is marked TEST in the Orders tab.'
-                      : 'A customer has paid online.') + '\n\n' + parts.join('\n') + '\n\n' +
-                'Customer: ' + (o.name || '') + '\nPhone: ' + (o.phone || '') + '\nEmail: ' + (o.email || '') +
-                (o.notes ? '\nNotes: ' + o.notes : '') + '\n\nOpen the Orders tab in your admin to confirm it.',
+                        'your ' + gw + (gw === 'Lenco' ? ' account' : ' dashboard') + '.\n\n' : '';
+        const customer = 'Customer: ' + (o.name || '') + '\nPhone: ' + (o.phone || '') + '\nEmail: ' + (o.email || '') +
+                         (o.notes ? '\nNotes: ' + o.notes : '');
+        let subject, text;
+        if (test) {
+          subject = '[TEST] Test payment: order ' + o.ref + ' \u2014 no money moved';
+          text = 'A TEST payment was made on the website, in Test mode. No money moved: ' + gwTest +
+                 '. The order is marked TEST in the Orders tab.' + '\n\n' + summary + '\n\n' + customer +
+                 '\n\nOpen the Orders tab in your admin to confirm it.';
+        } else {
+          const m = await E.compose('shopPaidOnline', { ref: o.ref, amount: money(o.paid_amount), summary, customer, shop });
+          subject = m.subject;
+          text = m.text;
+        }
+        await sendMail(Object.assign({}, base, {
+          to: shopTo,
+          subject: (late ? '[CHECK STOCK] ' : '') + subject,
+          text: lateSaid + text,
         }));
         sent++;
       } catch (e) { /* as above */ }

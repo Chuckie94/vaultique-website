@@ -1133,6 +1133,26 @@ html.vbp-gated, html.vbp-gated body { background: var(--navy); overflow: hidden;
 .ac-danger{border-color:#c0392b;color:#c0392b}
 .ac-danger:hover{background:#c0392b;color:#fff}
 .ac-none{color:var(--muted);font-size:14px}
+/* BUILD 102 · passkeys and the fresh check (assets/account.js). */
+.pk-start{margin:0 0 2px}
+.pk-start .pk-continue{width:100%}
+.pk-start-note{text-align:center;margin-top:9px}
+.ac-or{display:flex;align-items:center;gap:12px;margin:16px 0 4px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.ac-or::before,.ac-or::after{content:'';flex:1 1 0;height:1px;background:var(--line)}
+.ac-fresh{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--radius-sm);padding:14px 16px 12px;margin:16px 0 4px;background:var(--cream)}
+.ac-fresh-t{font-size:14px;font-weight:600;color:var(--navy)}
+.ac-fresh .ac-actions{margin-top:12px}
+.ac-fresh .ac-or{margin:12px 0 0}
+.pk-list{display:grid;gap:12px}
+.pk-item{padding:13px 15px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.pk-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px 14px;flex-wrap:wrap}
+.pk-name{color:var(--navy);font-weight:500;font-size:14.5px;min-width:0;overflow-wrap:anywhere}
+.pk-acts{display:flex;gap:16px}
+.pk-when{margin-top:4px}
+.pk-edit{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.account-view .pk-edit input.pk-name-in{flex:1 1 200px;width:auto;min-width:0}
+.pk-pw-alt-row{margin-top:10px}
+.pk-start .ac-msg:empty,.pk-item .ac-msg:empty,.pk-card .pk-msg:empty,.pk-lmsg:empty{display:none}
 .icon-btn.is-in::after{content:'';position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 /* Text boxes only. A tick box is not a text box: stretched to the full
    width of its row it strands its own wording somewhere off to the

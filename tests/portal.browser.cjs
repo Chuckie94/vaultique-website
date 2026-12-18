@@ -535,10 +535,30 @@ const hello = (page) => page.evaluate(() => {
 
     await page.goto(base + '/account/data', { waitUntil: 'networkidle' });
     await page.waitForSelector('.pt-data', { timeout: 15000 });
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('.pt-data')]);
+    /* BUILD 102 · the download is a document on A4 (tests/data-pdf.test.cjs
+       checks how it is laid out); the data file is beside it, as before. */
+    const [pdfDl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('.pt-data')]);
+    const pdfText = fs.readFileSync(await pdfDl.path()).toString('latin1');
+    const pdfWords = [...pdfText.matchAll(/Tm \(((?:\\.|[^\\)])*)\) Tj ET/g)].map(m => m[1].replace(/\\([()\\])/g, '$1')).join(' | ');
+    is(/^Vaultique-my-data-\d{4}-\d\d-\d\d\.pdf$/.test(pdfDl.suggestedFilename()) && /^%PDF-1\.4\n/.test(pdfText) &&
+       /\/MediaBox \[0 0 595\.28 841\.89\]/.test(pdfText) && /%%EOF\n$/.test(pdfText),
+       'build 102: "Download my data (PDF)" gives an A4 document, named for the shop and the day', pdfDl.suggestedFilename());
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('.pt-data-json')]);
     const file = await dl.path();
     const got = JSON.parse(fs.readFileSync(file, 'utf8'));
-    is(/^Vaultique-my-data-\d{4}-\d\d-\d\d\.json$/.test(dl.suggestedFilename()), 'a file to keep, named for the shop and the day', dl.suggestedFilename());
+    is(/^Vaultique-my-data-\d{4}-\d\d-\d\d\.json$/.test(dl.suggestedFilename()), 'and the data file is still there, a press away, named the same way', dl.suggestedFilename());
+    is(/YOUR PERSONAL DATA/.test(pdfWords) && /buyer@example\.com/.test(pdfWords) && got.orders.length === 10 &&
+       got.orders.every(o => pdfWords.indexOf('Order ' + o.ref + ' |') > -1) && !/VB-THEIRS/.test(pdfWords) &&
+       /850 points/.test(pdfWords) && /Kept on this device only/.test(pdfWords),
+       'the document holds what the data file holds: the account, each of the ten orders, the points, this device; none of another\'s',
+       pdfWords.slice(0, 400));
+    if (process.env.SHOT_DIR) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(300);
+      await page.locator('.pt-data').evaluate(b => b.closest('.ac-card, .card, section, div').scrollIntoView());
+      await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'portal-data-phone.png') });
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
     is(got.account && got.account.email === 'buyer@example.com' && got.orders.length === 10 && !got.orders.some(o => o.ref === 'VB-THEIRS'),
        'the website\'s records of this customer, and none of another\'s', J(got).slice(0, 300));
     is(got.rewards && got.rewards.points && got.rewards.points.points === 850 && /business platform/.test(got.rewards.points.from),

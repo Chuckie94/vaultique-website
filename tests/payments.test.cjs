@@ -411,6 +411,7 @@ const server = http.createServer(async (req, res) => {
     r = await get(status, { check: '1' });
     is(r.body.test === false && r.body.hash === true && r.body.service === true && r.body.formats === true,
        'the admin can see which keys are installed', JSON.stringify(r.body));
+    is(r.body.emails === true, 'build 102: and that the words of every email are in the bundle (tools/live-check.cjs reads it)', JSON.stringify(r.body));
     process.env.FLW_SECRET_KEY_TEST = key;
     r = await get(status, { check: '1' });
     is(!JSON.stringify(r.body).includes('FLWSECK') && !JSON.stringify(r.body).includes('my-secret-hash'),

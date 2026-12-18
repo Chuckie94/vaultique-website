@@ -8,6 +8,84 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 102 · 1.72.0 · Every message in the shop's words; the personal data on A4; passkeys, built and off
+
+The owner: "check and continue with build 102. In the same build, check the
+customer details download, it's mediocre. Let the download be on an a4 paper
+and properly arranged. Also, add sections to edit newsletter or any other
+email/messages in settings", and "All, even automated ones should be
+editable".
+
+- **Every email in the shop's words** (`assets/admin/emails.js`, new: the
+  54 emails, each with its original words, what it fills in and where its
+  words are kept; `netlify/functions/_emails.js`, new: the functions' side,
+  reading `site_settings` key `emails`, and `newsletter` for two). 52 are in
+  **Settings › Emails** (`assets/admin/settings/emails.js`, new), each folded
+  under its name with a subject box, a words box, the `{words}` it fills in,
+  a preview made by the code that sends it, and *Send me a test of this one*
+  (`send-email` kind `template`: staff allowed Settings, an email on the
+  list, made-up details, `[TEST]`, ten an hour). The newsletter itself
+  (Subscribers › Email all, `shell.js`) and asking somebody back are in
+  **Settings › Newsletter**. An empty box is the original words; `[[ … ]]`
+  is left out when what it holds is empty; a subject is always one line;
+  words that do not check out send the original. Never editable: a TEST
+  payment's emails and `[TEST]`, `[CHECK STOCK]`, the late payment's
+  warning, the one-press stop link, who each goes to and when. Every
+  sender reads its words from the list: `order-progress`, `_pay`,
+  `product-alerts`, `account-signup`, `newsletter`, `rewards`, `_risk`,
+  `_staff`, `_monitor`, `monitor`, `monitor-test`, `after-restore`,
+  `send-email`; `netlify.toml` carries `assets/admin/emails.js` to them;
+  `pay-status` says `emails: true` for `tools/live-check.cjs`. With nothing
+  written, all 138 recorded cases are build 101's, letter for letter
+  (`emails-same.test.cjs`, recorded from build 101's own code).
+- **The chat's own messages** (`assets/admin/settings/chat.js`,
+  `assets/chat.js`, `netlify/functions/chat-push.js`, `WORDS`): the offer of
+  a notification, the customer's notification when the shop replies, the
+  note by the chat button, and the team's three notifications (a customer
+  writes, passed to you, mentioned), with `{who}` and `{author}`; an empty
+  box, or a `{word}` that cannot be filled, says the original words.
+- **A fold with a mistake in it is opened on Save** (`settings-ui.js`), as
+  its comment had always said.
+- **Download my personal data is an A4 PDF** (`assets/account.js`,
+  `dataPages`, `dataPdf`): made on the device; the shop's band, the
+  contents with page numbers, thirteen sections, tables with figures on
+  their columns' right edges, every page numbered, "(continued)"; times in
+  the shop's zone; letters the standard fonts lack printed as "?" and said
+  so. *The same as a data file (JSON)* under it. Passkeys (name, added,
+  last used) are in both, where passkeys are on.
+- **Passkeys, built and switched off** (`assets/account.js`, the passkeys
+  block; `assets/app.js`, `passkeys: false`, `passkeyDomain`, and
+  `hooks.checkClient`; Settings › Customer Accounts › Passkeys). Supabase's
+  own (`signInWithPasskey`, `registerPasskey`, `passkey.list/update/delete`
+  in supabase-js 2.120.0). *Continue with passkey* on the sign-in; the
+  account's Passkeys page (Security and privacy) to add (named for the
+  device), rename (60 characters, one line,
+  no invisible marks) and remove; the last one removable with the password
+  only; the password changeable by passkey. Offered only on the address set
+  (`vaultiqueboutique.com`), never on a preview. Every failure in the
+  customer's words (unsupported, cancelled, expired, duplicate, another
+  account's, switched off in Supabase, too many tries, no connection).
+- **A fresh check** before adding or removing a passkey, changing the
+  password by passkey, and closing the account: a sign-in of its own on a
+  second client that is never saved (`checkClient`), by passkey or
+  password; another account's stops the action and is signed out.
+- **Closing an account asks who it is, on the server too**
+  (`account-delete.js`): the check's token (`fresh`) is asked of Supabase,
+  must be the same login and signed in within ten minutes (`amr`); without
+  one, nothing is removed and an old page is told to reload. Passkeys on or
+  off.
+- Tests: `emails.test.cjs` (40), `emails-same.test.cjs` (3, over 138
+  cases), `emails-settings.browser.cjs` (44), `data-pdf.test.cjs` (48) and
+  `passkeys.browser.cjs` (65, a real exchange with Chromium's test
+  authenticator against a stand-in that checks the signatures), new.
+  Changed: `account-delete.test.cjs` (16 to 32), `order-progress.browser.cjs`
+  (33 to 34), `portal.browser.cjs` (68 to 70), `chat-push.test.cjs` (29 to
+  42), `chat-settings.browser.cjs` (24 to 36), `chat-notify.browser.cjs` (18
+  to 21), `payments.test.cjs` (69 to 70), `build-site.test.cjs` (97 to 98;
+  74 addresses fingerprinted); `optout.test.cjs` and `monitor.test.cjs` wait
+  for the words. No SQL; nothing to set in Netlify; nothing changed in
+  Supabase.
+
 ## Build 101 · 1.71.0 · One size sold is not the piece sold; a payment made in Test mode holds nothing
 
 The owner, testing Lenco's sandbox: "if one product was listed with

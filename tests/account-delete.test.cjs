@@ -12,7 +12,12 @@
        and so is everything when the admin list cannot be read;
      * a refused or failed close removes nothing at all;
      * Settings > Customer Accounts "customers may not close" is kept;
-     * nobody is closed without a token Supabase recognises.
+     * nobody is closed without a token Supabase recognises;
+     * BUILD 102 · nor without a fresh check: a second sign-in of the same
+       login, within the last ten minutes, sent as "fresh" (a page from
+       before build 102 is told to reload; another login's check, an old
+       one, one Supabase does not know, or one that does not say when it
+       signed in, closes nothing).
    =========================================================================== */
 const http = require('http');
 const path = require('path');
@@ -27,6 +32,22 @@ const USERS = {
   'former-jwt': { id: 'former-1', email: 'former@shop.test' },
   'samemail-jwt': { id: 'cust-9', email: 'agent@shop.test' }
 };
+/* BUILD 102 · tokens shaped as Supabase's are: the middle part says who,
+   and when it signed in (amr). Each is known to the stand-in once made. */
+const b64url = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+let made = 0;
+function jwt(user, secondsAgo, amr) {
+  const now = Math.floor(Date.now() / 1000);
+  const t = b64url({ alg: 'HS256', typ: 'JWT' }) + '.' + b64url({
+    sub: user.id, email: user.email, role: 'authenticated', session_id: 'check-' + (++made),
+    amr: amr === undefined ? [{ method: 'password', timestamp: now - secondsAgo }] : amr,
+    iat: now, exp: now + 3600
+  }) + '.signature-' + made;
+  USERS[t] = user;
+  return t;
+}
+const CUSTOMER = USERS['customer-jwt'];
+USERS['other-jwt'] = { id: 'cust-2', email: 'someone.else@mail.test' };
 let ADMINS, SETTINGS, CALLS, LOGIN_DELETE, ADMINS_FAIL;
 function reset() {
   ADMINS = [
@@ -84,8 +105,14 @@ const server = http.createServer(async (req, res) => {
   });
   const F = path.join(__dirname, '..', 'netlify', 'functions');
   const close = require(path.join(F, 'account-delete')).handler;
-  const post = (token, method) => close({ httpMethod: method || 'POST', headers: token ? { authorization: 'Bearer ' + token } : {} })
-    .then((r) => ({ code: r.statusCode, body: r.body ? JSON.parse(r.body) : null }));
+  /* Build 102: with a fresh check of the same login, made just now, unless
+     the test says otherwise (fresh: a token, '' for none, or a raw body). */
+  const post = (token, method, fresh, rawBody) => {
+    if (fresh === undefined) fresh = USERS[token] ? jwt(USERS[token], 5) : '';
+    const body = rawBody !== undefined ? rawBody : JSON.stringify({ fresh });
+    return close({ httpMethod: method || 'POST', headers: token ? { authorization: 'Bearer ' + token } : {}, body })
+      .then((r) => ({ code: r.statusCode, body: r.body ? JSON.parse(r.body) : null }));
+  };
   const loginDeletes = () => CALLS.filter((c) => c.method === 'DELETE' && /\/auth\/v1\/admin\/users\//.test(c.path));
   const tidying = () => CALLS.filter((c) => /\/rest\/v1\/(customer_addresses|orders|customers)/.test(c.path));
 
@@ -141,6 +168,65 @@ const server = http.createServer(async (req, res) => {
   reset(); LOGIN_DELETE = 404;
   r = await post('customer-jwt');
   is(r.code === 200 && r.body.ok === true, 'a login already gone (a second press, two tabs) is closed, as asked');
+
+  console.log('\nBuild 102 · a fresh check before anything is closed');
+  const nothing = () => !loginDeletes().length && !tidying().length;
+  reset();
+  r = await post('customer-jwt', 'POST', '');
+  is(r.code === 401 && r.body.check === true && /Reload this page/.test(r.body.error) && nothing(),
+     'no check at all (a page from before build 102): told to reload, and nothing removed', JSON.stringify(r));
+  reset();
+  r = await post('customer-jwt', 'POST', undefined, 'not json at all');
+  is(r.code === 401 && r.body.check === true && nothing(), 'a body that is not JSON: the same', JSON.stringify(r));
+  reset();
+  r = await post('customer-jwt', 'POST', jwt(USERS['other-jwt'], 5));
+  is(r.code === 403 && /different account/.test(r.body.error) && nothing(),
+     'a check passed by another login (somebody else\'s passkey on the same phone): nothing removed', JSON.stringify(r));
+  reset();
+  r = await post('customer-jwt', 'POST', jwt(CUSTOMER, 11 * 60));
+  is(r.code === 401 && /run out/.test(r.body.error) && nothing(), 'a check from eleven minutes ago: refused, nothing removed', JSON.stringify(r));
+  reset();
+  r = await post('customer-jwt', 'POST', 'a-check-supabase-never-made');
+  is(r.code === 401 && r.body.check === true && nothing(), 'a check Supabase does not recognise', JSON.stringify(r));
+  reset();
+  r = await post('customer-jwt', 'POST', jwt(CUSTOMER, 0, null));
+  is(r.code === 401 && nothing(), 'a check that does not say when it signed in (no amr)', JSON.stringify(r));
+  reset();
+  r = await post('customer-jwt', 'POST', jwt(CUSTOMER, 0, [{ method: 'password', timestamp: 'yesterday' }]));
+  is(r.code === 401 && nothing(), 'a check whose sign-in time is not a time', JSON.stringify(r));
+  reset();
+  r = await post('customer-jwt', 'POST', jwt(CUSTOMER, -10 * 60));
+  is(r.code === 401 && nothing(), 'a sign-in time ten minutes in the future (more than the two allowed for clocks)', JSON.stringify(r));
+  reset();
+  r = await post('customer-jwt', 'POST', 'x'.repeat(9000));
+  is(r.code === 401 && nothing() && CALLS.filter((c) => c.path === '/web/auth/v1/user').length === 1,
+     'an enormous "check": refused without being sent on', JSON.stringify(r).slice(0, 200));
+  reset();
+  r = await post('customer-jwt', 'POST', jwt(CUSTOMER, 0, [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) - 3 * 3600 },
+                                                          { method: 'passkey', timestamp: Math.floor(Date.now() / 1000) - 30 }]));
+  is(r.code === 200 && r.body.ok === true && loginDeletes().length === 1,
+     'a passkey check thirty seconds ago (the newest of its ways in counts): closed', JSON.stringify(r));
+  reset();
+  r = await post('customer-jwt', 'POST', jwt(CUSTOMER, 9 * 60 + 30));
+  is(r.code === 200 && loginDeletes().length === 1, 'nine and a half minutes ago: still fresh, closed', JSON.stringify(r));
+  reset();
+  const newOne = jwt(CUSTOMER, 20);
+  r = await post(newOne, 'POST', newOne);
+  is(r.code === 200 && loginDeletes().length === 1, 'the page\'s own sign-in may be the check, when it is itself new', JSON.stringify(r));
+  reset();
+  const oldOne = jwt(CUSTOMER, 2 * 3600);
+  r = await post(oldOne, 'POST', oldOne);
+  is(r.code === 401 && nothing(), '...but not when it is two hours old (a phone left signed in)', JSON.stringify(r));
+  reset(); SETTINGS['customer-accounts'].accountDeletion = false;
+  r = await post('customer-jwt', 'POST', '');
+  is(r.code === 403 && /message us/.test(r.body.error) && nothing(), 'closing switched off still says so first, check or not');
+  reset();
+  r = await post('owner-jwt', 'POST', '');
+  is(r.code === 403 && r.body.admin === true && nothing(), 'an admin login is still refused as one, check or not');
+  const I = require(path.join(F, 'account-delete'))._internals;
+  is(I.FRESH_MINUTES === 10 && I.signedInAt('a.b.c') === 0 && I.signedInAt('') === 0 &&
+     I.isFresh(jwt(CUSTOMER, 599)) && !I.isFresh(jwt(CUSTOMER, 601)),
+     'the check\'s own pieces: ten minutes, and nothing read from a token that is not one');
 
   console.log('\nNot set up');
   reset();

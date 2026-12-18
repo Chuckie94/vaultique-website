@@ -116,13 +116,11 @@ function landing(event) {
   return site + '/account';
 }
 
+/* BUILD 102 · the words of these three are in Settings > Emails. */
+const E = require('./_emails');
 async function sendLink(to, link, name) {
-  return shopMail(to, 'Confirm your email for {shop}', [
-    'Hello' + (name ? ' ' + String(name).split(' ')[0] : '') + ',',
-    'Thank you for creating an account with {shop}. Open this link to confirm your email address and finish setting it up:',
-    link,
-    'The link works once, for 24 hours. If you did not create an account, ignore this email and nothing happens.'
-  ]);
+  const m = await E.compose('accountConfirm', { first_name: name ? String(name).split(' ')[0] : '', link });
+  return shopMail(to, m.subject, m.lines);
 }
 
 /* To the owner of an address that already has an account, when somebody
@@ -139,24 +137,11 @@ async function tellOwner(to, known, event, s) {
       console.error('[account-signup] sign-in link not made:', g.status, says(g.body));
       return false;
     }
-    return shopMail(to, 'Confirm your email for {shop}', [
-      'Hello,',
-      'Somebody, most likely you, has just asked to create an account with {shop} using this email address. ' +
-        'An account for it was started earlier and is still waiting to be confirmed, so no second one was made.',
-      'Open this link to confirm it and sign in:',
-      linkOf(g.body),
-      'Your password is still the one chosen when the account was first started. ' + reset,
-      'The link works once, for 24 hours. If this was not you, ignore this email and nothing happens.'
-    ]);
+    const w = await E.compose('accountConfirmWaiting', { link: linkOf(g.body), forgotten: reset });
+    return shopMail(to, w.subject, w.lines);
   }
-  return shopMail(to, 'You already have an account with {shop}', [
-    'Hello,',
-    'Somebody, most likely you, has just tried to create an account with {shop} using this email address. ' +
-      'There is already an account for it, so no new one was made.',
-    'Sign in here: ' + landing(event),
-    reset,
-    'If this was not you, ignore this email. Your account has not changed.'
-  ]);
+  const m = await E.compose('accountExists', { sign_in_link: landing(event), forgotten: reset });
+  return shopMail(to, m.subject, m.lines);
 }
 
 exports.handler = async function (event) {

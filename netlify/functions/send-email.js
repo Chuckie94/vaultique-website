@@ -366,14 +366,16 @@ const MAILISH = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
    _welcome.js, which sends the welcome email for the Subscribers tab and by
    itself when somebody joins. */
 
-/* A send through the stored account, answered in categories. */
-async function sendStored(to, subject, text, extra) {
+/* A send through the stored account, answered in categories. unsigned
+   (build 102): without the signature, for a test of an email that goes
+   without one. */
+async function sendStored(to, subject, text, extra, unsigned) {
   const M = require('./_mail');
   const a = await M.mailAccount();
   if (!a.ready) return json(200, { sent: false, reason: 'not-set-up', error: SAYS['not-set-up'] });
   try {
     await module.exports._internals.sendMail(Object.assign(M.accountConfig(a), extra || {},
-      { to, subject, text: text + '\n\n' + (a.pub.signature || a.shop) }));
+      { to, subject, text: unsigned ? text : text + '\n\n' + (a.pub.signature || a.shop) }));
     await M.noteMail(true);          // build 95: Infrastructure Health's email line
     return json(200, { sent: true });
   } catch (e) {
@@ -396,6 +398,12 @@ async function throttled(bucket, who, max) {
   } catch (e) {
     return /Too many/.test(String(e && e.message));
   }
+}
+
+/* BUILD 102 · the test email, its words in Settings > Emails. */
+async function testMessage(general) {
+  const m = await require('./_emails').compose('testEmail', { shop: (general && general.businessName) || 'your website' });
+  return { subject: m.subject, text: m.text };
 }
 
 exports.handler = async function (event) {
@@ -435,10 +443,38 @@ exports.handler = async function (event) {
     const general = (await settings('general')) || {};
     // BUILD 97 · within eight seconds, so the answer always comes back in
     // words rather than as Netlify's own timeout page.
-    return sendStored(to,
-      'Test message from ' + (general.businessName || 'your website'),
-      'This is a test from your website admin.\n\nIf you are reading it, your email settings work.',
-      { deadlineMs: require('./_welcome').ADMIN_MS });
+    // BUILD 102 · its words are in Settings > Emails.
+    const m = await testMessage(general);
+    return sendStored(to, m.subject, m.text, { deadlineMs: require('./_welcome').ADMIN_MS });
+  }
+
+  /* ------------------------------ BUILD 102 · a test of one of the emails */
+  /* Settings > Emails and Settings > Newsletter: one email, as SAVED,
+     filled in with made-up details and marked [TEST], to the address
+     typed. Only an email on the list (assets/admin/emails.js), and only
+     with those made-up details: nothing here can write an email of the
+     caller's own to anybody. */
+  if (req.kind === 'template') {
+    if (!(await allowed(token, 'settings'))) {
+      return json(403, { error: 'Only somebody who may open Settings can send a test email.' });
+    }
+    if (!MAILISH.test(to) || to.length > 160) return json(400, { error: 'Enter the address to send the test to.' });
+    const E = require('./_emails');
+    const entry = E.lib().find(String(req.id || '').slice(0, 60));
+    if (!entry) return json(400, { error: 'There is no email of that name.' });
+    const who = await require('./_pay').customerFrom(event);
+    if (await throttled('mail_test', who, 10)) {
+      return json(429, { error: 'That is a lot of test emails in an hour. Please wait a little.' });
+    }
+    const general = (await settings('general')) || {};
+    const values = E.lib().sample(entry.id);
+    values.shop = general.businessName || 'Vaultique Boutique Point';
+    E.forget();                    // the words as saved this moment
+    const m = await E.compose(entry.id, values);
+    const text = 'This is a TEST of the email "' + entry.title + '", as it is saved in Settings, filled in with ' +
+                 'made-up details. It is not about a real order, payment or person.\n\n' + m.text +
+                 (entry.after ? '\n\n' + entry.after : '');
+    return sendStored(to, '[TEST] ' + m.subject, text, { deadlineMs: require('./_welcome').ADMIN_MS }, !!entry.unsigned);
   }
 
   /* -------------------------------------------------- the welcome email */
@@ -498,4 +534,4 @@ exports.handler = async function (event) {
 
 // Exported for the tests, which drive the whole conversation against a
 // stand-in server rather than a real mailbox.
-module.exports._internals = { buildMessage, sendMail, header, replies, category, SAYS, recipients };
+module.exports._internals = { buildMessage, sendMail, header, replies, category, SAYS, recipients, testMessage };

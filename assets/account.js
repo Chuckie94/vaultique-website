@@ -456,9 +456,16 @@
      also one of the shop's administrators is refused there, and so is
      everything when Settings > Customer Accounts says customers may not
      close their account. Nothing is done here by halves: if the function
-     cannot do it, nothing is removed and the customer is told why. */
+     cannot do it, nothing is removed and the customer is told why.
+
+     BUILD 102 · and only after a fresh check (confirmIdentity, below): the
+     customer proves again who they are, with the password or a passkey,
+     and the check's own token goes with the request as "fresh". The
+     function closes nothing unless that token is the same login's, signed
+     in within the last ten minutes, so a phone left signed in is not
+     enough to close the account. */
   var CLOSE_FN = '/.netlify/functions/account-delete';
-  function deleteAccount() {
+  function deleteAccount(fresh) {
     if (!sb || !api.user) return Promise.reject(new Error('Please sign in first.'));
     if (api.settings && api.settings.accountDeletion === false) {
       return Promise.reject(new Error('Please message us to close your account.'));
@@ -467,7 +474,11 @@
       var session = r && r.data && r.data.session;
       var token = session && session.access_token;
       if (!token) throw new Error('Please sign in again, then close your account.');
-      return fetch(CLOSE_FN, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+      return fetch(CLOSE_FN, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fresh: String(fresh || '') })
+      });
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (b) {
         if (!res.ok || !b || b.ok !== true) {
@@ -1067,6 +1078,617 @@
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
   }
 
+  /* ---- BUILD 102 · "Download my personal data", on A4 --------------------
+     The owner, 17 December: "check the customer details download, it's
+     mediocre. Let the download be on an a4 paper and properly arranged."
+     Until now it was the raw data file. Now it is a document to keep or
+     print: the shop's name at the top, a list of what is in it with page
+     numbers, one section for each kind of record, each with its heading, a
+     table where the records are alike (addresses, pieces, payments,
+     refunds, alerts), the same words the account pages use, every time in
+     the shop's own time, and who it was made for and the page number at
+     the foot of every page. Made by hand like the invoice: the two fonts
+     every PDF reader carries, nothing embedded, made on the phone itself
+     and sent nowhere. The data file (JSON) is still there, a press away,
+     for taking the data to another service. */
+  var DP_L = 48, DP_R = A4_W - 48, DP_W = DP_R - DP_L, DP_BOTTOM = 68, DP_TOP = A4_H - 76;
+  var DP_NAVY = '0.043 0.122 0.227', DP_GOLD = '0.784 0.635 0.290', DP_INK = '0.082 0.125 0.180',
+      DP_GREY = '0.380 0.408 0.447', DP_LINE = '0.800 0.808 0.824', DP_PALE = '0.957 0.937 0.890', DP_WHITE = '1 1 1';
+  var DP_SECTIONS = ['Your account', 'Your details', 'Your addresses', 'Your orders', 'Payments', 'Refunds',
+                     'What you asked of the shop', 'Shopping', 'The newsletter', 'Chats with us', 'Rewards',
+                     'Kept on this device only', 'Not kept against your account'];
+
+  /* A time, in the shop's own time (Settings > General), with the date in
+     the shop's date format: the same moment reads the same on any phone. */
+  function dpZone() {
+    var tz = typeof renderHooks.timezone === 'function' ? renderHooks.timezone() : '';
+    return String(tz || '');
+  }
+  function dpParts(iso) {
+    if (!iso) return null;
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    var tz = dpZone();
+    if (tz && typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
+      try {
+        var got = {};
+        new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric',
+                                           hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+          .formatToParts(d).forEach(function (p) { got[p.type] = p.value; });
+        if (got.year && got.month && got.day && got.hour != null) {
+          return { y: +got.year, m: +got.month, d: +got.day,
+                   hh: ('0' + (+got.hour % 24)).slice(-2), mm: ('0' + (+got.minute)).slice(-2) };
+        }
+      } catch (e) { /* a zone this browser does not know: the phone's own time */ }
+    }
+    return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(),
+             hh: ('0' + d.getHours()).slice(-2), mm: ('0' + d.getMinutes()).slice(-2) };
+  }
+  function dpDay(iso) {
+    var p = dpParts(iso);
+    if (!p) return '';
+    var noon = new Date(p.y, p.m - 1, p.d, 12, 0, 0);    // that day, wherever the phone is
+    return renderHooks.date ? renderHooks.date(noon.toISOString()) : noon.toDateString();
+  }
+  function dpWhen(iso) {
+    var p = dpParts(iso);
+    return p ? dpDay(iso) + ', ' + p.hh + ':' + p.mm : '';
+  }
+  function dpStamp(iso) {
+    var p = dpParts(iso);
+    return p ? p.y + '-' + ('0' + p.m).slice(-2) + '-' + ('0' + p.d).slice(-2) : '';
+  }
+  function dpZoneName() {
+    var tz = dpZone();
+    return tz ? tz.split('/').pop().replace(/_/g, ' ') + ' time' : 'the time on this phone';
+  }
+  /* Letters the PDF's fonts cannot show (emoji, other alphabets) become
+     "?". Said in the document when it happens: the data file keeps them. */
+  function dpLossy(v) {
+    var s = typeof v === 'string' ? v : JSON.stringify(v || '');
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c === 9 || c === 10 || c === 13 || (c >= 32 && c <= 126) || (c >= 0xA0 && c <= 0xFF) || WIN[c]) continue;
+      return true;
+    }
+    return false;
+  }
+  /* An emoji (with its joiners, skin tones and variation marks) as one "?",
+     as a reader would count it, rather than one for each part of it. */
+  function dpText(t) {
+    return String(t == null ? '' : t).replace(
+      /(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF])(?:[\uFE0E\uFE0F\u20E3]|\uD83C[\uDFFB-\uDFFF]|\u200D(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]))*/g, '?');
+  }
+  function dpWrap(t, w, bold, size) { return wrapTo(dpText(t), w, bold, size); }
+  function dpPiece(x) {
+    if (x && typeof x === 'object') x = x.sku || x.name || '';
+    var sku = String(x == null ? '' : x);
+    var p = sku && typeof renderHooks.product === 'function' ? renderHooks.product(sku) : null;
+    return p && p.name && p.name !== sku ? p.name + ' (' + sku + ')' : sku;
+  }
+  function dpMoney(v) { return v == null || v === '' ? '' : receiptMoney(v); }
+  function dpList(a) { return (Array.isArray(a) ? a : []).map(function (s) { return String(s == null ? '' : s); }).filter(Boolean).join(', '); }
+
+  var PAY_STATUS = { started: 'Started, not finished', paid: 'Paid', failed: 'Did not go through', expired: 'Timed out',
+                     review: 'Being checked', refunded: 'Refunded' };
+  var RW_KIND = { link: 'Link my rewards account', join: 'Join the rewards' };
+  var RW_STATE = { waiting: 'With the shop', done: 'Done', declined: 'Not accepted' };
+  var HOLD_STATE = { promised: 'Kept for this order', rung_up: 'Used at the till', released: 'Given back' };
+  var SENDER = { customer: 'You', system: 'Automatic message' };
+
+  /* The pages: each a list of drawing steps (text, a line, a filled box). */
+  function dataPages(d, opts) {
+    d = d || {};
+    opts = opts || {};
+    var acct = d.account || {}, det = d.details || {};
+    var shop = String(opts.shop || 'Vaultique Boutique Point');
+    var made = opts.made || new Date().toISOString();
+    var email = String(acct.email || '');
+    var who = String(det.name || acct.name_given_at_sign_up || '').trim();
+    var pages = [], ops = null, y = 0, fresh = true;
+    var cont = '';      // the order, chat or list a new page carries on with
+
+    function put(x, yy, t, size, bold, align, colour) {
+      var op = { k: 't', x: x, y: yy, t: winText(dpText(t)), size: size, bold: !!bold, align: align || 'left', colour: colour || DP_INK };
+      ops.push(op);
+      return op;
+    }
+    function rule(yy, x1, x2, w, colour) { ops.push({ k: 'r', y: yy, x1: x1, x2: x2, w: w || 0.6, colour: colour || DP_LINE }); }
+    function box(x, yy, w, h, colour) { ops.push({ k: 'f', x: x, y: yy, w: w, h: h, colour: colour }); }
+    function page() {
+      ops = [];
+      pages.push(ops);
+      fresh = true;
+      if (pages.length === 1) {
+        box(0, A4_H - 96, A4_W, 96, DP_NAVY);
+        box(0, A4_H - 99, A4_W, 3, DP_GOLD);
+        put(DP_L, A4_H - 50, shop, 18, true, 'left', DP_WHITE);
+        put(DP_L, A4_H - 70, 'YOUR PERSONAL DATA', 9, true, 'left', DP_GOLD);
+        if (email) put(DP_R, A4_H - 50, email, 9.5, false, 'right', DP_WHITE);
+        put(DP_R, A4_H - 66, 'Made ' + dpWhen(made), 9, false, 'right', DP_WHITE);
+        y = A4_H - 99 - 40;
+      } else {
+        put(DP_L, A4_H - 40, shop, 9, true, 'left', DP_NAVY);
+        put(DP_R, A4_H - 40, 'Your personal data' + (email ? ' \u00b7 ' + email : ''), 8.5, false, 'right', DP_GREY);
+        rule(A4_H - 48, DP_L, DP_R, 0.6, DP_LINE);
+        y = DP_TOP;
+        if (cont) { put(DP_L, y, cont + ' (continued)', 8.5, true, 'left', DP_GREY); y -= 17; }
+      }
+    }
+    function need(h) { if (y - h < DP_BOTTOM) page(); }
+    function gap(h) { if (!fresh) y -= h; }
+
+    /* Words, wrapped to the width, a new line for each line break. */
+    function para(t, size, colour, bold, x, lead) {
+      x = x == null ? DP_L : x;
+      size = size || 9.5;
+      lead = lead || Math.round(size * 1.38 * 10) / 10;
+      String(t == null ? '' : t).split(/\r\n|\r|\n/).forEach(function (part) {
+        dpWrap(part, DP_R - x, bold, size).forEach(function (line) {
+          need(lead);
+          put(x, y, line, size, bold, 'left', colour);
+          y -= lead;
+          fresh = false;
+        });
+      });
+    }
+    function quiet(t) { para(t, 9.5, DP_GREY); y -= 2; }
+
+    var CONTENTS = {};
+    function section(title) {
+      cont = '';
+      gap(18);
+      need(86);       // the heading never ends a page alone
+      CONTENTS[title] = pages.length;
+      put(DP_L, y, title, 13.5, true, 'left', DP_NAVY);
+      rule(y - 8, DP_L, DP_R, 1.1, DP_GOLD);
+      y -= 28;
+      fresh = false;
+    }
+    function sub(left, right) {
+      cont = '';
+      gap(10);
+      need(62);
+      put(DP_L, y, left, 10.5, true, 'left', DP_INK);
+      if (right) put(DP_R, y, right, 9, false, 'right', DP_GREY);
+      rule(y - 6, DP_L, DP_R, 0.5, DP_LINE);
+      y -= 20;
+      fresh = false;
+      cont = left;
+    }
+
+    /* Label and value, the label on the left in grey. Empty ones are left
+       out. A row is kept on one page, unless it is longer than a page. */
+    var KV_LABEL = 142, KV_LEAD = 12.6;
+    function kv(rows) {
+      rows.forEach(function (r) {
+        if (!r) return;
+        var v = r[1];
+        if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
+        var lab = dpWrap(r[0], KV_LABEL - 12, false, 8.5);
+        var lines = [];
+        (Array.isArray(v) ? v : [v]).forEach(function (one) {
+          String(one).split(/\r\n|\r|\n/).forEach(function (part) {
+            dpWrap(part, DP_W - KV_LABEL, !!r[2], 9.5).forEach(function (l) { lines.push(l); });
+          });
+        });
+        var n = Math.max(lab.length, lines.length);
+        if (n * KV_LEAD < DP_TOP - DP_BOTTOM - 40) need(n * KV_LEAD);
+        for (var i = 0; i < n; i++) {
+          need(KV_LEAD);
+          if (lab[i]) put(DP_L, y, lab[i], 8.5, false, 'left', DP_GREY);
+          if (lines[i]) put(DP_L + KV_LABEL, y, lines[i], 9.5, !!r[2], 'left', DP_INK);
+          y -= KV_LEAD;
+        }
+        y -= 3;
+        fresh = false;
+      });
+    }
+
+    /* A table: its headings on a pale band, repeated at the top of every
+       page it runs onto; each row on one page; figures to the right. */
+    function table(cols, rows) {
+      var size = 8.8, lead = 11.4;
+      function head() {
+        need(15 + 20);
+        box(DP_L, y - 4.5, DP_W, 16, DP_PALE);
+        var x = DP_L;
+        cols.forEach(function (c) {
+          put(c.right ? x + c.w - 5 : x + 5, y, c.h, 8, true, c.right ? 'right' : 'left', DP_NAVY);
+          x += c.w;
+        });
+        y -= 17;
+        fresh = false;
+      }
+      head();
+      rows.forEach(function (r) {
+        var cells = cols.map(function (c, i) {
+          return dpWrap(r[i] == null ? '' : String(r[i]), c.w - 10, !!c.bold, size);
+        });
+        var n = Math.max.apply(null, cells.map(function (c) { return c.length; }));
+        if (y - (n - 1) * lead - 6 < DP_BOTTOM) { page(); head(); }
+        var x = DP_L;
+        cells.forEach(function (lines, i) {
+          var c = cols[i];
+          lines.forEach(function (l, j) {
+            put(c.right ? x + c.w - 5 : x + 5, y - j * lead, l, size, !!c.bold, c.right ? 'right' : 'left', DP_INK);
+          });
+          x += c.w;
+        });
+        var last = y - (n - 1) * lead;
+        rule(last - 4.5, DP_L, DP_R, 0.3, DP_LINE);
+        y = last - 15;
+      });
+      y -= 2;
+    }
+    /* Figures at the right, under a table: [label, figure, bold]. */
+    function sums(list) {
+      list.forEach(function (s) {
+        if (!s || s[1] == null || s[1] === '') return;
+        need(14);
+        put(DP_R - 96, y, s[0], s[2] ? 9.5 : 8.8, !!s[2], 'right', s[2] ? DP_INK : DP_GREY);
+        put(DP_R - 5, y, s[1], s[2] ? 9.5 : 8.8, !!s[2], 'right', DP_INK);
+        y -= s[2] ? 15 : 13;
+      });
+      fresh = false;
+    }
+
+    /* ================= page 1: what this is, and what is in it ========= */
+    page();
+    put(DP_L, y, 'A copy of everything we hold about you', 17, true, 'left', DP_NAVY);
+    y -= 25;
+    fresh = false;
+    para('This is everything the website of ' + shop + ' holds about your account' + (who ? ', ' + who : '') +
+         ', as it was when you pressed Download on ' + dpWhen(made) + '. It is yours, to keep or to print.', 10, DP_INK);
+    y -= 3;
+    para('Card numbers are never in it: they are never kept by us, only by the payment service. ' +
+         'Every time in it is ' + dpZoneName() + '.', 10, DP_INK);
+    if (dpLossy(d)) {
+      y -= 3;
+      para('Emoji and letters these fonts cannot show are printed as "?". The data file (JSON), on the same page of ' +
+           'your account, has them as you wrote them.', 9, DP_GREY);
+    }
+
+    /* The list of sections, in two columns, with the page each starts on
+       (filled in once every page is laid out). */
+    y -= 14;
+    var rowsEach = Math.ceil(DP_SECTIONS.length / 2);
+    var listH = 34 + rowsEach * 15.5 + 6;
+    box(DP_L, y - listH, DP_W, listH, DP_PALE);
+    box(DP_L, y - listH, 3, listH, DP_GOLD);
+    put(DP_L + 16, y - 20, 'In this document', 10.5, true, 'left', DP_NAVY);
+    var pageOps = {};
+    var colW = (DP_W - 16) / 2;
+    DP_SECTIONS.forEach(function (t, i) {
+      var col = i < rowsEach ? 0 : 1, row = col ? i - rowsEach : i;
+      var x0 = DP_L + 16 + col * colW, yy = y - 40 - row * 15.5;
+      put(x0, yy, (i + 1) + '.  ' + t, 9.5, false, 'left', DP_INK);
+      pageOps[t] = put(x0 + colW - 22, yy, '', 9.5, false, 'right', DP_GREY);
+    });
+    y -= listH + 6;
+
+    /* ================= 1. the account ================================== */
+    section('Your account');
+    kv([['Email address', acct.email],
+        ['Account opened', dpWhen(acct.created_at)],
+        ['Email address confirmed', dpWhen(acct.email_confirmed_at) || 'Not yet'],
+        ['Last signed in', dpWhen(acct.last_sign_in_at)],
+        ['Name given when you signed up', acct.name_given_at_sign_up],
+        ['Consent given at sign-up', acct.consent_given_at ? dpWhen(acct.consent_given_at) +
+          ': to the use of your details to open and run your account, as the Privacy Policy says' : ''],
+        ['First visit to My account', dpWhen(acct.first_portal_visit_at)],
+        /* BUILD 102 · while passkeys are on (passkeysForData). */
+        ['Passkeys', typeof d.passkeys === 'string' ? d.passkeys
+          : !Array.isArray(d.passkeys) ? '' : !d.passkeys.length ? 'None. You sign in with your email and password.'
+          : d.passkeys.map(function (k) {
+            return String((k && k.name) || 'Passkey') + ': added ' + (dpDay(k && k.created_at) || 'on a day not recorded') +
+              (k && k.last_used_at ? ', last used ' + dpWhen(k.last_used_at) : ', not used to sign in yet');
+          })]]);
+
+    /* ================= 2. the details ================================== */
+    section('Your details');
+    if (!d.details) quiet('Nothing beyond your email address.');
+    else {
+      kv([['Name', det.name], ['Phone number', det.phone],
+          ['Kept since', dpWhen(det.created_at)], ['Last changed', dpWhen(det.updated_at)],
+          ['Wishlist kept with your account', (Array.isArray(det.wishlist) ? det.wishlist : []).map(dpPiece).filter(Boolean)]]);
+      if (!det.name && !det.phone && !(det.wishlist || []).length) quiet('No name, phone number or wishlist saved.');
+    }
+
+    /* ================= 3. addresses ==================================== */
+    section('Your addresses');
+    var addrs = Array.isArray(d.addresses) ? d.addresses : [];
+    if (!addrs.length) quiet('No saved addresses.');
+    else {
+      table([{ h: 'Saved as', w: 74 }, { h: 'For', w: 96 }, { h: 'Phone', w: 84 }, { h: 'Address', w: DP_W - 74 - 96 - 84 - 58 },
+             { h: 'Default', w: 58 }],
+        addrs.map(function (a) {
+          return [a.label, a.recipient, a.phone, [a.address, a.city].filter(Boolean).join(', '), a.is_default ? 'Yes' : ''];
+        }));
+    }
+
+    /* ================= 4. orders ======================================= */
+    section('Your orders');
+    var orders = Array.isArray(d.orders) ? d.orders : [];
+    if (!orders.length) quiet('No orders on this account.');
+    orders.forEach(function (o) {
+      var collect = o.fulfilment === 'collection';
+      sub('Order ' + (o.ref || ''), dpWhen(o.created_at));
+      var ups = (Array.isArray(o.ship_updates) ? o.ship_updates : []).map(function (u) {
+        return (u && u.at ? dpWhen(u.at) + ': ' : '') + (u && u.text ? String(u.text) : '');
+      }).filter(Boolean);
+      kv([['Where it stands', stage(o).word],
+          ['How it reaches you', collect ? 'Collected from the shop' : 'Delivery'],
+          ['Name', o.name], ['Phone', o.phone], ['Email', o.email],
+          ['Delivery address', collect ? '' : o.address],
+          ['Delivery instructions', o.delivery_instructions],
+          ['Your note', o.notes],
+          ['How it was ordered', o.payment_method === 'online'
+            ? 'On the website, paying online' + (o.pay_channel ? ' (' + channelWord(o.pay_channel) + ')' : '')
+            : 'On WhatsApp, paying at the shop or as agreed'],
+          ['Paid', o.paid_at ? [dpMoney(o.paid_amount != null ? o.paid_amount : o.total), dpWhen(o.paid_at)].filter(Boolean).join(', ') : ''],
+          ['Receipt', o.pos_receipt_no ? o.pos_receipt_no + (o.pos_completed_at ? ', ' + dpWhen(o.pos_completed_at) : '') : ''],
+          ['From the shop', o.ship_note],
+          ['Courier', o.ship_courier], ['Tracking number', o.ship_tracking],
+          ['Tracking page', safeTrackLink(o.ship_tracking_url)],
+          ['Sent out', dpWhen(o.dispatched_at)],
+          ['Ready to collect', dpWhen(o.ready_at)],
+          [collect ? 'Collected' : 'Delivered', o.delivered_at
+            ? dpWhen(o.delivered_at) + (BY_WHOM[o.delivered_by] ? ', ' + BY_WHOM[o.delivered_by] : '') : ''],
+          ['Delivery updates', ups],
+          ['Refunded', o.refund_at || o.refund_amount ? [dpMoney(o.refund_amount), o.refund_state === 'full' ? 'the whole order' : '',
+                                                        o.refund_ref ? 'reference ' + o.refund_ref : '', dpWhen(o.refund_at)]
+                                                        .filter(Boolean).join(', ') : ''],
+          ['Agreed at checkout', o.agreed_at ? dpWhen(o.agreed_at) + (o.agreed_ip ? ', from internet address ' + o.agreed_ip : '') : ''],
+          ['What you agreed to', o.agreed_text]]);
+      var items = Array.isArray(o.items) ? o.items : [];
+      if (items.length) {
+        y -= 4;
+        table([{ h: 'Piece', w: DP_W - 84 - 40 - 84 - 88 }, { h: 'Code', w: 84 }, { h: 'Qty', w: 40, right: true },
+               { h: 'Price', w: 84, right: true }, { h: 'Amount', w: 88, right: true }],
+          items.map(function (it) {
+            var q = Number(it.qty) || 0;
+            return [it.name, it.sku, it.qty == null ? '' : String(it.qty), dpMoney(it.price),
+                    it.price == null ? '' : dpMoney(Math.round(Number(it.price) * q * 100) / 100)];
+          }));
+      }
+      var split = o.goods_total != null && o.delivery_fee != null;
+      sums([split ? ['Pieces', dpMoney(o.goods_total)] : null,
+            split ? [collect ? 'Collection' : 'Delivery', dpMoney(o.delivery_fee)] : null,
+            Number(o.tax_total) ? ['Of which tax', dpMoney(o.tax_total)] : null,
+            ['Total', dpMoney(o.total), true]]);
+    });
+
+    /* ================= 5. payments ===================================== */
+    section('Payments');
+    var pays = Array.isArray(d.payments) ? d.payments : [];
+    if (!pays.length) quiet('No payments made on the website. A payment made at the shop is on the receipt of its order.');
+    else {
+      table([{ h: 'Started', w: 114 }, { h: 'Order', w: 70 }, { h: 'Reference', w: 116 }, { h: 'Way', w: 72 },
+             { h: 'Status', w: DP_W - 114 - 70 - 116 - 72 - 68 }, { h: 'Amount', w: 68, right: true }],
+        pays.map(function (p) {
+          return [dpWhen(p.created_at), p.order_ref, p.tx_ref, p.channel ? channelWord(p.channel) : '',
+                  (PAY_STATUS[p.status] || p.status || '') + (p.mode === 'test' ? ' (a test: no money taken)' : ''),
+                  dpMoney(p.amount)];
+        }));
+    }
+
+    /* ================= 6. refunds ====================================== */
+    section('Refunds');
+    var refs = Array.isArray(d.refunds) ? d.refunds : [];
+    if (!refs.length) quiet('No refunds sent through the website. A refund the shop recorded on an order is with that order.');
+    else {
+      table([{ h: 'Asked for', w: 114 }, { h: 'Order', w: 70 }, { h: 'Amount', w: 76, right: true },
+             { h: 'Of', w: 92 }, { h: 'Where it stands', w: DP_W - 114 - 70 - 76 - 92 }],
+        refs.map(function (r) {
+          return [dpWhen(r.requested_at), r.order_ref, dpMoney(r.amount), r.whole ? 'The whole order' : 'Part of the order',
+                  (REFUND_WORDS[r.state] || 'Being sent') + (r.completed_at ? ', ' + dpDay(r.completed_at) : '')];
+        }));
+    }
+
+    /* ================= 7. requests ===================================== */
+    section('What you asked of the shop');
+    var reqs = Array.isArray(d.requests) ? d.requests : [];
+    if (!reqs.length) quiet('No requests to cancel, return or exchange, and no problems reported.');
+    reqs.forEach(function (rq) {
+      sub((KIND_WORDS[rq.kind] || 'Request') + (rq.order_ref ? ' \u00b7 order ' + rq.order_ref : ''), rq.ref || '');
+      kv([['Where it stands', (REQUEST_STATES[rq.status] || REQUEST_STATES.requested).word],
+          ['Why', REASON_WORDS[rq.reason] || rq.reason],
+          ['Pieces', piecesOf(rq)],
+          ['Instead', rq.wants],
+          ['In your words', rq.detail],
+          ['The shop\u2019s answer', rq.answer],
+          ['Asked', dpWhen(rq.created_at)], ['Answered', dpWhen(rq.decided_at)], ['Done', dpWhen(rq.done_at)]]);
+    });
+
+    /* ================= 8. shopping ===================================== */
+    section('Shopping');
+    var sh = d.shopping || {}, prefs = sh.preferences || {};
+    var alerts = Array.isArray(sh.alerts) ? sh.alerts : [];
+    var reviews = Array.isArray(sh.reviews_as_a_buyer) ? sh.reviews_as_a_buyer : [];
+    var anyShop = false;
+    if (dpList(prefs.sizes) || dpList(prefs.categories)) {
+      anyShop = true;
+      kv([['Your sizes', dpList(prefs.sizes)], ['Categories you like', dpList(prefs.categories)]]);
+    }
+    if (alerts.length) {
+      anyShop = true;
+      sub('Alerts');
+      table([{ h: 'Piece', w: DP_W - 150 - 100 - 110 }, { h: 'Email me', w: 150 }, { h: 'Set', w: 100 }, { h: 'Sent', w: 110 }],
+        alerts.map(function (a) {
+          return [a.name ? a.name + (a.sku ? ' (' + a.sku + ')' : '') : a.sku,
+                  a.kind === 'back' ? 'When it is back in stock'
+                    : 'If the price drops' + (a.kind === 'price' && a.price_at ? ' below ' + dpMoney(a.price_at) : ''),
+                  dpDay(a.created_at),
+                  a.sent_at ? dpDay(a.sent_at) + (a.sent_price != null ? ', at ' + dpMoney(a.sent_price) : '') : 'Not yet'];
+        }));
+    }
+    if (sh.gift_list) {
+      anyShop = true;
+      sub('Your gift list');
+      kv([['Title', sh.gift_list.title], ['Note', sh.gift_list.note],
+          ['Shared', 'With anybody you gave its private link to'],
+          ['Made', dpWhen(sh.gift_list.created_at)], ['Last changed', dpWhen(sh.gift_list.updated_at)]]);
+    }
+    if (reviews.length) {
+      anyShop = true;
+      sub('Reviews you wrote as a buyer');
+      table([{ h: 'Piece', w: 96 }, { h: 'Stars', w: 40, right: true }, { h: 'What you wrote', w: DP_W - 96 - 40 - 76 - 96 },
+             { h: 'On the website', w: 76 }, { h: 'Written', w: 96 }],
+        reviews.map(function (r) {
+          return [dpPiece(r.sku), r.rating == null ? '' : String(r.rating), r.comment,
+                  r.approved ? 'Yes' : 'Not yet', dpDay(r.created_at)];
+        }));
+    }
+    if (!anyShop) quiet('No sizes or categories saved, no alerts, no gift list and no reviews.');
+
+    /* ================= 9. the newsletter =============================== */
+    section('The newsletter');
+    if (!d.newsletter) quiet('Your address is not on the newsletter list.');
+    else {
+      kv([['Address', d.newsletter.email], ['Joined', dpWhen(d.newsletter.joined_at)],
+          ['Left', d.newsletter.left_at ? dpWhen(d.newsletter.left_at) : 'Still on the list']]);
+    }
+
+    /* ================= 10. chats ======================================= */
+    section('Chats with us');
+    var chats = Array.isArray(d.chats) ? d.chats : [];
+    if (!chats.length) quiet('No chats with us while signed in.');
+    chats.forEach(function (c) {
+      sub('Chat started ' + dpWhen(c.created_at), c.status === 'closed' ? 'Closed' : 'Open');
+      kv([['Name given', c.name], ['Phone given', c.phone], ['Email given', c.email]]);
+      (Array.isArray(c.messages) ? c.messages : []).forEach(function (m) {
+        need(12 + 13);
+        var from = m.sender === 'shop' ? shop : (SENDER[m.sender] || 'You');
+        put(DP_L, y, from + '  \u00b7  ' + dpWhen(m.created_at), 8, true, 'left', m.sender === 'customer' ? DP_NAVY : DP_GREY);
+        y -= 11.5;
+        fresh = false;
+        para(m.body || '', 9.5, DP_INK, false, DP_L + 12, 12.6);
+        y -= 4;
+      });
+    });
+
+    /* ================= 11. rewards ===================================== */
+    section('Rewards');
+    var rw = d.rewards || {}, link = rw.link || null;
+    var asks = Array.isArray(rw.requests) ? rw.requests : [], holds = Array.isArray(rw.points_promised_on_orders) ? rw.points_promised_on_orders : [];
+    if (link) {
+      kv([['Customer number', link.cust_no],
+          ['Linked', dpWhen(link.linked_at) + (link.how === 'team' ? ', by the shop' : ', by you, with a code')],
+          ['Your points', rw.points
+            ? rw.points.points + ' points' + (rw.points.worth != null ? ', worth ' + dpMoney(rw.points.worth) : '') +
+              ', as the business platform had them on ' + dpWhen(rw.points.asOf)
+            : 'Not in this copy: the business platform, which keeps the points, did not give them just now']]);
+    } else if (!asks.length && !holds.length) {
+      quiet('Your account is not linked to the rewards.');
+    }
+    if (asks.length) {
+      sub('Asked about the rewards');
+      table([{ h: 'Asked for', w: 132 }, { h: 'Customer number', w: 96 }, { h: 'Where it stands', w: DP_W - 132 - 96 - 90 - 90 },
+             { h: 'Asked', w: 90 }, { h: 'Answered', w: 90 }],
+        asks.map(function (a) {
+          return [RW_KIND[a.kind] || a.kind, a.cust_no, RW_STATE[a.status] || a.status, dpDay(a.created_at), dpDay(a.decided_at)];
+        }));
+    }
+    if (holds.length) {
+      sub('Points kept for your orders');
+      table([{ h: 'Order', w: 96 }, { h: 'Points', w: 64, right: true }, { h: 'Worth', w: 84, right: true },
+             { h: 'Where it stands', w: DP_W - 96 - 64 - 84 - 90 - 90 }, { h: 'Kept', w: 90 }, { h: 'Settled', w: 90 }],
+        holds.map(function (h) {
+          return [h.order_ref, h.points == null ? '' : String(h.points), dpMoney(h.value), HOLD_STATE[h.status] || h.status,
+                  dpDay(h.created_at), dpDay(h.decided_at)];
+        }));
+    }
+
+    /* ================= 12. this device ================================= */
+    section('Kept on this device only');
+    var dev = d.thisDevice || {};
+    var wl = (Array.isArray(dev.wishlist) ? dev.wishlist : []).map(dpPiece).filter(Boolean);
+    var rv = (Array.isArray(dev.recentlyViewed) ? dev.recentlyViewed : []).map(dpPiece).filter(Boolean);
+    para('Kept by this browser, on this phone or computer, for itself: not by the website.', 9.5, DP_GREY);
+    y -= 3;
+    if (!wl.length && !rv.length) quiet('Nothing.');
+    kv([['Wishlist', wl], ['Pieces you looked at recently', rv]]);
+
+    /* ================= 13. not kept ==================================== */
+    section('Not kept against your account');
+    (Array.isArray(d.not_kept_against_your_account) ? d.not_kept_against_your_account : []).forEach(function (t) {
+      need(13);
+      put(DP_L + 2, y, '\u2022', 9.5, false, 'left', DP_GOLD);
+      para(t, 9.5, DP_INK, false, DP_L + 14);
+      y -= 2;
+    });
+    y -= 10;
+    para('Something here wrong, or a question about it? Message us' +
+         (opts.privacy ? ', or read our Privacy Policy: ' + opts.privacy : '.'), 9.5, DP_GREY);
+
+    /* The page numbers in the list, and the foot of every page. */
+    DP_SECTIONS.forEach(function (t) { if (CONTENTS[t]) pageOps[t].t = winText('page ' + CONTENTS[t]); });
+    var n = pages.length;
+    pages.forEach(function (p, i) {
+      ops = p;
+      rule(50, DP_L, DP_R, 0.5, DP_LINE);
+      put(DP_L, 36, 'Made for ' + (who || email || 'you') + ' on ' + dpDay(made) + ' \u00b7 ' + shop, 7.8, false, 'left', DP_GREY);
+      put(DP_R, 36, 'Page ' + (i + 1) + ' of ' + n, 7.8, false, 'right', DP_GREY);
+    });
+    return pages;
+  }
+
+  /* The file itself: as the invoice's, with colours and filled boxes. */
+  function dataPdf(d, opts) {
+    var pages = dataPages(d, opts);
+    var objs = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      null,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
+    ];
+    var kids = [];
+    pages.forEach(function (ops) {
+      var body = '';
+      ops.forEach(function (op) {
+        if (op.k === 'f') {
+          body += op.colour + ' rg ' + op.x.toFixed(2) + ' ' + op.y.toFixed(2) + ' ' + op.w.toFixed(2) + ' ' + op.h.toFixed(2) + ' re f\n';
+          return;
+        }
+        if (op.k === 'r') {
+          body += op.colour + ' RG ' + op.w + ' w ' + op.x1.toFixed(2) + ' ' + op.y.toFixed(2) + ' m ' +
+                  op.x2.toFixed(2) + ' ' + op.y.toFixed(2) + ' l S\n';
+          return;
+        }
+        if (!op.t) return;
+        var w = textWidth(op.t, op.bold, op.size);
+        var x = op.align === 'right' ? op.x - w : op.align === 'center' ? op.x - w / 2 : op.x;
+        body += op.colour + ' rg BT /' + (op.bold ? 'F2' : 'F1') + ' ' + op.size + ' Tf 1 0 0 1 ' + x.toFixed(2) + ' ' +
+                op.y.toFixed(2) + ' Tm (' + pdfEsc(op.t) + ') Tj ET\n';
+      });
+      var pageNo = objs.length + 1;
+      objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + A4_W + ' ' + A4_H + '] ' +
+                '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (pageNo + 1) + ' 0 R >>');
+      objs.push('<< /Length ' + body.length + ' >>\nstream\n' + body + 'endstream');
+      kids.push(pageNo + ' 0 R');
+    });
+    objs[1] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pages.length + ' >>';
+    var title = winText('Your personal data, ' + String((opts && opts.shop) || 'Vaultique Boutique Point'));
+    objs.push('<< /Title (' + pdfEsc(title) + ') /Producer (Vaultique Boutique Point) >>');
+    var info = objs.length;
+    var out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', offs = [];
+    objs.forEach(function (ob, i) {
+      offs.push(out.length);
+      out += (i + 1) + ' 0 obj\n' + ob + '\nendobj\n';
+    });
+    var xref = out.length;
+    out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
+    offs.forEach(function (off) { out += ('000000000' + off).slice(-10) + ' 00000 n \n'; });
+    out += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R /Info ' + info + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+    var bytes = new Uint8Array(out.length);
+    for (var i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xFF;
+    return bytes;
+  }
+  function dataFileName(ext, made) {
+    return brandName() + '-my-data-' + (dpStamp(made || new Date().toISOString()) || new Date().toISOString().slice(0, 10)) + '.' + ext;
+  }
+
   /* ---- the page ------------------------------------------------------
      Signed out it is a sign-in form; signed in it is everything an
      account holds. Rendered here rather than in app.js so a shop with
@@ -1100,6 +1722,10 @@
                api.recovering ? 1 : 0, view.sec, view.arg].join('|');
     if (soft && key === drawn && host.firstChild) return;
     drawn = key;
+    /* BUILD 102 · a fresh check left open on the page being replaced ends
+       with it (passkeys, below). */
+    if (freshOpen) freshOpen();
+    dropChecks();
     host.innerHTML = '';
     /* BUILD 98 · how wide the page may be on a computer: the dashboard
        the width of the site, a list (orders, refunds) a little less, and
@@ -1128,7 +1754,12 @@
 
   function say(node, msg, kind) {
     node.textContent = msg || '';
-    node.className = 'ac-msg' + (kind ? ' ' + kind : '');
+    /* Build 102: a message's own name (pk-msg, ac-fresh-msg) is kept; only
+       its state (ok, err, busy) changes. */
+    var own = String(node.className || '').split(/\s+/).filter(function (c) {
+      return c && c !== 'ac-msg' && c !== 'ok' && c !== 'err' && c !== 'busy';
+    });
+    node.className = ['ac-msg'].concat(own, kind ? [kind] : []).join(' ');
   }
 
   function field(wrap, id, label, type, value, autocomplete) {
@@ -1203,6 +1834,10 @@
 
     function signInForm() {
       body.innerHTML = '';
+      /* BUILD 102 · "Continue with passkey" first, while passkeys are on
+         (passkeyStart); nothing at all otherwise. */
+      var pk = passkeyStart(host);
+      if (pk) body.appendChild(pk);
       var email = field(body, 'ac_email', 'Email address', 'email', '', 'email');
       var pw = field(body, 'ac_pw', 'Password', 'password', '', 'current-password');
       var msg = el('p', 'ac-msg');
@@ -1489,6 +2124,7 @@
   ];
   var SAFE = [
     { sec: 'password', t: 'Password and authentication', on: passwordOn },
+    { sec: 'passkeys', t: 'Passkeys', on: passkeysOn },     // build 102, while passkeys are on
     { sec: 'sessions', t: 'Active devices and sessions', on: always },
     { sec: 'privacy', t: 'Privacy and marketing preferences', on: always },
     { sec: 'data', t: 'Download my personal data', on: always },
@@ -1774,6 +2410,7 @@
     support: { title: 'Customer support', on: always, draw: drawSupport },
     notifications: { title: 'Notifications', on: always, draw: drawNotifications },
     password: { title: 'Password and authentication', on: passwordOn, draw: drawPassword },
+    passkeys: { title: 'Passkeys', on: passkeysOn, draw: drawPasskeys },               // build 102
     sessions: { title: 'Active devices and sessions', on: always, draw: drawSessions },
     privacy: { title: 'Privacy and marketing preferences', on: always, draw: drawPrivacy },
     data: { title: 'Download my personal data', on: always, draw: drawData },
@@ -3308,10 +3945,54 @@
     });
   }
 
+  /* BUILD 102 · the same change, with a passkey as the check instead of the
+     password used now: for a customer who signs in with passkeys and has
+     forgotten it, or never had one. The check's own sign-in (the same
+     person: confirmIdentity) is taken over by this page, and the password
+     changed with it, because Supabase ends every OTHER sign-in when a
+     password changes, and this one must not be among them. */
+  function changePasswordByPasskey(next) {
+    if (!sb || !api.user) return Promise.reject(new Error('Please sign in first.'));
+    var bad = passwordProblem(next);
+    if (bad) return Promise.reject(new Error(bad));
+    return confirmIdentity('passkey').then(function (check) {
+      check.forget();
+      return Promise.resolve(sb.auth.setSession({
+        access_token: check.session.access_token, refresh_token: check.session.refresh_token
+      })).then(function (r) {
+        if (r && r.error) throw r.error;
+        return sb.auth.updateUser({ password: next });
+      });
+    }).then(function (r) {
+      if (r && r.error) throw r.error;
+      return true;
+    });
+  }
+
   function drawPassword(host) {
     var c = card('Change your password');
     c.appendChild(el('p', 'ac-quiet', 'Signed in as ' + api.user.email));
     var now = field(c, 'ac_curpw', 'The password you use now', 'password', '', 'current-password');
+    /* BUILD 102 · while passkeys are on, a passkey may stand in for the
+       password used now (changePasswordByPasskey). */
+    var byPasskey = false;
+    if (passkeysOn() && passkeysWork()) {
+      var nowLbl = c.querySelector('label[for="ac_curpw"]');
+      var nowBox = now.parentNode;
+      var alt = el('button', 'ac-link pk-pw-alt', 'Use a passkey instead of the password you use now');
+      alt.type = 'button';
+      var altRow = el('p', 'ac-quiet pk-pw-alt-row');
+      altRow.appendChild(alt);
+      c.appendChild(altRow);
+      alt.addEventListener('click', function () {
+        byPasskey = !byPasskey;
+        if (nowLbl) nowLbl.style.display = byPasskey ? 'none' : '';
+        if (nowBox) nowBox.style.display = byPasskey ? 'none' : '';
+        if (byPasskey) now.value = '';
+        alt.textContent = byPasskey ? 'Use the password you use now instead' : 'Use a passkey instead of the password you use now';
+        go.textContent = byPasskey ? 'Confirm with passkey and change' : 'Change password';
+      });
+    }
     var pw1 = field(c, 'ac_newpw', 'New password', 'password', '', 'new-password');
     var pw2 = field(c, 'ac_newpw2', 'Type the new one again', 'password', '', 'new-password');
     var rule = el('p', 'ac-rule', passwordRule());
@@ -3328,12 +4009,12 @@
     });
     go.addEventListener('click', function () {
       if (pw1.value !== pw2.value) { say(msg, 'The two new passwords are not the same.', 'err'); pw2.focus(); return; }
-      say(msg, 'Changing…', 'busy'); go.disabled = true;
-      changePasswordChecked(now.value, pw1.value).then(function () {
+      say(msg, byPasskey ? 'Waiting for your passkey…' : 'Changing…', 'busy'); go.disabled = true;
+      (byPasskey ? changePasswordByPasskey(pw1.value) : changePasswordChecked(now.value, pw1.value)).then(function () {
         now.value = pw1.value = pw2.value = '';
         go.disabled = false;
         say(msg, 'Your password is changed ✓', 'ok');
-      }, function (e) { go.disabled = false; say(msg, friendly(e), 'err'); });
+      }, function (e) { go.disabled = false; say(msg, e && e.said ? e.message : friendly(e), 'err'); });
     });
     c.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
     host.appendChild(c);
@@ -3352,6 +4033,607 @@
     var fr = el('div', 'ac-actions'); fr.appendChild(send);
     f.appendChild(fr); f.appendChild(fm);
     host.appendChild(f);
+  }
+
+  /* ---- BUILD 102 · passkeys -------------------------------------------------
+     PLAN-CUSTOMER-APP-6.md, section 7; the owner's part is in the notes,
+     WEBSITE-102.
+
+     A passkey signs a customer in with the lock their phone already has: a
+     fingerprint, a face, or the screen lock. The phone decides which, so no
+     word here promises one. Supabase keeps the passkeys and does the
+     cryptography; this page only asks, through the library the shop already
+     loads (assets/vendor/supabase-js-2.120.0.js: auth.signInWithPasskey,
+     auth.registerPasskey, and auth.passkey's list, update and delete).
+     Nothing secret about a passkey ever reaches the shop: the phone keeps
+     the private half, and Supabase the public half.
+
+     OFF until the owner switches it on, in Settings > Customer Accounts,
+     after switching passkeys on in Supabase. Off, the sign-in and the
+     account pages are exactly as they were. On, passkeys are offered only on
+     the shop's own address ("The address passkeys belong to", in the same
+     place), because a passkey made for vaultiqueboutique.com works nowhere
+     else: a Netlify preview address offers none.
+
+     THE PASSWORD STAYS. The shop's sign-up always asks for one, so it is the
+     way in on a device without the passkey. Removing the last passkey is
+     allowed, but only with the password itself as the check: an account
+     without a working password keeps its last passkey until it has one.
+
+     THE FRESH CHECK. Adding or removing a passkey, changing the password and
+     closing the account each wait until the customer proves again who they
+     are, with a passkey or the password. The check is a sign-in of its own,
+     on a second Supabase client that keeps nothing (renderHooks.checkClient,
+     in app.js), so the sign-in this page runs on is never replaced by
+     somebody else's. If whoever passes the check is not the person signed in
+     here, nothing is done, and that other sign-in is ended at once. */
+  var PK_DOMAIN = 'vaultiqueboutique.com';
+  var PK_ID = /^[0-9A-Za-z][0-9A-Za-z_-]{7,79}$/;     // Supabase's own ids for passkeys (uuids)
+  var PK_NAME_MAX = 60;
+
+  function passkeyDomain() {
+    var d = String((api.settings && api.settings.passkeyDomain) || '').trim().toLowerCase()
+      .replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/[\/?#].*$/, '').replace(/:\d+$/, '')
+      .replace(/^\.+|\.+$/g, '');
+    return d || PK_DOMAIN;
+  }
+  /* This page is on the passkeys' own address, or one under it (www.). */
+  function onPasskeyAddress() {
+    var host = '';
+    try { host = String(location.hostname || '').toLowerCase(); } catch (e) { host = ''; }
+    var d = passkeyDomain();
+    return !!host && (host === d || host.slice(-(d.length + 1)) === '.' + d);
+  }
+  function passkeysOn() {
+    return enabled() && api.settings.passkeys === true && onPasskeyAddress();
+  }
+  /* Whether this browser can make and use passkeys at all: the test the
+     Supabase library makes itself before it tries. */
+  function passkeysWork() {
+    try {
+      return !!(window.PublicKeyCredential && navigator.credentials &&
+                typeof navigator.credentials.create === 'function' &&
+                typeof navigator.credentials.get === 'function');
+    } catch (e) { return false; }
+  }
+  function passkeyLib(client) {
+    var a = client && client.auth;
+    return !!(a && typeof a.signInWithPasskey === 'function' && typeof a.registerPasskey === 'function' &&
+              a.passkey && typeof a.passkey.list === 'function' && typeof a.passkey.update === 'function' &&
+              typeof a.passkey.delete === 'function');
+  }
+
+  /* What sort of device this is: for the words ("this phone's fingerprint,
+     face or screen lock") and for a new passkey's name. */
+  function agent() { try { return String(navigator.userAgent || ''); } catch (e) { return ''; } }
+  function touchMac(ua) {
+    try { return /Macintosh/.test(ua) && Number(navigator.maxTouchPoints) > 1; } catch (e) { return false; }
+  }
+  function deviceWord() {
+    var ua = agent();
+    if (/iPad|Tablet/i.test(ua) || touchMac(ua) || (/Android/.test(ua) && !/Mobile/.test(ua))) return 'tablet';
+    if (/iPhone|iPod|Android|Mobile/.test(ua)) return 'phone';
+    return 'computer';
+  }
+  function deviceName() {
+    var ua = agent(), kind, browser = '';
+    if (/iPad/.test(ua) || touchMac(ua)) kind = 'iPad';
+    else if (/iPhone|iPod/.test(ua)) kind = 'iPhone';
+    else if (/Android/.test(ua)) kind = /Mobile/.test(ua) ? 'Android phone' : 'Android tablet';
+    else if (/CrOS/.test(ua)) kind = 'Chromebook';
+    else if (/Windows/.test(ua)) kind = 'Windows computer';
+    else if (/Macintosh|Mac OS X/.test(ua)) kind = 'Mac';
+    else if (/Linux/.test(ua)) kind = 'Linux computer';
+    else return 'Passkey';
+    if (/EdgA?\/|EdgiOS\//.test(ua)) browser = 'Edge';
+    else if (/SamsungBrowser\//.test(ua)) browser = 'Samsung Internet';
+    else if (/OPR\/|OPiOS\//.test(ua)) browser = 'Opera';
+    else if (/Firefox\/|FxiOS\//.test(ua)) browser = 'Firefox';
+    else if (/CriOS\/|Chrome\//.test(ua)) browser = 'Chrome';
+    else if (/Safari\//.test(ua)) browser = 'Safari';
+    return kind + (browser ? ' (' + browser + ')' : '');
+  }
+  /* A passkey's name as shown, and as saved: one line, no invisible marks. */
+  function passkeyName(n) {
+    return String(n == null ? '' : n)
+      .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]+/g, ' ')
+      .replace(/\s+/g, ' ').trim().slice(0, PK_NAME_MAX).trim();
+  }
+
+  /* An error already in the customer's words. */
+  function said(text) { var e = new Error(text); e.said = true; return e; }
+
+  /* What went wrong with a passkey, in the customer's words. doing: 'in'
+     (signing in), 'check' (the fresh check), 'add', 'remove', 'rename' or
+     'list'. The library names a browser's refusal with codes of its own
+     (ERROR_...), and Supabase's with error_code. */
+  function passkeyWords(e, doing) {
+    var name = String((e && e.name) || ''), code = String((e && e.code) || '');
+    var cause = String((e && e.cause && e.cause.name) || '');
+    var m = String((e && e.message) || e || '').toLowerCase();
+    var status = Number(e && e.status) || 0;
+    var word = deviceWord();
+    var instead = doing === 'in' ? 'sign in with your email and password below.' : 'use your password instead.';
+    if (/does not support webauthn/.test(m)) {
+      return 'This browser cannot use passkeys. ' + (doing === 'in' ? 'Sign in with your email and password below.'
+        : 'On a ' + word + ', try the browser it came with, or use your password.');
+    }
+    if (code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED' || name === 'InvalidStateError' || cause === 'InvalidStateError') {
+      return 'This ' + word + ' already has a passkey for your account, so there was nothing to add. It is in the list below.';
+    }
+    if (code === 'webauthn_challenge_expired' || /challenge[^.]*expired|expired[^.]*challenge/.test(m)) {
+      return 'That took too long, so it was not accepted. Please try again.';
+    }
+    if (code === 'ERROR_CEREMONY_ABORTED' || name === 'AbortError' || name === 'NotAllowedError' ||
+        cause === 'NotAllowedError' || cause === 'AbortError') {
+      if (doing === 'add') return 'No passkey was made: the request was closed, or it timed out. Press the button to try again.';
+      return 'The passkey was not used: the request was closed, or this ' + word + ' has no passkey for ' +
+        (doing === 'in' ? 'this shop' : 'your account') + '. Try again, or ' + instead;
+    }
+    if (code === 'ERROR_INVALID_RP_ID' || code === 'ERROR_INVALID_DOMAIN' || name === 'SecurityError' || cause === 'SecurityError') {
+      return 'Passkeys for this shop work only at ' + passkeyDomain() + '. Open the shop there, or ' + instead;
+    }
+    if (status === 429 || code === 'over_request_rate_limit' || /rate limit|too many/.test(m)) {
+      return 'Too many attempts. Please wait a minute and try again.';
+    }
+    if (name === 'AuthRetryableFetchError' || /failed to fetch|network|load failed/.test(m)) {
+      return 'We could not reach the server. Check your connection and try again.';
+    }
+    /* Switched on here but not (or no longer) in Supabase. */
+    if (/(passkey|webauthn)[a-z_]*_(disabled|not_enabled)|provider_disabled/.test(code.toLowerCase()) ||
+        /passkeys? (are |is )?(disabled|not enabled)|webauthn (is )?(disabled|not enabled)/.test(m)) {
+      return 'Passkeys are not available just now. ' + (doing === 'in' ? 'Sign in with your email and password below.'
+        : 'Your password works as always.');
+    }
+    if (doing === 'in' || doing === 'check') {
+      if ((status >= 400 && status < 500) || /passkey|credential|webauthn|not found/.test(m)) {
+        return 'That passkey was not accepted. If it was removed from your account, delete it from this ' + word +
+          '\u2019s passkeys too, and ' + instead;
+      }
+      return doing === 'in' ? 'Signing in with a passkey did not work just now. Try again, or sign in with your email and password below.'
+                            : 'The passkey check did not work just now. Try again, or use your password instead.';
+    }
+    if (doing === 'add') return 'The passkey could not be added just now. Please try again.';
+    if (doing === 'remove') {
+      return status === 404 ? 'That passkey had already been removed.'
+                            : 'The passkey could not be removed just now, so nothing was changed. Please try again.';
+    }
+    if (doing === 'rename') return 'The new name could not be saved just now. Please try again.';
+    return 'Your passkeys could not be read just now. Please try again shortly.';
+  }
+
+  /* ---- signing in with one ---------------------------------------------- */
+  function signInPasskey() {
+    var off = said('Passkeys are not available just now. Sign in with your email and password below.');
+    if (!sb || !passkeysOn()) return Promise.reject(off);
+    if (!passkeysWork()) return Promise.reject(said(passkeyWords(new Error('Browser does not support WebAuthn'), 'in')));
+    if (!passkeyLib(sb)) return Promise.reject(off);
+    return Promise.resolve(sb.auth.signInWithPasskey()).then(function (r) {
+      if (r && r.error) throw r.error;
+      var s = r && r.data && r.data.session;
+      var u = (r && r.data && r.data.user) || (s && s.user);
+      if (!s || !s.access_token || !u || !u.id) throw new Error('No session came back.');
+      api.user = readUser(u);
+      return loadProfile().then(function () { tell(); return api; });
+    }).then(null, function (e) {
+      throw e && e.said ? e : said(passkeyWords(e, 'in'));
+    });
+  }
+
+  /* "Continue with passkey", at the top of the sign-in, while passkeys are
+     on and the browser can use them. The email and password below it stay
+     exactly as they were. */
+  function passkeyStart(host) {
+    if (!passkeysOn() || !passkeysWork()) return null;
+    var box = el('div', 'pk-start');
+    var b = el('button', 'btn btn-gold pk-continue', 'Continue with passkey');
+    b.type = 'button';
+    box.appendChild(b);
+    box.appendChild(el('p', 'ac-quiet pk-start-note', 'With this ' + deviceWord() +
+      '\u2019s fingerprint, face or screen lock. No email or password to type.'));
+    var m = el('p', 'ac-msg pk-start-msg');
+    box.appendChild(m);
+    box.appendChild(el('p', 'ac-or pk-or', 'or continue with email and password'));
+    /* Enter on this button presses this button, not the password form's. */
+    b.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.stopPropagation(); });
+    b.addEventListener('click', function () {
+      b.disabled = true; say(m, 'Waiting for your passkey\u2026', 'busy');
+      signInPasskey().then(function () { render(host); }, function (e) {
+        b.disabled = false; say(m, e.message, 'err');
+      });
+    });
+    return box;
+  }
+
+  /* ---- the fresh check -------------------------------------------------- */
+  var openChecks = [];    // checks passed and not yet used up: ended when the page is drawn again
+  function dropChecks() {
+    var all = openChecks; openChecks = [];
+    all.forEach(function (c) { try { c.done(); } catch (e) {} });
+  }
+  function checkClient() {
+    var c = null;
+    try { c = typeof renderHooks.checkClient === 'function' ? renderHooks.checkClient() : null; } catch (e) { c = null; }
+    return c && c.auth ? c : null;
+  }
+  /* The check itself: a sign-in of its own, by passkey or by the password,
+     which must be the person signed in here. Resolves { client, session,
+     token, done(), forget() }: done() ends the check's sign-in; forget()
+     lets it go without ending it (the password change takes it over). */
+  function confirmIdentity(how, password) {
+    if (!sb || !api.user) return Promise.reject(said('Please sign in first.'));
+    var c = checkClient();
+    if (!c) return Promise.reject(said('That check cannot be made just now. Reload the page and try again.'));
+    var ask;
+    if (how === 'passkey') {
+      if (!passkeysWork()) return Promise.reject(said(passkeyWords(new Error('Browser does not support WebAuthn'), 'check')));
+      if (!passkeyLib(c)) return Promise.reject(said('Passkeys are not available just now. Use your password instead.'));
+      ask = c.auth.signInWithPasskey();
+    } else {
+      if (!password) return Promise.reject(said('Type your password first.'));
+      ask = c.auth.signInWithPassword({ email: api.user.email, password: password });
+    }
+    return Promise.resolve(ask).then(function (r) {
+      if (r && r.error) throw r.error;
+      var s = r && r.data && r.data.session;
+      var u = (r && r.data && r.data.user) || (s && s.user);
+      if (!s || !s.access_token || !u || !u.id) throw new Error('No session came back.');
+      var ended = false;
+      var check = {
+        client: c, session: s, token: s.access_token,
+        done: function () {
+          if (ended) return Promise.resolve();
+          ended = true;
+          openChecks = openChecks.filter(function (x) { return x !== check; });
+          return Promise.resolve(c.auth.signOut({ scope: 'local' })).then(function () {}, function () {});
+        },
+        forget: function () {
+          ended = true;
+          openChecks = openChecks.filter(function (x) { return x !== check; });
+        }
+      };
+      if (u.id !== api.user.id) {
+        /* Somebody else's passkey: that sign-in ends here, and nothing is done. */
+        return check.done().then(function () {
+          var e = said(how === 'passkey'
+            ? 'That passkey is for a different account, so nothing was changed. Use a passkey for ' + api.user.email +
+              ', or your password.'
+            : 'That check was for a different account, so nothing was changed.');
+          e.otherAccount = true;
+          throw e;
+        });
+      }
+      openChecks.push(check);
+      return check;
+    }).then(null, function (e) {
+      if (e && e.said) throw e;
+      if (how === 'passkey') throw said(passkeyWords(e, 'check'));
+      var m = String((e && (e.message || e.code)) || '');
+      if (/invalid login|invalid_credentials/i.test(m)) throw said('That is not your password.');
+      throw said(friendly(e));
+    });
+  }
+
+  /* The check, drawn where the action was asked for: "First, confirm it is
+     you", by passkey (where there are passkeys) or the password.
+     opts: { why, passwordOnly, wrongPassword }. Resolves with the check, or
+     rejects with { cancelled: true }; the panel goes either way. One at a
+     time: a second closes the first. */
+  var freshOpen = null;
+  function freshPanel(where, opts) {
+    opts = opts || {};
+    if (freshOpen) freshOpen();
+    return new Promise(function (resolve, reject) {
+      var box = el('div', 'ac-fresh');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', 'Confirm it is you');
+      box.appendChild(el('p', 'ac-fresh-t', 'First, confirm it is you'));
+      if (opts.why) box.appendChild(el('p', 'ac-quiet ac-fresh-why', opts.why));
+      var withPk = !opts.passwordOnly && passkeysOn() && passkeysWork();
+      var pkBtn = null;
+      if (withPk) {
+        var r0 = el('div', 'ac-actions');
+        pkBtn = el('button', 'btn btn-gold btn-sm ac-fresh-pk', 'Use my passkey');
+        pkBtn.type = 'button';
+        r0.appendChild(pkBtn);
+        box.appendChild(r0);
+        box.appendChild(el('p', 'ac-or', 'or with your password'));
+      }
+      var pw = field(box, 'ac_fresh_pw', 'Your password', 'password', '', 'current-password');
+      var r1 = el('div', 'ac-actions');
+      var go = el('button', 'btn btn-sm ' + (withPk ? 'btn-outline' : 'btn-gold') + ' ac-fresh-go', 'Confirm');
+      go.type = 'button';
+      var cancel = el('button', 'ac-link ac-fresh-cancel', 'Cancel');
+      cancel.type = 'button';
+      r1.appendChild(go); r1.appendChild(cancel);
+      var msg = el('p', 'ac-msg ac-fresh-msg');
+      box.appendChild(r1); box.appendChild(msg);
+      where.appendChild(box);
+
+      var busy = false, over = false;
+      function lock(on) { busy = on; go.disabled = on; if (pkBtn) pkBtn.disabled = on; }
+      function close() {
+        over = true;
+        if (freshOpen === shut) freshOpen = null;
+        if (box.parentNode) box.parentNode.removeChild(box);
+      }
+      function shut() {
+        if (over) return;
+        close();
+        var e = new Error('Cancelled.'); e.cancelled = true;
+        reject(e);
+      }
+      freshOpen = shut;
+      function attempt(how) {
+        if (busy || over) return;
+        if (how === 'password' && !pw.value) { say(msg, 'Type your password first.', 'err'); pw.focus(); return; }
+        lock(true);
+        say(msg, how === 'passkey' ? 'Waiting for your passkey\u2026' : 'Checking\u2026', 'busy');
+        confirmIdentity(how, pw.value).then(function (check) {
+          pw.value = '';
+          if (over) { check.done(); return; }
+          close();
+          resolve(check);
+        }, function (e) {
+          lock(false);
+          var text = e && e.message ? e.message : 'That did not work. Please try again.';
+          if (how === 'password' && opts.wrongPassword && /^That is not your password\.$/.test(text)) {
+            text += ' ' + opts.wrongPassword;
+          }
+          say(msg, text, 'err');
+        });
+      }
+      if (pkBtn) pkBtn.addEventListener('click', function () { attempt('passkey'); });
+      go.addEventListener('click', function () { attempt('password'); });
+      /* Enter in the password confirms the check, and goes no further: the
+         card around it may have its own Enter. */
+      box.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.stopPropagation();
+        if (e.target === pw) { e.preventDefault(); attempt('password'); }
+      });
+      cancel.addEventListener('click', shut);
+      try { (pkBtn || pw).focus(); } catch (e) {}
+    });
+  }
+
+  /* ---- the customer's passkeys ------------------------------------------ */
+  function listPasskeys() {
+    if (!sb || !api.user || !passkeyLib(sb)) return Promise.reject(said(passkeyWords(null, 'list')));
+    return Promise.resolve(sb.auth.passkey.list()).then(function (r) {
+      if (r && r.error) throw r.error;
+      var rows = Array.isArray(r && r.data) ? r.data : [];
+      return rows.filter(function (k) { return k && typeof k.id === 'string' && PK_ID.test(k.id); })
+        .map(function (k) {
+          return { id: k.id, name: passkeyName(k.friendly_name), createdAt: String(k.created_at || ''),
+                   lastUsedAt: String(k.last_used_at || '') };
+        })
+        .sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0; });
+    }).then(null, function (e) { throw e && e.said ? e : said(passkeyWords(e, 'list')); });
+  }
+  function renamePasskey(id, name) {
+    var n = passkeyName(name);
+    if (!n) return Promise.reject(said('Give it a name, such as \u201cMy phone\u201d.'));
+    if (!PK_ID.test(String(id || '')) || !sb || !passkeyLib(sb)) return Promise.reject(said(passkeyWords(null, 'rename')));
+    return Promise.resolve(sb.auth.passkey.update({ passkeyId: id, friendlyName: n })).then(function (r) {
+      if (r && r.error) throw r.error;
+      return n;
+    }).then(null, function (e) { throw e && e.said ? e : said(passkeyWords(e, 'rename')); });
+  }
+  /* A new passkey, made with the check's own sign-in, and named for this
+     device. The phone's prompt must follow a press of a button (Safari asks
+     for that), so this is called from one: never straight after the check. */
+  function addPasskey(check) {
+    if (!passkeyLib(check.client)) return Promise.reject(said(passkeyWords(null, 'add')));
+    return Promise.resolve(check.client.auth.registerPasskey()).then(function (r) {
+      if (r && r.error) throw r.error;
+      var made = (r && r.data) || {};
+      var name = deviceName();
+      var naming = typeof made.id === 'string' && PK_ID.test(made.id)
+        ? Promise.resolve(check.client.auth.passkey.update({ passkeyId: made.id, friendlyName: name }))
+            .then(function (x) { return x && x.error ? passkeyName(made.friendly_name) : name; }, function () { return passkeyName(made.friendly_name); })
+        : Promise.resolve(passkeyName(made.friendly_name));
+      return naming.then(function (n) {
+        return check.done().then(function () { return { id: made.id || '', name: n || 'Passkey' }; });
+      });
+    }).then(null, function (e) { throw e && e.said ? e : said(passkeyWords(e, 'add')); });
+  }
+  function removePasskey(check, id) {
+    if (!PK_ID.test(String(id || '')) || !passkeyLib(check.client)) return Promise.reject(said(passkeyWords(null, 'remove')));
+    return Promise.resolve(check.client.auth.passkey.delete({ passkeyId: id })).then(function (r) {
+      return check.done().then(function () { if (r && r.error) throw r.error; return true; });
+    }, function (e) {
+      return check.done().then(function () { throw e; });
+    }).then(null, function (e) { throw e && e.said ? e : said(passkeyWords(e, 'remove')); });
+  }
+
+  /* My account > Passkeys. */
+  function drawPasskeys(host) {
+    var word = deviceWord();
+    var add = card('Sign in with this ' + word + '\u2019s fingerprint, face or screen lock');
+    add.classList.add('pk-card');
+    add.appendChild(el('p', 'ac-lead', 'With a passkey you sign in here without typing your password: your ' + word +
+      ' asks for its own lock instead, the one you open it with. Your fingerprint or face never leaves the ' + word +
+      ', and is never sent to us.'));
+    add.appendChild(el('p', 'ac-quiet', 'Your password keeps working, always. It is how you sign in on a device that ' +
+      'does not have your passkey.'));
+    var row = el('div', 'ac-actions');
+    var addBtn = el('button', 'btn btn-gold btn-sm pk-add', 'Add a passkey on this ' + word);
+    addBtn.type = 'button';
+    if (passkeysWork()) row.appendChild(addBtn);
+    else {
+      add.appendChild(el('p', 'ac-warn pk-unsupported', 'This browser cannot make or use passkeys. On a phone, open ' +
+        'the shop in the browser it came with (Chrome on Android, Safari on an iPhone) and add one there. You can ' +
+        'still sign in with your password, and remove passkeys below.'));
+    }
+    add.appendChild(row);
+    var step = el('div', 'pk-step');
+    add.appendChild(step);
+    var msg = el('p', 'ac-msg pk-msg');
+    add.appendChild(msg);
+    host.appendChild(add);
+
+    var box = card('Your passkeys');
+    box.classList.add('pk-list-card');
+    var list = el('div', 'pk-list');
+    list.appendChild(el('p', 'ac-quiet', 'Reading\u2026'));
+    box.appendChild(list);
+    var lmsg = el('p', 'ac-msg pk-lmsg');
+    box.appendChild(lmsg);
+    box.appendChild(el('p', 'ac-quiet pk-foot', 'Removing a passkey here stops it opening your account. Your ' + word +
+      ' may still list it among its passkeys, or in its password manager; you can delete it there too.'));
+    host.appendChild(box);
+
+    var keys = null;     // null until read
+    function load() {
+      return listPasskeys().then(function (rows) { keys = rows; paint(); }, function (e) {
+        keys = null;
+        list.innerHTML = '';
+        list.appendChild(el('p', 'ac-msg err pk-list-err', e.message));
+      });
+    }
+
+    function paint() {
+      list.innerHTML = '';
+      if (!keys.length) {
+        list.appendChild(el('p', 'ac-quiet pk-none', 'You have no passkeys yet, so you sign in with your email and password.'));
+        return;
+      }
+      keys.forEach(function (k) {
+        var item = el('div', 'pk-item');
+        item.setAttribute('data-id', k.id);
+        var top = el('div', 'pk-top');
+        top.appendChild(el('span', 'pk-name', k.name || 'Passkey'));
+        var acts = el('div', 'pk-acts');
+        var rn = el('button', 'ac-link pk-rename', 'Rename');
+        rn.type = 'button';
+        var rm = el('button', 'ac-link pk-remove', 'Remove');
+        rm.type = 'button';
+        acts.appendChild(rn); acts.appendChild(rm);
+        top.appendChild(acts);
+        item.appendChild(top);
+        var when = 'Added ' + (dpDay(k.createdAt) || 'on a day not recorded');
+        when += k.lastUsedAt ? ' \u00b7 Last used ' + dpWhen(k.lastUsedAt) : ' \u00b7 Not used to sign in yet';
+        item.appendChild(el('p', 'ac-quiet pk-when', when));
+        var im = el('p', 'ac-msg pk-item-msg');
+        item.appendChild(im);
+        list.appendChild(item);
+
+        rn.addEventListener('click', function () {
+          if (item.querySelector('.pk-edit')) return;
+          var ed = el('div', 'pk-edit');
+          var inp = document.createElement('input');
+          inp.type = 'text'; inp.className = 'pk-name-in'; inp.maxLength = PK_NAME_MAX;
+          inp.value = k.name; inp.setAttribute('aria-label', 'A name for this passkey');
+          var sv = el('button', 'btn btn-gold btn-sm pk-save', 'Save');
+          sv.type = 'button';
+          var no = el('button', 'ac-link pk-cancel', 'Cancel');
+          no.type = 'button';
+          ed.appendChild(inp); ed.appendChild(sv); ed.appendChild(no);
+          item.insertBefore(ed, im);
+          try { inp.focus(); inp.select(); } catch (e) {}
+          function save() {
+            sv.disabled = true; say(im, 'Saving\u2026', 'busy');
+            renamePasskey(k.id, inp.value).then(function (n) {
+              k.name = n;
+              paint();
+              say(lmsg, 'Renamed \u2713', 'ok');
+            }, function (e) { sv.disabled = false; say(im, e.message, 'err'); });
+          }
+          sv.addEventListener('click', save);
+          no.addEventListener('click', function () { ed.remove(); say(im, ''); });
+          inp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); save(); }
+            if (e.key === 'Escape') { e.preventDefault(); no.click(); }
+          });
+        });
+
+        rm.addEventListener('click', function () {
+          var last = keys.length === 1;
+          rm.disabled = true; say(lmsg, ''); say(im, '');
+          freshPanel(item, {
+            passwordOnly: last,
+            why: last
+              ? 'This is your only passkey. Removing it is fine: you then sign in with your email and password, as ' +
+                'before. So that you can never be locked out, it is your password itself that confirms it.'
+              : 'Removing a passkey needs a fresh check that it is you.',
+            wrongPassword: last ? 'No password yet, or forgotten it? Set one first, with Email me a link on the ' +
+              'Password page: this passkey stays until you have.' : ''
+          }).then(function (check) {
+            say(im, 'Removing\u2026', 'busy');
+            return removePasskey(check, k.id).then(function () {
+              say(lmsg, 'Removed \u2713 ' + (last ? 'You sign in with your email and password now.' :
+                'It no longer opens your account.'), 'ok');
+              return load();
+            });
+          }).then(null, function (e) {
+            rm.disabled = false;
+            if (e && e.cancelled) return;
+            say(im, e.message, 'err');
+          });
+        });
+      });
+    }
+
+    addBtn.addEventListener('click', function () {
+      addBtn.disabled = true; say(msg, '');
+      var first = keys !== null && !keys.length;
+      freshPanel(step, {
+        passwordOnly: first,
+        why: 'Adding a passkey needs a fresh check that it is you' + (first ? ': your password.' : '.')
+      }).then(function (check) {
+        /* The second press: the phone's own prompt follows it. */
+        var p = el('div', 'ac-fresh pk-make');
+        p.appendChild(el('p', 'ac-fresh-t', 'Confirmed \u2713'));
+        p.appendChild(el('p', 'ac-quiet', 'Now press the button, and do what your ' + word + ' asks: its fingerprint, ' +
+          'face or screen lock.'));
+        var r2 = el('div', 'ac-actions');
+        var make = el('button', 'btn btn-gold btn-sm pk-make-go', 'Make the passkey');
+        make.type = 'button';
+        var stop = el('button', 'ac-link pk-make-cancel', 'Cancel');
+        stop.type = 'button';
+        r2.appendChild(make); r2.appendChild(stop);
+        p.appendChild(r2);
+        var pm = el('p', 'ac-msg pk-make-msg');
+        p.appendChild(pm);
+        step.appendChild(p);
+        try { make.focus(); } catch (e) {}
+        stop.addEventListener('click', function () {
+          check.done();
+          if (p.parentNode) p.parentNode.removeChild(p);
+          addBtn.disabled = false;
+        });
+        make.addEventListener('click', function () {
+          make.disabled = true; say(pm, 'Do what your ' + word + ' asks\u2026', 'busy');
+          addPasskey(check).then(function (k) {
+            if (p.parentNode) p.parentNode.removeChild(p);
+            addBtn.disabled = false;
+            say(msg, 'Added \u2713 \u201c' + k.name + '\u201d. Next time, press Continue with passkey when you sign in.', 'ok');
+            load();
+          }, function (e) {
+            make.disabled = false;
+            say(pm, e.message, 'err');
+          });
+        });
+      }, function (e) {
+        addBtn.disabled = false;
+        if (!(e && e.cancelled)) say(msg, e.message, 'err');
+      });
+    });
+
+    load();
+  }
+
+  /* What Download my personal data says of them: names and days, never more
+     (Supabase keeps only the public half of each, and that is no use to
+     anybody). Only while passkeys are on. */
+  function passkeysForData() {
+    if (!enabled() || !api.settings || api.settings.passkeys !== true || !sb || !passkeyLib(sb)) {
+      return Promise.resolve(undefined);
+    }
+    return listPasskeys().then(function (rows) {
+      return rows.map(function (k) { return { name: k.name || 'Passkey', created_at: k.createdAt, last_used_at: k.lastUsedAt || null }; });
+    }, function () { return 'They could not be read just now. They are listed in My account, Passkeys.'; });
   }
 
   /* ---- Active devices and sessions --------------------------------------- */
@@ -3451,26 +4733,46 @@
   }
 
   /* ---- Download my personal data ----------------------------------------- */
+  /* BUILD 102 · a document on A4 (dataPdf, above), and the data file
+     (JSON) beside it, as before, for taking it to another service. */
   function drawData(host) {
     var c = card('A copy of everything we hold about you');
-    c.appendChild(el('p', 'ac-lead', 'One file with your account, details, addresses, orders, payments, refunds, ' +
-      'newsletter choice, chats with us and your rewards link, and your points as our business platform has them now.'));
-    c.appendChild(el('p', 'ac-quiet', 'The file is in JSON, a plain text format any computer can open. Card numbers are ' +
-      'never in it: they are never kept by us, only by the payment service.'));
+    c.appendChild(el('p', 'ac-lead', 'A document on A4 paper, to keep or to print: your account, details, addresses, ' +
+      'orders, payments, refunds, requests, newsletter choice, chats with us and your rewards link, with your points ' +
+      'as our business platform has them now.'));
+    c.appendChild(el('p', 'ac-quiet', 'Card numbers are never in it: they are never kept by us, only by the payment service.'));
     var msg = el('p', 'ac-msg');
-    var go = el('button', 'btn btn-gold btn-sm pt-data', 'Download my data');
+    var go = el('button', 'btn btn-gold btn-sm pt-data', 'Download my data (PDF)');
     go.type = 'button';
-    go.addEventListener('click', function () {
-      go.disabled = true; say(msg, 'Gathering it…', 'busy');
+    var raw = el('button', 'ac-link pt-data-json', 'The same as a data file (JSON)');
+    raw.type = 'button';
+    function fetchThen(make) {
+      go.disabled = raw.disabled = true; say(msg, 'Gathering it…', 'busy');
       myData().then(function (d) {
-        saveFile(JSON.stringify(d, null, 2), 'application/json',
-                 brandName() + '-my-data-' + new Date().toISOString().slice(0, 10) + '.json');
-        go.disabled = false;
+        make(d, new Date().toISOString());
+        go.disabled = raw.disabled = false;
         say(msg, 'Downloaded ✓', 'ok');
-      }, function (e) { go.disabled = false; say(msg, e.message, 'err'); });
+      }, function (e) { go.disabled = raw.disabled = false; say(msg, e.message, 'err'); });
+    }
+    go.addEventListener('click', function () {
+      fetchThen(function (d, made) {
+        var href = typeof renderHooks.privacyHref === 'function' ? String(renderHooks.privacyHref() || '') : '';
+        var privacy = /^\//.test(href) && typeof location !== 'undefined' && location.origin ? location.origin + href : '';
+        var shopName = typeof renderHooks.shopName === 'function' ? renderHooks.shopName() : '';
+        saveFile(dataPdf(d, { shop: shopName, made: made, privacy: privacy }), 'application/pdf', dataFileName('pdf', made));
+      });
+    });
+    raw.addEventListener('click', function () {
+      fetchThen(function (d, made) { saveFile(JSON.stringify(d, null, 2), 'application/json', dataFileName('json', made)); });
     });
     var row = el('div', 'ac-actions'); row.appendChild(go);
-    c.appendChild(row); c.appendChild(msg);
+    c.appendChild(row);
+    var alt = el('p', 'ac-quiet pt-data-alt');
+    alt.appendChild(raw);
+    alt.appendChild(document.createTextNode(': a plain text format other services can read, should you want to take ' +
+      'your data elsewhere.'));
+    c.appendChild(alt);
+    c.appendChild(msg);
     host.appendChild(c);
   }
   /* The website's records, from the function; the points, from the
@@ -3490,7 +4792,11 @@
           wishlist: typeof renderHooks.wishlist === 'function' ? (renderHooks.wishlist() || []).slice() : [],
           recentlyViewed: typeof renderHooks.recentSkus === 'function' ? (renderHooks.recentSkus() || []).slice() : []
         };
-        return d;
+        /* BUILD 102 · the passkeys, while they are on (passkeysForData). */
+        return passkeysForData().then(function (pk) {
+          if (pk !== undefined) d.passkeys = pk;
+          return d;
+        });
       });
     });
   }
@@ -3665,11 +4971,25 @@
         say(msg, 'This cannot be undone. Press again to confirm, or reload to cancel.', 'err');
         return;
       }
-      say(msg, 'Closing…', 'busy');
-      deleteAccount().then(function () { nav(''); render(host); },
-                          function (e) { say(msg, friendly(e), 'err'); });
+      /* BUILD 102 · then the fresh check, and only then the closing. */
+      go.disabled = true; say(msg, '');
+      freshPanel(slot, { why: 'Closing your account needs a fresh check that it is you.' }).then(function (check) {
+        say(msg, 'Closing…', 'busy');
+        return deleteAccount(check.token).then(function () {
+          check.forget();               // the login is gone, and the check's sign-in with it
+          nav(''); render(host);
+        }, function (e) {
+          check.done();
+          go.disabled = false;
+          say(msg, friendly(e), 'err');
+        });
+      }, function (e) {
+        go.disabled = false;
+        if (!(e && e.cancelled)) say(msg, e.message, 'err');
+      });
     });
-    c.appendChild(go); c.appendChild(msg);
+    var slot = el('div', 'ac-fresh-slot');
+    c.appendChild(go); c.appendChild(slot); c.appendChild(msg);
     return c;
   }
 
@@ -3726,8 +5046,18 @@
     invoicePages: invoicePages,
     invoiceFileName: invoiceFileName,
     textWidth: textWidth,
+    dataPdf: dataPdf,                 // build 102: Download my personal data, on A4
+    dataPages: dataPages,
+    dataFileName: dataFileName,
 
     deleteAccount: deleteAccount,
+    /* BUILD 102 · passkeys (tests/passkeys.browser.cjs) */
+    passkeysOn: passkeysOn,
+    passkeysWork: passkeysWork,
+    passkeyWords: passkeyWords,
+    deviceName: deviceName,
+    signInPasskey: signInPasskey,
+    listPasskeys: listPasskeys,
     confirmDelivery: confirmDelivery,
     askMoreTime: askMoreTime,
 

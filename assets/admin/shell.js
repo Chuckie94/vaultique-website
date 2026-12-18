@@ -2879,12 +2879,24 @@
   }
   $('subEmail').addEventListener('click', function () {
     if (!subEmails.length) { tell('Nobody is on the list.', { title: 'Nothing to send' }); return; }
-    var subject = encodeURIComponent('New arrivals at ' +
-      (generalSettings.businessName || 'Vaultique Boutique'));
     var store = window.VBP_ADMIN && window.VBP_ADMIN.store;
     Promise.resolve(store ? store.load('newsletter') : null).catch(function () { return null; }).then(function (n) {
-      var body = encodeURIComponent('Hello,\n\nWe have new pieces in store.\n\n' +
-        (generalSettings.businessName || 'Vaultique Boutique Point') + '\n\n--\n' + newsletterFoot(n));
+      /* BUILD 102 · the words are Settings > Newsletter's "The newsletter
+         itself" (assets/admin/emails.js); empty, the words it always had. */
+      var E = window.VBP_EMAILS;
+      var saved = { subject: n && n.draftSubject, body: n && n.draftBody };
+      var foot = newsletterFoot(n);
+      var subject, body;
+      if (E && E.find('newsletter')) {
+        subject = encodeURIComponent(E.render('newsletter',
+          { shop: generalSettings.businessName || 'Vaultique Boutique', footer: foot }, saved).subject);
+        body = encodeURIComponent(E.render('newsletter',
+          { shop: generalSettings.businessName || 'Vaultique Boutique Point', footer: foot }, saved).text);
+      } else {
+        subject = encodeURIComponent('New arrivals at ' + (generalSettings.businessName || 'Vaultique Boutique'));
+        body = encodeURIComponent('Hello,\n\nWe have new pieces in store.\n\n' +
+          (generalSettings.businessName || 'Vaultique Boutique Point') + '\n\n--\n' + foot);
+      }
       var url = 'mailto:?bcc=' + encodeURIComponent(subEmails.join(',')) + '&subject=' + subject + '&body=' + body;
       /* Handed to the mail app. Through VBP_ADMIN.openMail when something
          has put one there (the browser tests read what would be sent). */

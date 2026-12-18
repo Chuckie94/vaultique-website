@@ -74,6 +74,21 @@
     replyPush: true,
     replyPushWithin: 1,
 
+    /* Build 102: the words of every notification and note the chat sends
+       by itself, word for word what the website said before (the two
+       notes: assets/chat.js; the notifications: netlify/functions/
+       chat-push.js, WORDS; tests/chat-push.test.cjs checks they agree).
+       A box left empty says these. */
+    replyNoteText: 'We have replied to your message.',
+    offerNoteText: 'We will reply here soon. Get a notification when we do?',
+    notifyReplyText: 'We have replied to your message. Tap to read it.',
+    notifyNewTitle: '{who} wrote to the shop',
+    notifyNewText: 'Tap to answer.',
+    notifyPassedTitle: 'A conversation was passed to you',
+    notifyPassedText: '{who} is waiting for an answer.',
+    notifyMentionTitle: '{author} mentioned you',
+    notifyMentionText: 'In the chat with {who}.',
+
     /* What each Enquire button on the website starts the chat with (and
        the WhatsApp message, when the chat is off). Exactly the words in
        assets/app.js, ENQ_DEFAULTS. */
@@ -95,6 +110,15 @@
     if (text != null) n.textContent = text;
     return n;
   }
+
+  /* Build 102: what each of the notifications' words can fill in (the
+     same as WORDS in netlify/functions/chat-push.js). */
+  var FILLS = {
+    replyNoteText: [], offerNoteText: [], notifyReplyText: [],
+    notifyNewTitle: ['who'], notifyNewText: ['who'],
+    notifyPassedTitle: ['who'], notifyPassedText: ['who'],
+    notifyMentionTitle: ['author', 'who'], notifyMentionText: ['author', 'who']
+  };
 
   A.registerSetting({
     key: 'chat',
@@ -269,7 +293,18 @@
                 min: 0, max: 72, required: true, placeholder: '1', suffix: 'hours',
                 showIf: function (v) { return !!v.enabled && v.replyPush !== false; },
                 hint: 'One hour to begin with. 0 means any time while the chat is open, up to three ' +
-                      'days after their last message: by then their browser has let the chat go.' }
+                      'days after their last message: by then their browser has let the chat go.' },
+              /* Build 102: their words. */
+              { type: 'text', name: 'offerNoteText', placeholder: DEFAULTS.offerNoteText, label: 'Offering the notification', maxLength: 120,
+                showIf: function (v) { return !!v.enabled && v.replyPush !== false; },
+                hint: 'By the chat button, after their first message, with a Notify me button beside it.' },
+              { type: 'text', name: 'notifyReplyText', placeholder: DEFAULTS.notifyReplyText, label: 'The notification', maxLength: 120,
+                showIf: function (v) { return !!v.enabled && v.replyPush !== false; },
+                hint: 'It shows on a locked screen, so say only that you have replied, never what. Its ' +
+                      'title is your shop’s name, from Settings › General.' },
+              { type: 'text', name: 'replyNoteText', placeholder: DEFAULTS.replyNoteText, label: 'The note by the chat button, when you reply while the website is open',
+                maxLength: 120, showIf: on('enabled'),
+                hint: 'With an Open chat button beside it. Shown whether or not they asked for notifications.' }
             ]
           },
           {
@@ -318,6 +353,31 @@
             ]
           },
           {
+            /* Build 102. */
+            title: 'What your team’s notifications say',
+            collapsible: true,
+            note: 'The words on the phones of the people who answer the chat. {who} is filled in with the ' +
+                  'customer’s name, or their phone or email (“A customer” or “Someone browsing” when there is ' +
+                  'none); {author} with the colleague who wrote the note. An empty box says the words it had first.',
+            fields: [
+              { type: 'text', name: 'notifyNewTitle', placeholder: DEFAULTS.notifyNewTitle, label: 'A customer writes: the title', maxLength: 80,
+                showIf: on('enabled') },
+              { type: 'text', name: 'notifyNewText', placeholder: DEFAULTS.notifyNewText, label: 'A customer writes: the words under it', maxLength: 120,
+                showIf: on('enabled'),
+                hint: 'When “Show what the customer wrote” is off, or the message has no words (a photo, say). ' +
+                      'Otherwise it is what they wrote.' },
+              { type: 'text', name: 'notifyPassedTitle', placeholder: DEFAULTS.notifyPassedTitle, label: 'A conversation passed to somebody: the title',
+                maxLength: 80, showIf: on('enabled') },
+              { type: 'text', name: 'notifyPassedText', placeholder: DEFAULTS.notifyPassedText, label: 'A conversation passed to somebody: the words under it',
+                maxLength: 120, showIf: on('enabled') },
+              { type: 'text', name: 'notifyMentionTitle', placeholder: DEFAULTS.notifyMentionTitle, label: 'Named in a colleague’s note: the title', maxLength: 80,
+                showIf: on('enabled') },
+              { type: 'text', name: 'notifyMentionText', placeholder: DEFAULTS.notifyMentionText, label: 'Named in a colleague’s note: the words under it',
+                maxLength: 120, showIf: on('enabled'),
+                hint: 'When “Show what the customer wrote” is off, or the note is empty. Otherwise it is the note.' }
+            ]
+          },
+          {
             title: 'Saved answers',
             /* Folded away to begin with. Thirty answers is a long list to
                scroll past every time the shop opens this page to change
@@ -341,6 +401,20 @@
         ],
 
         validate: function (values, fail) {
+          /* Build 102: a {word} the message cannot fill in would reach the
+             phone as typed, so it is refused here (and the website would
+             say the original words instead). */
+          Object.keys(FILLS).forEach(function (name) {
+            var t = String(values[name] == null ? '' : values[name]);
+            var rest = t.replace(/\{([a-z]+)\}/g, function (m, k) { return FILLS[name].indexOf(k) > -1 ? '' : '\u0000'; });
+            if (/[{}\u0000]/.test(rest)) {
+              fail(name, !FILLS[name].length
+                ? 'Nothing is filled in here, so leave out the curly brackets.'
+                : FILLS[name].length === 1
+                  ? 'Only {who} can be filled in here: the customer’s name, phone or email.'
+                  : 'Only {author} and {who} can be filled in here.');
+            }
+          });
           if (values.enabled && values.useHours) {
             var h = values.hours || {};
             var any = Object.keys(h).some(function (k) { return h[k] && h[k].open; });

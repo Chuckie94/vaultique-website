@@ -474,13 +474,13 @@ const keysIn = (text) => KEYS.filter((k) => String(text).indexOf(k) > -1);
     is(s.send && !s.email && s.phone && !s.summary && s.quietHours === 12, 'and each choice is kept as made', J(s));
 
     // One message for the alerts due.
-    let c = M.compose([{ title: 'The payment check-up has not run since Thu 3 Dec, 09:00', detail: 'It runs every 15 minutes.', first_at: iso(T - HOUR) }], TZ, 'https://shop.test');
+    let c = await M.compose([{ title: 'The payment check-up has not run since Thu 3 Dec, 09:00', detail: 'It runs every 15 minutes.', first_at: iso(T - HOUR) }], TZ, 'https://shop.test');
     is(c.subject === 'Alert: The payment check-up has not run since Thu 3 Dec, 09:00 ({shop})' && c.lines.some((l) => /since Thu 3 Dec, 09:00\)\nIt runs every 15 minutes\./.test(l))
        && c.lines.indexOf('Admin > Infrastructure Health: https://shop.test/admin.html#/health') > -1
        && c.push.title === 'Alert: The payment check-up has not run since Thu 3 Dec, 09:00' && c.push.body === 'It runs every 15 minutes.'
        && c.push.url === '/admin.html#/health' && c.push.tag === 'monitor',
        'one alert: its title as the subject and on the phone, what to do in the email, and the page to open', J(c));
-    c = M.compose(Array.from({ length: 12 }, (x, i) => ({ title: 'Problem ' + (i + 1), detail: 'd' })), TZ, 'https://shop.test');
+    c = await M.compose(Array.from({ length: 12 }, (x, i) => ({ title: 'Problem ' + (i + 1), detail: 'd' })), TZ, 'https://shop.test');
     is(c.subject === 'Alert: 12 problems at the shop ({shop})' && c.lines[0] === 'The shop\'s monitor found 12 problems.'
        && c.lines.filter((l) => /^Problem \d+/.test(l)).length === 10 && c.lines.indexOf('And 2 more, listed on the page below.') > -1
        && c.push.title === 'Alert: 12 problems at the shop' && /^Problem 1; Problem 2/.test(c.push.body),

@@ -79,17 +79,18 @@ longer contains the check listed for it (`tools/build-site.cjs`, step 11).
 | `staff-signin` | The admin page's check-in after a sign-in (the device, and where), and wrong passwords counted for an account across devices (build 93, `_staff.js`) |
 | `staff-watch` | Every fifteen minutes (build 93): staff sign-ins from Supabase's own record that are not written down yet, a new device or country emailed to the owner, the record kept to 180 days |
 | `order-progress` | Every fifteen minutes (build 80): an order's emails (on its way, the reminder, delivered, refunded), and marking delivered when the days run out; from build 87, customers' requests: the shop told of each new one, the customer of each answer; from build 89, the courier and tracking number in the on-its-way email (or one of their own when given later), and the shop told when a customer changes their delivery instructions |
-| `account-delete` | Closing a customer's account, the login included; never a login on the admin list (build 80) |
+| `account-delete` | Closing a customer's account, the login included; never a login on the admin list (build 80); from build 102 only with a fresh check: a sign-in of the same login, by password or passkey, within ten minutes |
 | `account-portal` | The customer portal's records that only the shop may read, for the signed-in customer alone: the newsletter yes or no, refunds on their way, "Download my personal data" (build 86; their requests in it from 87) |
 | `pay-refund` | The platform's online refunds (build 81): sends a refund the platform's door wrote down to Flutterwave, once, and records the answer; only with the door's key |
 | `account-signup` | Creating a customer account; the confirm link goes through the shop's own email |
-| `send-email` | The admin's "Send a test email" and "Send welcome", each answered within eight seconds (build 97) |
+| `send-email` | The admin's "Send a test email" and "Send welcome", each answered within eight seconds (build 97); from build 102 a test of any one email, as saved, from Settings › Emails and Settings › Newsletter |
 | `newsletter` | Joining the newsletter, and the link that puts somebody who left back on it; from build 97 a new address is sent the welcome email at once |
+| `_emails.js` | The words of every email (build 102): the shop's own from Settings › Emails and Settings › Newsletter, or else the original words, from `assets/admin/emails.js` |
 | `_welcome.js` | The welcome email (build 97): its words, sending it to one subscriber within a time limit, the record of each try, 30 an hour by themselves, and trying again from `product-alerts` |
 | `_agreement.js` | The checkout agreement on each order (build 97): when the box was ticked, on the website's clock, when the order arrived, the IP address and the shop's words; written once, by `place-order` and `pay-start` |
 | `admin-users` | The owner adding and removing staff logins |
 | `rewards`, `rewards-check` | Vaultique Rewards, through the platform's rewards door; `/api/rewards-check` says whether the door answers |
-| `chat-push` | A customer's chat message buzzes the staff's phones |
+| `chat-push` | A customer's chat message buzzes the staff's phones; from build 102 every notification in the shop's words, Settings › Live Chat |
 | `visit-where`, `places` | Where a visit came from, and the town lists for "Where are you browsing from?" |
 | `site-prune` | Every night: throws away raw analytics nobody will read again |
 | `robots`, `sitemap`, `manifest`, `social-image` | `/robots.txt`, `/sitemap.xml`, the installed apps' details (the Shop Desk's at `/manifest.webmanifest`; from build 99 the customer app's at `/customer-manifest.webmanifest`), and the picture on a shared link |
@@ -259,7 +260,8 @@ node tests/visit-where.test.cjs           where a visit came from: Netlify's pla
 node tests/places.test.cjs                country, province, town: the lists behind "Where are you browsing from?"
 node tests/where-ask.browser.cjs          "Where are you browsing from?" as a visitor sees it
 node tests/chat-push.test.cjs             the phone buzz as it leaves: urgent, one per conversation, still decrypts;
-                                          and a customer told the shop has replied, within the hours set (build 83)
+                                          and a customer told the shop has replied, within the hours set (build 83);
+                                          every notification in the shop's words (build 102)
 node tests/chat-alerts.browser.cjs        the desk chimes at once: admin in the background, or on any admin page
 psql -d <scratch db> -f tests/analytics-fixture.sql -f supabase-analytics.sql -f supabase-cart-pieces.sql \
      -f tests/cart-pieces.sql             which pieces were added to carts
@@ -295,7 +297,8 @@ node tests/payments-77.test.cjs          only the exact amount is paid; needs at
 node tests/order-progress.test.cjs       an order's emails and its marking delivered, every fifteen minutes (build 80)
 node tests/receipt-pdf.test.cjs          the receipt a customer downloads, as the till printed it (build 80)
 node tests/sql-hidden.test.cjs           every SQL file has its own rule in netlify.toml (build 80)
-node tests/account-delete.test.cjs       closing an account removes the login; never an admin's (build 80)
+node tests/account-delete.test.cjs       closing an account removes the login; never an admin's (build 80); only
+                                         with a fresh check of the same login, made in the last ten minutes (build 102)
 node tests/pos-orders.browser.cjs        the order number in the WhatsApp message; the receipt on the account page (build 80)
 node tests/order-progress.browser.cjs    an order's steps, Confirm delivery, the private link, the admin's lines (build 80)
 node tests/payment-return.browser.cjs    the page after paying: needs attention, left the page, two minutes (build 80)
@@ -306,8 +309,10 @@ node tests/online-refund.test.cjs        the platform's online refunds: sent onc
 node tests/enquire-chat.browser.cjs      every Enquire button opens the live chat with its own message, the
                                          shop's own words from Settings > Live Chat; WhatsApp when it is off (82, 83)
 node tests/chat-notify.browser.cjs       a customer told the shop has replied: Notify me, the offer on closing,
-                                         the note by the chat button, the count in the tab (build 83)
-node tests/chat-settings.browser.cjs     Settings > Live Chat: the Enquire messages and the reply notification (build 83)
+                                         the note by the chat button, the count in the tab (build 83); the two
+                                         notes in the shop's words (build 102)
+node tests/chat-settings.browser.cjs     Settings > Live Chat: the Enquire messages and the reply notification (build 83);
+                                         the words of the notes and notifications (build 102)
 node tests/deploy-gate.test.cjs          the deploy step runs the website's own checks first; one failure
                                          publishes nothing (build 84)
 node tests/runner.test.cjs               no second try for a critical check; a skip is never a pass (build 84)
@@ -320,7 +325,8 @@ node tests/account-portal.test.cjs       the customer portal's own records: each
                                          another's; nothing that proves ownership, nothing the team wrote
                                          for itself (build 86)
 node tests/portal.browser.cjs            the customer portal on a phone: the navy dashboard, every page, an
-                                         order's five steps, refunds, the password, signing out (build 86)
+                                         order's five steps, refunds, the password, signing out (build 86); the
+                                         data download as an A4 PDF and as a data file (build 102)
 node tests/customer-requests.browser.cjs customers' requests: off until switched on; what each order may ask;
                                          the form, every missing piece said; withdraw; Admin > Orders (decline
                                          needs a word, accept cancels or sends to Online Refund); the
@@ -435,6 +441,19 @@ node tests/variant-sold-out.test.cjs     a payment made in Test mode holds nothi
                                          size and colour; the checkout names the size and colour (build 101)
 node tests/variant-sold-out.browser.cjs  one size or colour sold is not the piece sold: the product page, the
                                          quick view, the cards, the cart and paying, in Chromium (build 101)
+node tests/emails.test.cjs               every email on the list, the rules for its boxes, the shop's words
+                                         filled in by the real functions that send them, the test email's door
+                                         (build 102)
+node tests/emails-same.test.cjs          with nothing written, every email the same as build 101 sent it,
+                                         letter for letter: 138 cases recorded from build 101's own code (102)
+node tests/emails-settings.browser.cjs   Settings > Emails and Settings > Newsletter in Chromium: the boxes,
+                                         the grey words, saving, refusing, the preview, a test (build 102)
+node tests/data-pdf.test.cjs             Download my personal data as an A4 PDF: every page, the contents, the
+                                         sections, the tables, a long account, odd words and letters (build 102)
+node tests/passkeys.browser.cjs          passkeys, a real exchange with Chromium's test authenticator against
+                                         a stand-in that checks each signature: signing in, adding, renaming,
+                                         removing, every failure, another account's, the fresh check, closing
+                                         an account, the admin's switch (build 102)
 bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Supabase: the 28 files, the
                                          hardening twice, the files made after it (build 80) twice each and the
                                          hardening again, the older files refusing, then tests/hardening.sql,

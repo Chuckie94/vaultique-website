@@ -42,7 +42,7 @@ When a function's check changes, its line here changes in the same upload.
 
 | Function | Kind | Who may call it | How it checks |
 |---|---|---|---|
-| `account-delete` | customer | A signed-in customer, closing their own account. Never a login on the admin list. | `fetch(authBase() + '/user'` · `const who = await whoIs(token);` · `if (!who) return P.json(401, { error: SAY.signIn });` · `if (await onAdminList(who)) return P.json(403` |
+| `account-delete` | customer | A signed-in customer, closing their own account. Never a login on the admin list. Since build 102, only with a fresh check: a second sign-in of the same login (password or passkey) within the last ten minutes, sent as `fresh`. | `fetch(authBase() + '/user'` · `const who = await whoIs(token);` · `if (!who) return P.json(401, { error: SAY.signIn });` · `if (await onAdminList(who)) return P.json(403` · `if (checked.id !== who.id) return P.json(403` · `if (!isFresh(fresh)) return P.json(401` |
 | `account-portal` | customer | A signed-in customer, for their own records only. | `'/auth/v1/user'` · `const who = await whoIs(event);` · `if (!who) return P.json(401, { error: SAY.signIn });` · `throttled('portal_data', who.id, 10)` |
 | `account-signup` | anyone | Anyone, while Settings > Customer Accounts has sign-ups open. Limited per address and per connection. | `return P.json(403, { error: 'New accounts are closed at the moment.' });` · `allowed(fp('e', email), PER_ADDRESS)` · `allowed(fp('ip', ip), PER_CONNECTION)` |
 | `admin-users` | owner | The owner only: adding and removing staff logins. | `/rest/v1/rpc/is_shop_owner` · `if (!(await callerIsOwner(token, site))) {` |
@@ -72,7 +72,7 @@ When a function's check changes, its line here changes in the same upload.
 | `risk-release` | staff | Someone whose role has Fraud & Risk ticked (`may_risk`). | `if (!(await P.callerMay(token, 'may_risk'))) return P.json(403` |
 | `risk-watch` | schedule | Netlify's clock, every fifteen minutes. | `recorded('risk-watch', async function () {` · `tooSoon('risk-watch')` |
 | `robots` | anyone | Anyone: `/robots.txt`. | None: it writes nothing (checked). |
-| `send-email` | staff, owner | A test email: a role with Settings ticked. A welcome email: a role with Subscribers ticked. Trying email details before saving them (the older admin page): the owner. Each limited. | `if (!(await allowed(token, 'settings'))) {` · `if (!(await allowed(token, 'subscribers'))) {` · `if (!(await isOwner(token))) {` · `throttled('mail_test', who, 10)` · `throttled('mail_welcome', who, 60)` |
+| `send-email` | staff, owner | A test email, or a test of one of the emails in Settings > Emails (build 102; only an email on the list, with made-up details): a role with Settings ticked. A welcome email: a role with Subscribers ticked. Trying email details before saving them (the older admin page): the owner. Each limited. | `if (!(await allowed(token, 'settings'))) {` · `if (!(await allowed(token, 'subscribers'))) {` · `if (!(await isOwner(token))) {` · `throttled('mail_test', who, 10)` · `throttled('mail_welcome', who, 60)` |
 | `site-prune` | schedule | Netlify's clock, every night. | `recorded('site-prune', async function () {` · `tooSoon('site-prune')` |
 | `sitemap` | anyone | Anyone: `/sitemap.xml`. | None: it writes nothing (checked). |
 | `social-image` | anyone | Anyone: the picture on a shared link. | None: it writes nothing (checked). |

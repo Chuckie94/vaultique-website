@@ -405,21 +405,22 @@ function settingsFrom(d) {
 }
 
 /* One message for the alerts due now: a title for the phone, lines for the email. */
-function compose(due, tz, origin) {
+/* BUILD 102 · the email's words are in Settings > Emails; the phone's
+   push stays as it is. Waits, because the words are read. */
+async function compose(due, tz, origin) {
   const all = (due || []).length;
   const list = (due || []).slice(0, 10);
   const link = (origin || '') + '/admin.html#/health';
   const title = all === 1 ? list[0].title : all + ' problems at the shop';
-  const lines = [all === 1 ? 'The shop\'s monitor found a problem.' : 'The shop\'s monitor found ' + all + ' problems.'];
-  list.forEach((a) => {
-    lines.push(a.title + (a.first_at ? ' (since ' + whenIn(a.first_at, tz) + ')' : '') + (a.detail ? '\n' + a.detail : ''));
+  const problems = list.map((a) => a.title + (a.first_at ? ' (since ' + whenIn(a.first_at, tz) + ')' : '') + (a.detail ? '\n' + a.detail : ''));
+  if (all > list.length) problems.push('And ' + (all - list.length) + ' more, listed on the page below.');
+  const m = await require('./_emails').compose('monitorAlert', {
+    title, health_link: link, problems: problems.join('\n\n'),
+    found: all === 1 ? 'The shop\'s monitor found a problem.' : 'The shop\'s monitor found ' + all + ' problems.'
   });
-  if (all > list.length) lines.push('And ' + (all - list.length) + ' more, listed on the page below.');
-  lines.push('Admin > Infrastructure Health: ' + link);
-  lines.push('You are sent this again after the quiet time while it lasts. Alerts can be switched off on the same page.');
   return {
-    subject: 'Alert: ' + title + ' ({shop})',
-    lines,
+    subject: m.subject,
+    lines: m.lines,
     push: { title: 'Alert: ' + title, body: all === 1 ? (list[0].detail || '').slice(0, 200) : list.map((a) => a.title).join('; ').slice(0, 200),
             url: '/admin.html#/health', tag: 'monitor' },
   };

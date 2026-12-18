@@ -241,6 +241,42 @@ async function sendAll(s, serviceKey, table, subs, payload, keys) {
 /* The shop has replied: tell the customer's browsers, for this
    conversation only, and only while it is open. Nothing of what was said
    goes in it. */
+/* BUILD 102 · THE NOTIFICATIONS' WORDS are the shop's own, written in
+   Settings > Live Chat (the 'chat' settings, the names below). Until the
+   shop writes its own, each is word for word what this file said before
+   build 102. A box left empty, or holding a {word} that notification
+   cannot fill in (or a stray bracket), says the original words; so does
+   anything that comes out empty. Always one line, and never longer than
+   a phone shows. {who}: the customer's name, phone or email ("A customer"
+   or "Someone browsing" when there is none); {author}: the colleague who
+   wrote the note. The values go in as they are: what a customer typed is
+   never read again for {words}. assets/admin/settings/chat.js shows the
+   same words as its defaults (tests/chat-push.test.cjs checks they agree). */
+const WORDS = {
+  notifyReplyText:    { text: 'We have replied to your message. Tap to read it.', fills: [], max: 240 },
+  notifyNewTitle:     { text: '{who} wrote to the shop', fills: ['who'], max: 120 },
+  notifyNewText:      { text: 'Tap to answer.', fills: ['who'], max: 240 },
+  notifyPassedTitle:  { text: 'A conversation was passed to you', fills: ['who'], max: 120 },
+  notifyPassedText:   { text: '{who} is waiting for an answer.', fills: ['who'], max: 240 },
+  notifyMentionTitle: { text: '{author} mentioned you', fills: ['author', 'who'], max: 120 },
+  notifyMentionText:  { text: 'In the chat with {who}.', fills: ['author', 'who'], max: 240 }
+};
+function oneLine(t) {
+  return String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function wordsFits(text, fills) {
+  const rest = text.replace(/\{([a-z]+)\}/g, (m, k) => (fills.indexOf(k) > -1 ? '' : '\u0000'));
+  return !/[{}\u0000]/.test(rest);
+}
+function words(chatSet, name, values) {
+  const w = WORDS[name];
+  const put = (t) => t.replace(/\{([a-z]+)\}/g, (m, k) => String(values && values[k] != null ? values[k] : ''));
+  const saved = chatSet && typeof chatSet[name] === 'string' ? oneLine(chatSet[name]) : '';
+  const own = saved && wordsFits(saved, w.fills) ? oneLine(put(saved)) : '';
+  if (!own) return put(w.text);               // exactly as before build 102
+  return own.length > w.max ? own.slice(0, w.max - 1).trimEnd() + '\u2026' : own;
+}
+
 const BROWSER_KEEPS_HOURS = 72;
 async function replyToCustomer(s, serviceKey, keys, conversationId) {
   const id = encodeURIComponent(conversationId);
@@ -299,7 +335,7 @@ async function replyToCustomer(s, serviceKey, keys, conversationId) {
 
   const out = await sendAll(s, serviceKey, 'chat_reply_push', live, {
     title: shop,
-    body: 'We have replied to your message. Tap to read it.',
+    body: words(chatSet, 'notifyReplyText', {}),          // build 102: Settings > Live Chat
     url: '/?chat=open',
     tag: 'reply-' + conv.id,
     /* Build 99: what kind of notification this is, so the phone's worker
@@ -387,20 +423,21 @@ exports.handler = async function (event) {
     const aRes = await db(s.url, serviceKey,
       `chat_agents?id=eq.${encodeURIComponent(note.author_id || '')}&select=display_name`);
     const author = aRes.ok ? ((await aRes.json())[0] || {}).display_name : '';
-    title = (author || 'A colleague') + ' mentioned you';
+    const names = { author: author || 'A colleague', who };     // build 102: the words, Settings > Live Chat
+    title = words(chatSet, 'notifyMentionTitle', names);
     const said = String(note.body || '').trim();
     text = showPreview && said
       ? (said.length > 120 ? said.slice(0, 117) + '…' : said)
-      : 'In the chat with ' + who + '.';
+      : words(chatSet, 'notifyMentionText', names);
     body.to = note.mentions.filter((m) => UUID.test(String(m)));
     url = '/admin.html#/chats/' + conv.id;
   } else if (body.kind === 'handover') {
-    title = 'A conversation was passed to you';
-    text = who + ' is waiting for an answer.';
+    title = words(chatSet, 'notifyPassedTitle', { who });
+    text = words(chatSet, 'notifyPassedText', { who });
     url = '/admin.html#/chats/' + conv.id;
   } else {
-    title = who + ' wrote to the shop';
-    text = 'Tap to answer.';
+    title = words(chatSet, 'notifyNewTitle', { who });
+    text = words(chatSet, 'notifyNewText', { who });
     if (showPreview && msgRes && msgRes.ok) {
       const m = (await msgRes.json())[0];
       const said = String((m && m.body) || '').trim();
@@ -492,4 +529,4 @@ async function toOwners(payload) {
 exports.toOwners = toOwners;
 
 /* For the tests. Nothing else reads this. */
-exports._internals = { hkdf, encrypt, vapidHeader, label, b64u, unb64u, topicFor, pushAllowed };
+exports._internals = { hkdf, encrypt, vapidHeader, label, b64u, unb64u, topicFor, pushAllowed, WORDS, words };

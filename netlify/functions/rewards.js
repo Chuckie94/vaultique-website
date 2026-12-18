@@ -119,12 +119,21 @@ async function standingOf(custNo) {
 
 const mail = require('./_mail').shopMail;
 
-function mailCode(to, code) {
-  return mail(to, 'Your {shop} Rewards code: ' + code, [
-    'Your code is ' + code,
-    'Type it on the website to see and use your rewards points there. It works for ' + CODE_MINUTES + ' minutes.',
-    'If you did not ask for this, you can ignore this email: nothing changes unless the code is typed in.'
-  ]);
+/* BUILD 102 · the words of the rewards emails are in Settings > Emails. */
+const E = require('./_emails');
+async function mailCode(to, code) {
+  const m = await E.compose('rewardsCode', { code, minutes: String(CODE_MINUTES) });
+  return mail(to, m.subject, m.lines);
+}
+async function mailJoinAsked(to, name) {
+  const m = await E.compose('rewardsJoinAsked', { first_name: String(name || '').split(' ')[0] });
+  return mail(to, m.subject, m.lines);
+}
+async function mailRegistered(to, req, shown) {
+  const m = await E.compose(req.kind === 'join' ? 'rewardsWelcome' : 'rewardsLinked', {
+    first_name: req.name ? String(req.name).split(' ')[0] : '', number: shown
+  });
+  return mail(to, m.subject, m.lines);
 }
 
 /* The shop's own inbox, told that something is waiting in Admin > Rewards.
@@ -135,10 +144,8 @@ async function tellShop(what) {
     const [contact, n] = await Promise.all([settings('contact'), settings('notifications')]);
     const to = String((contact && (contact.email || contact.supportEmail)) || (n && n.replyTo) || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
-    return mail(to, 'Rewards: ' + what, [
-      what + '.',
-      'Open your website admin > Rewards > Waiting for you to answer it.'
-    ]);
+    const m = await E.compose('rewardsForShop', { what });
+    return mail(to, m.subject, m.lines);
   } catch (e) { return false; }
 }
 
@@ -305,11 +312,7 @@ exports.handler = async function (event) {
       let emailed = false;
       if (fresh) {
         await tellShop(name + ' asked to join Vaultique Rewards');
-        emailed = await mail(R.emailOf(me), 'We have your request to join {shop} Rewards', [
-          'Hello ' + name.split(' ')[0] + ',',
-          'Thank you for asking to join {shop} Rewards. We will register you and email you your customer number, ' +
-          'usually within a day. Once you have it, your points show in your account on the website.'
-        ]);
+        emailed = await mailJoinAsked(R.emailOf(me), name);
       }
       return P.json(200, { asked: true, emailed });
     }
@@ -366,13 +369,7 @@ exports.handler = async function (event) {
         const typed = String(body.number || '').trim().toUpperCase();
         const shown = typed && R.numberKey(typed) === req.cust_no ? typed : req.cust_no;
         const to = await accountEmail(req.user_id);
-        emailed = await mail(to, req.kind === 'join' ? 'Welcome to {shop} Rewards' : 'Your {shop} Rewards are linked', [
-          req.kind === 'join'
-            ? 'Hello' + (req.name ? ' ' + String(req.name).split(' ')[0] : '') + ', you are now registered for {shop} Rewards.'
-            : 'Your website account is now linked to your {shop} Rewards.',
-          'Your customer number is ' + shown + '. Give it at the till so your purchases earn points.',
-          'Sign in on the website and open your account to see your points and use them on your next order.'
-        ]);
+        emailed = await mailRegistered(to, req, shown);
       }
       return P.json(200, { done: true, emailed });
     }

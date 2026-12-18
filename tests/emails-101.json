@@ -1,0 +1,1047 @@
+{
+ "recordedFrom": "b101",
+ "at": "2026-12-17T12:54:45.140Z",
+ "cases": [
+  {
+   "case": "order-progress #1",
+   "to": "chanda@mail.test",
+   "subject": "Your order VB-A001 is on its way",
+   "text": "Hello Chanda,\n\nYour order VB-A001 is on its way to you.\n\nOnce it has arrived, please press Confirm delivery on your order. If it has not arrived by Tuesday 15 December, 10:00, press Ask for more time; otherwise it will be marked delivered then.\n\nYour order: https://shop.test/order/VB-A001?t=tok-1",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #2",
+   "to": "mulenga@mail.test",
+   "subject": "Your order VB-A002 is on its way",
+   "text": "Hello Mulenga,\n\nYour order VB-A002 is on its way to you.\nSent with Yango; the driver will call.\n\nCourier: Zampost\nTracking number: ZP123456789ZM\nTrack it: https://track.example.com/ZP123456789ZM\n\nOnce it has arrived, please press Confirm delivery on your order. If it has not arrived by Monday 14 December, 13:00, press Ask for more time; otherwise it will be marked delivered then.\n\nYour order: https://shop.test/order/VB-A002?t=tok%202%2F%E2%82%AC",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #3",
+   "to": "nobody@mail.test",
+   "subject": "Your order VB-A003 is on its way",
+   "text": "Hello there,\n\nYour order VB-A003 is on its way to you.\nTwo lines\nof notes {ref} {shop}\n\nTracking number: TRK-9\n\nOnce it has arrived, please press Confirm delivery on your order. If it has not arrived by Wednesday 16 December, 10:00, press Ask for more time; otherwise it will be marked delivered then.\n\nYou can see your order on your account page.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #4",
+   "to": "bwalya@mail.test",
+   "subject": "Delivery details for your order VB-A004",
+   "text": "Hello Bwalya,\n\nHere are the delivery details for your order VB-A004, which is on its way to you.\n\nCourier: DHL\n\nYour order: https://shop.test/order/VB-A004?t=tok-4",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #5",
+   "to": "nat@mail.test",
+   "subject": "Delivery details for your order VB-A005",
+   "text": "Hello Natasha,\n\nHere are the delivery details for your order VB-A005, which is on its way to you.\n\nTrack it: https://t.example.com/5\n\nYour order: https://shop.test/order/VB-A005?t=tok-5",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #6",
+   "to": "ruth@mail.test",
+   "subject": "Has your order VB-A006 arrived?",
+   "text": "Hello Ruth,\n\nYour order VB-A006 will be marked delivered on Friday 11 December, 06:00.\n\nIf it has arrived, please press Confirm delivery. If it has not, press Ask for more time (4 more days, 1 time left). If there is a problem, reply to this email.\n\nYour order: https://shop.test/order/VB-A006?t=tok-6",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #7",
+   "to": "joseph@mail.test",
+   "subject": "Has your order VB-A007 arrived?",
+   "text": "Hello Joseph,\n\nYour order VB-A007 will be marked delivered on Thursday 10 December, 20:00.\n\nIf it has arrived, please press Confirm delivery. If it has not, press Ask for more time. If there is a problem, reply to this email.\n\nYour order: https://shop.test/order/VB-A007?t=tok-7",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #8",
+   "to": "grace@mail.test",
+   "subject": "Has your order VB-A008 arrived?",
+   "text": "Hello Grace,\n\nYour order VB-A008 will be marked delivered on Friday 11 December, 16:00.\n\nIf it has arrived, please press Confirm delivery. If it has not, press Ask for more time (3 more days, 2 times left). If there is a problem, reply to this email.\n\nYour order: https://shop.test/order/VB-A008?t=tok-8",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #9",
+   "to": "chanda@mail.test",
+   "subject": "Your order VB-D001 has been delivered",
+   "text": "Hello Chanda,\n\nYour order VB-D001 has been delivered.\n\nThank you for shopping with {shop}. If anything is not right, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #10",
+   "to": "ruth@mail.test",
+   "subject": "Your order VB-D002 has been delivered",
+   "text": "Hello Ruth,\n\nYour order VB-D002 has been delivered. The days to say it had arrived have passed, so it is now marked delivered.\n\nThank you for shopping with {shop}. If anything is not right, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #11",
+   "to": "jt@mail.test",
+   "subject": "Your order VB-D003 has been collected",
+   "text": "Hello Joseph,\n\nYour order VB-D003 has been collected.\n\nThank you for shopping with {shop}. If anything is not right, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #12",
+   "to": "chanda@mail.test",
+   "subject": "Your refund for order VB-R001",
+   "text": "Hello Chanda,\n\nWe have refunded K840 for your order VB-R001 (reference RF-20931).\nRefunded to the number you paid from.\n\nIt goes back the way you paid. Mobile money usually arrives within a day; a card can take up to a week.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #13",
+   "to": "ruth@mail.test",
+   "subject": "Your refund for order VB-R002",
+   "text": "Hello Ruth,\n\nWe have refunded K1,250.50 for your order VB-R002.\n\nIt goes back the way you paid. Mobile money usually arrives within a day; a card can take up to a week.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #14",
+   "to": "shop@shop.test",
+   "subject": "Customer request: cancel order VB-Q001",
+   "text": "A customer has asked to cancel order VB-Q001.\n\nCustomer: Chanda Mwansa\nReason: Changed their mind\nRequest R-f1, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #15",
+   "to": "shop@shop.test",
+   "subject": "Customer request: a return from order VB-Q002",
+   "text": "A customer has asked to return pieces from order VB-Q002.\n\nCustomer: Ruth Phiri\nReason: The size or fit is wrong\nPieces: 2 × Silk scarf, ivory, SKU-9\nIn their words: Too small {ref}\nRequest R-f2, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #16",
+   "to": "shop@shop.test",
+   "subject": "Customer request: an exchange from order VB-Q001",
+   "text": "A customer has asked to exchange pieces from order VB-Q001.\n\nCustomer: Chanda Mwansa\nReason: Not as shown on the website\nPieces: Linen dress\nWould like instead: The same in a 12\nRequest R-f3, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #17",
+   "to": "shop@shop.test",
+   "subject": "Customer request: a problem with order VB-Q002",
+   "text": "A customer has reported a problem with order VB-Q002.\n\nCustomer: Ruth Phiri\nReason: Something else (in their words, below)\nIn their words: The clasp is broken.\nRequest R-f4, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #18",
+   "to": "shop@shop.test",
+   "subject": "Customer request: order VB-ZZZZ",
+   "text": "A customer has asked about order VB-ZZZZ.\n\nReason: made_up\nRequest R-f5, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #19",
+   "to": "q3@mail.test",
+   "subject": "Your request for order VB-Q003: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request to cancel your order VB-Q003.\n\nYou paid online, so your money comes back the way you paid. We will email you when the refund is made.\n\nFrom the shop: Sorry to see it go.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q003",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #20",
+   "to": "q4@mail.test",
+   "subject": "Your request for order VB-Q004: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request to cancel your order VB-Q004.\n\nWe will email you again once it is cancelled.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q004",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #21",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request to return Linen dress from your order VB-Q001.\n\nWe will be in touch to arrange it.\n\nFrom the shop: We will collect it Friday.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q001",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #22",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: accepted",
+   "text": "Hello Ruth,\n\nWe have accepted your request to return pieces from your order VB-Q002.\n\nWe will be in touch to arrange it.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q002",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #23",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request to exchange 3 × Socks from your order VB-Q001.\n\nWe will be in touch to arrange it.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q001",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #24",
+   "to": "q5@mail.test",
+   "subject": "Your request for order VB-Q005: accepted",
+   "text": "Hello there,\n\nWe have looked at the problem you reported with your order VB-Q005, and we will put it right.\n\nWe will be in touch to arrange it.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q005",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #25",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: not accepted",
+   "text": "Hello Chanda,\n\nWe are sorry: we could not accept your request to cancel your order VB-Q001.\n\nFrom the shop: It has already gone out.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q001",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #26",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: not accepted",
+   "text": "Hello Ruth,\n\nWe are sorry: we could not accept your request to return Bag from your order VB-Q002.\n\nFrom the shop: Past the days.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q002",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #27",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: not accepted",
+   "text": "Hello Chanda,\n\nWe are sorry: we could not accept your request to exchange pieces from your order VB-Q001.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q001",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #28",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: not accepted",
+   "text": "Hello Ruth,\n\nWe are sorry: we could not accept your request about the problem with your order VB-Q002.\n\nFrom the shop: We could not see the fault.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q002",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #29",
+   "to": "q3@mail.test",
+   "subject": "Your order VB-Q003 is cancelled",
+   "text": "Hello Chanda,\n\nYour order VB-Q003 is cancelled, as you asked.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q003",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #30",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: done",
+   "text": "Hello Chanda,\n\nYour return from order VB-Q001 is done.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q001",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #31",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: done",
+   "text": "Hello Ruth,\n\nYour exchange from order VB-Q002 is done.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q002",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #32",
+   "to": "q5@mail.test",
+   "subject": "Your request for order VB-Q005: done",
+   "text": "Hello there,\n\nThe problem with your order VB-Q005 has been put right.\n\nFrom the shop: Fixed and sent back.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q005",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #33",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request about your order VB-Q001.\n\nWe will be in touch to arrange it.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q001",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #34",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: not accepted",
+   "text": "Hello Ruth,\n\nWe are sorry: we could not accept your request about your order VB-Q002.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q002",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #35",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: done",
+   "text": "Hello Chanda,\n\nYour request about order VB-Q001 is done.\n\nIf you have a question, reply to this email.\n\nYour order: https://shop.test/account/orders/VB-Q001",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #36",
+   "to": "shop@shop.test",
+   "subject": "Delivery instructions changed: order VB-I001",
+   "text": "The customer has changed the delivery instructions for order VB-I001. They now read:\nLeave it with the guard.\nCall first.\n\nChanda Mwansa, 0977 123456\nDelivery to: Plot 12, Kabulonga Road, Lusaka\n\nPlease make sure whoever takes the order out has them. They are on the order in Admin > Orders, and are sent to the platform with the order.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #37",
+   "to": "shop@shop.test",
+   "subject": "Delivery instructions changed: order VB-I002",
+   "text": "The customer has removed the delivery instructions for order VB-I002.\n\nRuth\n\nPlease make sure whoever takes the order out has them. They are on the order in Admin > Orders, and are sent to the platform with the order.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress #38",
+   "to": "shop@shop.test",
+   "subject": "Delivery instructions changed: order VB-I003",
+   "text": "The customer has changed the delivery instructions for order VB-I003. They now read:\nCollect after 5\n\nJoseph, 0966 000000\n\nPlease make sure whoever takes the order out has them. They are on the order in Admin > Orders, and are sent to the platform with the order.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #1",
+   "to": "chanda@mail.test",
+   "subject": "Your order VB-A001 is on its way",
+   "text": "Hello Chanda,\n\nYour order VB-A001 is on its way to you.\n\nOnce it has arrived, please press Confirm delivery on your order. If it has not arrived by Tuesday 15 December, 10:00, press Ask for more time; otherwise it will be marked delivered then.\n\nYou can see your order on your account page.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #2",
+   "to": "mulenga@mail.test",
+   "subject": "Your order VB-A002 is on its way",
+   "text": "Hello Mulenga,\n\nYour order VB-A002 is on its way to you.\nSent with Yango; the driver will call.\n\nCourier: Zampost\nTracking number: ZP123456789ZM\nTrack it: https://track.example.com/ZP123456789ZM\n\nOnce it has arrived, please press Confirm delivery on your order. If it has not arrived by Monday 14 December, 13:00, press Ask for more time; otherwise it will be marked delivered then.\n\nYou can see your order on your account page.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #3",
+   "to": "nobody@mail.test",
+   "subject": "Your order VB-A003 is on its way",
+   "text": "Hello there,\n\nYour order VB-A003 is on its way to you.\nTwo lines\nof notes {ref} {shop}\n\nTracking number: TRK-9\n\nOnce it has arrived, please press Confirm delivery on your order. If it has not arrived by Wednesday 16 December, 10:00, press Ask for more time; otherwise it will be marked delivered then.\n\nYou can see your order on your account page.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #4",
+   "to": "bwalya@mail.test",
+   "subject": "Delivery details for your order VB-A004",
+   "text": "Hello Bwalya,\n\nHere are the delivery details for your order VB-A004, which is on its way to you.\n\nCourier: DHL\n\nYou can see your order on your account page.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #5",
+   "to": "nat@mail.test",
+   "subject": "Delivery details for your order VB-A005",
+   "text": "Hello Natasha,\n\nHere are the delivery details for your order VB-A005, which is on its way to you.\n\nTrack it: https://t.example.com/5\n\nYou can see your order on your account page.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #6",
+   "to": "ruth@mail.test",
+   "subject": "Has your order VB-A006 arrived?",
+   "text": "Hello Ruth,\n\nYour order VB-A006 will be marked delivered on Friday 11 December, 06:00.\n\nIf it has arrived, please press Confirm delivery. If it has not, press Ask for more time (4 more days, 1 time left). If there is a problem, reply to this email.\n\nYou can see your order on your account page.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #7",
+   "to": "joseph@mail.test",
+   "subject": "Has your order VB-A007 arrived?",
+   "text": "Hello Joseph,\n\nYour order VB-A007 will be marked delivered on Thursday 10 December, 20:00.\n\nIf it has arrived, please press Confirm delivery. If it has not, press Ask for more time. If there is a problem, reply to this email.\n\nYou can see your order on your account page.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #8",
+   "to": "grace@mail.test",
+   "subject": "Has your order VB-A008 arrived?",
+   "text": "Hello Grace,\n\nYour order VB-A008 will be marked delivered on Friday 11 December, 16:00.\n\nIf it has arrived, please press Confirm delivery. If it has not, press Ask for more time (3 more days, 2 times left). If there is a problem, reply to this email.\n\nYou can see your order on your account page.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #9",
+   "to": "chanda@mail.test",
+   "subject": "Your order VB-D001 has been delivered",
+   "text": "Hello Chanda,\n\nYour order VB-D001 has been delivered.\n\nThank you for shopping with {shop}. If anything is not right, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #10",
+   "to": "ruth@mail.test",
+   "subject": "Your order VB-D002 has been delivered",
+   "text": "Hello Ruth,\n\nYour order VB-D002 has been delivered. The days to say it had arrived have passed, so it is now marked delivered.\n\nThank you for shopping with {shop}. If anything is not right, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #11",
+   "to": "jt@mail.test",
+   "subject": "Your order VB-D003 has been collected",
+   "text": "Hello Joseph,\n\nYour order VB-D003 has been collected.\n\nThank you for shopping with {shop}. If anything is not right, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #12",
+   "to": "chanda@mail.test",
+   "subject": "Your refund for order VB-R001",
+   "text": "Hello Chanda,\n\nWe have refunded K840 for your order VB-R001 (reference RF-20931).\nRefunded to the number you paid from.\n\nIt goes back the way you paid. Mobile money usually arrives within a day; a card can take up to a week.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #13",
+   "to": "ruth@mail.test",
+   "subject": "Your refund for order VB-R002",
+   "text": "Hello Ruth,\n\nWe have refunded K1,250.50 for your order VB-R002.\n\nIt goes back the way you paid. Mobile money usually arrives within a day; a card can take up to a week.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #14",
+   "to": "shop@shop.test",
+   "subject": "Customer request: cancel order VB-Q001",
+   "text": "A customer has asked to cancel order VB-Q001.\n\nCustomer: Chanda Mwansa\nReason: Changed their mind\nRequest R-f1, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #15",
+   "to": "shop@shop.test",
+   "subject": "Customer request: a return from order VB-Q002",
+   "text": "A customer has asked to return pieces from order VB-Q002.\n\nCustomer: Ruth Phiri\nReason: The size or fit is wrong\nPieces: 2 × Silk scarf, ivory, SKU-9\nIn their words: Too small {ref}\nRequest R-f2, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #16",
+   "to": "shop@shop.test",
+   "subject": "Customer request: an exchange from order VB-Q001",
+   "text": "A customer has asked to exchange pieces from order VB-Q001.\n\nCustomer: Chanda Mwansa\nReason: Not as shown on the website\nPieces: Linen dress\nWould like instead: The same in a 12\nRequest R-f3, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #17",
+   "to": "shop@shop.test",
+   "subject": "Customer request: a problem with order VB-Q002",
+   "text": "A customer has reported a problem with order VB-Q002.\n\nCustomer: Ruth Phiri\nReason: Something else (in their words, below)\nIn their words: The clasp is broken.\nRequest R-f4, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #18",
+   "to": "shop@shop.test",
+   "subject": "Customer request: order VB-ZZZZ",
+   "text": "A customer has asked about order VB-ZZZZ.\n\nReason: made_up\nRequest R-f5, Thursday 10 December, 08:00.\n\nAccept or decline it in Admin > Orders on the website, or in the business platform's Online Orders. The customer is emailed your answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #19",
+   "to": "q3@mail.test",
+   "subject": "Your request for order VB-Q003: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request to cancel your order VB-Q003.\n\nYou paid online, so your money comes back the way you paid. We will email you when the refund is made.\n\nFrom the shop: Sorry to see it go.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #20",
+   "to": "q4@mail.test",
+   "subject": "Your request for order VB-Q004: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request to cancel your order VB-Q004.\n\nWe will email you again once it is cancelled.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #21",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request to return Linen dress from your order VB-Q001.\n\nWe will be in touch to arrange it.\n\nFrom the shop: We will collect it Friday.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #22",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: accepted",
+   "text": "Hello Ruth,\n\nWe have accepted your request to return pieces from your order VB-Q002.\n\nWe will be in touch to arrange it.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #23",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request to exchange 3 × Socks from your order VB-Q001.\n\nWe will be in touch to arrange it.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #24",
+   "to": "q5@mail.test",
+   "subject": "Your request for order VB-Q005: accepted",
+   "text": "Hello there,\n\nWe have looked at the problem you reported with your order VB-Q005, and we will put it right.\n\nWe will be in touch to arrange it.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #25",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: not accepted",
+   "text": "Hello Chanda,\n\nWe are sorry: we could not accept your request to cancel your order VB-Q001.\n\nFrom the shop: It has already gone out.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #26",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: not accepted",
+   "text": "Hello Ruth,\n\nWe are sorry: we could not accept your request to return Bag from your order VB-Q002.\n\nFrom the shop: Past the days.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #27",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: not accepted",
+   "text": "Hello Chanda,\n\nWe are sorry: we could not accept your request to exchange pieces from your order VB-Q001.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #28",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: not accepted",
+   "text": "Hello Ruth,\n\nWe are sorry: we could not accept your request about the problem with your order VB-Q002.\n\nFrom the shop: We could not see the fault.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #29",
+   "to": "q3@mail.test",
+   "subject": "Your order VB-Q003 is cancelled",
+   "text": "Hello Chanda,\n\nYour order VB-Q003 is cancelled, as you asked.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #30",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: done",
+   "text": "Hello Chanda,\n\nYour return from order VB-Q001 is done.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #31",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: done",
+   "text": "Hello Ruth,\n\nYour exchange from order VB-Q002 is done.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #32",
+   "to": "q5@mail.test",
+   "subject": "Your request for order VB-Q005: done",
+   "text": "Hello there,\n\nThe problem with your order VB-Q005 has been put right.\n\nFrom the shop: Fixed and sent back.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #33",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: accepted",
+   "text": "Hello Chanda,\n\nWe have accepted your request about your order VB-Q001.\n\nWe will be in touch to arrange it.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #34",
+   "to": "q2@mail.test",
+   "subject": "Your request for order VB-Q002: not accepted",
+   "text": "Hello Ruth,\n\nWe are sorry: we could not accept your request about your order VB-Q002.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #35",
+   "to": "q1@mail.test",
+   "subject": "Your request for order VB-Q001: done",
+   "text": "Hello Chanda,\n\nYour request about order VB-Q001 is done.\n\nIf you have a question, reply to this email.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #36",
+   "to": "shop@shop.test",
+   "subject": "Delivery instructions changed: order VB-I001",
+   "text": "The customer has changed the delivery instructions for order VB-I001. They now read:\nLeave it with the guard.\nCall first.\n\nChanda Mwansa, 0977 123456\nDelivery to: Plot 12, Kabulonga Road, Lusaka\n\nPlease make sure whoever takes the order out has them. They are on the order in Admin > Orders, and are sent to the platform with the order.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #37",
+   "to": "shop@shop.test",
+   "subject": "Delivery instructions changed: order VB-I002",
+   "text": "The customer has removed the delivery instructions for order VB-I002.\n\nRuth\n\nPlease make sure whoever takes the order out has them. They are on the order in Admin > Orders, and are sent to the platform with the order.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "order-progress, no website address #38",
+   "to": "shop@shop.test",
+   "subject": "Delivery instructions changed: order VB-I003",
+   "text": "The customer has changed the delivery instructions for order VB-I003. They now read:\nCollect after 5\n\nJoseph, 0966 000000\n\nPlease make sure whoever takes the order out has them. They are on the order in Admin > Orders, and are sent to the platform with the order.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "payment: live, delivered, Flutterwave #1",
+   "to": "chanda@mail.test",
+   "subject": "Payment received — order VB-P001",
+   "text": "Hello Chanda Mwansa,\n\nThank you. We have received your payment.\n\nOrder VB-P001\n\n  2 × Silk scarf, ivory  K840\n  1 × Leather clutch  K840\n\nItems: K1,680\nTax: K231.72\nDelivery: K50\nPaid: K1,730 (mobile money)\n\nDelivering to: Plot 12, Kabulonga Road, Lusaka\n\nWe will be in touch about your order shortly.\n\nVaultique Boutique Point\nManda Hill, Lusaka",
+   "via": "sendMail"
+  },
+  {
+   "case": "payment: live, delivered, Flutterwave #2",
+   "to": "shop@shop.test",
+   "subject": "Paid online: order VB-P001 — K1,730",
+   "text": "A customer has paid online.\n\nOrder VB-P001\n\n  2 × Silk scarf, ivory  K840\n  1 × Leather clutch  K840\n\nItems: K1,680\nTax: K231.72\nDelivery: K50\nPaid: K1,730 (mobile money)\n\nDelivering to: Plot 12, Kabulonga Road, Lusaka\n\nCustomer: Chanda Mwansa\nPhone: 0977 123456\nEmail: chanda@mail.test\nNotes: Gift wrap, please\n\nOpen the Orders tab in your admin to confirm it.",
+   "via": "sendMail"
+  },
+  {
+   "case": "payment: live, late, collected, Lenco, card #1",
+   "to": "x@mail.test",
+   "subject": "Payment received — order VB-P002",
+   "text": "Hello ,\n\nThank you. We have received your payment.\n\nOrder VB-P002\n\n  2 × Silk scarf, ivory  K840\n  1 × Leather clutch  K840\n\nItems: K840\n\nPaid: K840 (card)\n\nYou are collecting this order in person.\n\nWe will be in touch about your order shortly.\n\nVaultique Boutique Point\nManda Hill, Lusaka",
+   "via": "sendMail"
+  },
+  {
+   "case": "payment: live, late, collected, Lenco, card #2",
+   "to": "shop@shop.test",
+   "subject": "[CHECK STOCK] Paid online: order VB-P002 — K840",
+   "text": "PAID LATE. This payment arrived after the payment window had closed, when the order had already been cancelled for not being paid, and it has brought the order back. Nothing was set aside for it meanwhile, so the piece may have sold since: check it is still there before you confirm the order, and if it is not, refund the customer from your Lenco account.\n\nA customer has paid online.\n\nOrder VB-P002\n\n  2 × Silk scarf, ivory  K840\n  1 × Leather clutch  K840\n\nItems: K840\n\nPaid: K840 (card)\n\nYou are collecting this order in person.\n\nCustomer: \nPhone: \nEmail: x@mail.test\n\nOpen the Orders tab in your admin to confirm it.",
+   "via": "sendMail"
+  },
+  {
+   "case": "payment: test, Lenco #1",
+   "to": "ruth@mail.test",
+   "subject": "[TEST] Test payment — order VB-P003, no money taken",
+   "text": "Hello Ruth Phiri,\n\nThis was a TEST payment, made while the shop was testing online payment. No money was taken, and this is not a receipt.\n\nOrder VB-P003\n\n  2 × Silk scarf, ivory  K840\n  1 × Leather clutch  K840\n\nItems: K420\n\nTEST payment, no money taken: K420 (mobile money)\n\nDelivering to: Kitwe\n\nVaultique Boutique Point\nManda Hill, Lusaka",
+   "via": "sendMail"
+  },
+  {
+   "case": "payment: test, Lenco #2",
+   "to": "shop@shop.test",
+   "subject": "[TEST] Test payment: order VB-P003 — no money moved",
+   "text": "A TEST payment was made on the website, in Test mode. No money moved: Lenco's sandbox cards and numbers were used. The order is marked TEST in the Orders tab.\n\nOrder VB-P003\n\n  2 × Silk scarf, ivory  K840\n  1 × Leather clutch  K840\n\nItems: K420\n\nTEST payment, no money taken: K420 (mobile money)\n\nDelivering to: Kitwe\n\nCustomer: Ruth Phiri\nPhone: 0966 111111\nEmail: ruth@mail.test\n\nOpen the Orders tab in your admin to confirm it.",
+   "via": "sendMail"
+  },
+  {
+   "case": "payment: test, late, Flutterwave #1",
+   "to": "joseph@mail.test",
+   "subject": "[TEST] Test payment — order VB-P004, no money taken",
+   "text": "Hello Joseph,\n\nThis was a TEST payment, made while the shop was testing online payment. No money was taken, and this is not a receipt.\n\nOrder VB-P004\n\n  2 × Silk scarf, ivory  K840\n  1 × Leather clutch  K840\n\nItems: K420\n\nTEST payment, no money taken: K420\n\n\nVaultique Boutique Point\nManda Hill, Lusaka",
+   "via": "sendMail"
+  },
+  {
+   "case": "payment: test, late, Flutterwave #2",
+   "to": "shop@shop.test",
+   "subject": "[CHECK STOCK] [TEST] Test payment: order VB-P004 — no money moved",
+   "text": "PAID LATE. This payment arrived after the payment window had closed, when the order had already been cancelled for not being paid, and it has brought the order back. Nothing was set aside for it meanwhile, so the piece may have sold since: check it is still there before you confirm the order, and if it is not, refund the customer from your Flutterwave dashboard.\n\nA TEST payment was made on the website, in Test mode. No money moved: Flutterwave's test cards and numbers were used. The order is marked TEST in the Orders tab.\n\nOrder VB-P004\n\n  2 × Silk scarf, ivory  K840\n  1 × Leather clutch  K840\n\nItems: K420\n\nTEST payment, no money taken: K420\n\n\nCustomer: Joseph\nPhone: 0955\nEmail: joseph@mail.test\n\nOpen the Orders tab in your admin to confirm it.",
+   "via": "sendMail"
+  },
+  {
+   "case": "payment: live, no goods total, no address, no channel, no customer email",
+   "to": "shop@shop.test",
+   "subject": "Paid online: order VB-P005 — K99.50",
+   "text": "A customer has paid online.\n\nOrder VB-P005\n\nPaid: K99.50\n\n\nCustomer: Grace\nPhone: 0977\nEmail: \n\nOpen the Orders tab in your admin to confirm it.",
+   "via": "sendMail"
+  },
+  {
+   "case": "attention: does not match, Flutterwave, card",
+   "to": "shop@shop.test",
+   "subject": "Payment needs attention: order VB-P001",
+   "text": "A payment came in for order VB-P001, but it does not match the order.\n\nThe order: K1,730\nReceived: K1,500 (card)\nFlutterwave reference: FLW-9\nOur reference: VB-P001-1a2b\n\nNothing has been marked paid, and the order stays open. Check the payment in your Flutterwave dashboard, then contact the customer.\n\nCustomer: Chanda Mwansa\nPhone: 0977 123456\nEmail: chanda@mail.test",
+   "via": "sendMail"
+  },
+  {
+   "case": "attention: paid twice, Lenco, test",
+   "to": "shop@shop.test",
+   "subject": "[TEST] Paid twice, refund one: order VB-P003",
+   "text": "A TEST payment, made in Test mode: no money moved.\n\nA second payment came in for order VB-P003, which another payment had already paid.\n\nThe order: K420\nReceived: K420 (mobile money)\nLenco reference: LN-2291\nOur reference: VB-P003-9c8d\nThe payment that paid the order: VB-P003-1a2b\n\nThe order is paid once and counted once. This second payment is not counted anywhere: refund it to the customer from your Lenco account, then let them know.\n\nCustomer: Ruth Phiri\nPhone: 0966 111111\nEmail: ruth@mail.test",
+   "via": "sendMail"
+  },
+  {
+   "case": "attention: other currency, no order",
+   "to": "shop@shop.test",
+   "subject": "Payment needs attention: order VB-ZZ99",
+   "text": "A payment came in for order VB-ZZ99, but it does not match the order.\n\nThe order: K100\nReceived: USD 5\nOur reference: VB-ZZ99-77aa-x\n\nNothing has been marked paid, and the order stays open. Check the payment in your Flutterwave dashboard, then contact the customer.\n\nCustomer: \nPhone: \nEmail: ",
+   "via": "sendMail"
+  },
+  {
+   "case": "product alert: one back in stock",
+   "subject": "Back in stock: Leather clutch",
+   "text": "Hello Chanda,\n\nLeather clutch is back in stock, at K840.00.\nhttps://shop.test/product/VB-CL-01\n\nIt is as the shop has it now, and can sell out again quickly.\n\nYou asked for this email on {shop}'s website, and it is sent once. To see or stop your alerts: https://shop.test/account/alerts\n\nStop all your alerts in one press, without signing in: https://shop.test/.netlify/functions/unsubscribe?a=1"
+  },
+  {
+   "case": "product alert: one back, no price, no address, no stop",
+   "subject": "Back in stock: Old name",
+   "text": "Hello there,\n\nOld name is back in stock.\n\nIt is as the shop has it now, and can sell out again quickly.\n\nYou asked for this email on {shop}'s website, and it is sent once. Your alerts are in your account."
+  },
+  {
+   "case": "product alert: one price drop",
+   "subject": "Price drop: Silk scarf, ivory",
+   "text": "Hello Ruth,\n\nSilk scarf, ivory is now K380.00, down from K420.00 when you asked.\nhttps://shop.test/product/VB-SC-02\n\nIt is as the shop has it now, and can sell out again quickly.\n\nYou asked for this email on {shop}'s website, and it is sent once. To see or stop your alerts: https://shop.test/account/alerts\n\nStop all your alerts in one press, without signing in: https://shop.test/.netlify/functions/unsubscribe?a=1"
+  },
+  {
+   "case": "product alert: several",
+   "subject": "News about pieces you asked about",
+   "text": "Hello Joseph,\n\nLeather clutch is back in stock, at K840.00.\nhttps://shop.test/product/VB-CL-01\n\nSilk scarf, ivory is now K380.00, down from K420.00 when you asked.\nhttps://shop.test/product/VB-SC-02\n\nOld name is back in stock.\nhttps://shop.test/product/VB-X\n\nEach is as the shop has it now, and can sell out again quickly.\n\nYou asked for this email on {shop}'s website, and it is sent once. To see or stop your alerts: https://shop.test/account/alerts\n\nStop all your alerts in one press, without signing in: https://shop.test/.netlify/functions/unsubscribe?a=1"
+  },
+  {
+   "case": "account: confirm #1",
+   "to": "chanda@mail.test",
+   "subject": "Confirm your email for {shop}",
+   "text": "Hello Chanda,\n\nThank you for creating an account with {shop}. Open this link to confirm your email address and finish setting it up:\n\nhttps://stand-in.test/verify?t=1\n\nThe link works once, for 24 hours. If you did not create an account, ignore this email and nothing happens.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "account: confirm #2",
+   "to": "nobody@mail.test",
+   "subject": "Confirm your email for {shop}",
+   "text": "Hello,\n\nThank you for creating an account with {shop}. Open this link to confirm your email address and finish setting it up:\n\nhttps://stand-in.test/verify?t=2\n\nThe link works once, for 24 hours. If you did not create an account, ignore this email and nothing happens.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "account: already #1",
+   "to": "w@mail.test",
+   "subject": "Confirm your email for {shop}",
+   "text": "Hello,\n\nSomebody, most likely you, has just asked to create an account with {shop} using this email address. An account for it was started earlier and is still waiting to be confirmed, so no second one was made.\n\nOpen this link to confirm it and sign in:\n\nhttps://stand-in.test/web/auth/v1/verify?token=magic-123&type=magiclink\n\nYour password is still the one chosen when the account was first started. Forgotten your password? Press \"Forgotten your password?\" on the sign-in page and we will email you a link to choose a new one.\n\nThe link works once, for 24 hours. If this was not you, ignore this email and nothing happens.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "account: already #2",
+   "to": "w@mail.test",
+   "subject": "Confirm your email for {shop}",
+   "text": "Hello,\n\nSomebody, most likely you, has just asked to create an account with {shop} using this email address. An account for it was started earlier and is still waiting to be confirmed, so no second one was made.\n\nOpen this link to confirm it and sign in:\n\nhttps://stand-in.test/web/auth/v1/verify?token=magic-123&type=magiclink\n\nYour password is still the one chosen when the account was first started. Forgotten your password? Reply to this email and we will help.\n\nThe link works once, for 24 hours. If this was not you, ignore this email and nothing happens.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "account: already #3",
+   "to": "c@mail.test",
+   "subject": "You already have an account with {shop}",
+   "text": "Hello,\n\nSomebody, most likely you, has just tried to create an account with {shop} using this email address. There is already an account for it, so no new one was made.\n\nSign in here: https://shop.test/account\n\nForgotten your password? Press \"Forgotten your password?\" on the sign-in page and we will email you a link to choose a new one.\n\nIf this was not you, ignore this email. Your account has not changed.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "account: already #4",
+   "to": "c@mail.test",
+   "subject": "You already have an account with {shop}",
+   "text": "Hello,\n\nSomebody, most likely you, has just tried to create an account with {shop} using this email address. There is already an account for it, so no new one was made.\n\nSign in here: https://shop.test/account\n\nForgotten your password? Reply to this email and we will help.\n\nIf this was not you, ignore this email. Your account has not changed.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "newsletter: rejoin",
+   "to": "back@mail.test",
+   "subject": "Receive emails from {shop} again?",
+   "text": "Hello,\n\nSomebody, hopefully you, asked on our website to receive emails from {shop} again. This address unsubscribed earlier, so we are checking with you first.\n\nTo start receiving them again, open this link and press the button:\n\nhttps://shop.test/.netlify/functions/newsletter?confirm=tok-rejoin-1\n\nThe link works for three days. If you did not ask, ignore this email and nothing changes.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "newsletter: the draft",
+   "subject": "New arrivals at Vaultique Boutique Point",
+   "text": "Hello,\n\nWe have new pieces in store.\n\nVaultique Boutique Point\n\n--\nYou are receiving this because you joined our list.\nTo stop these emails: https://shop.test/unsubscribe"
+  },
+  {
+   "case": "newsletter: the draft, no shop name",
+   "subject": "New arrivals at Vaultique Boutique",
+   "text": "Hello,\n\nWe have new pieces in store.\n\nVaultique Boutique Point\n\n--\nYou are receiving this because you joined our list.\nTo stop these emails: https://shop.test/unsubscribe"
+  },
+  {
+   "case": "rewards #1",
+   "to": "chanda@mail.test",
+   "subject": "Your {shop} Rewards code: 482913",
+   "text": "Your code is 482913\n\nType it on the website to see and use your rewards points there. It works for 10 minutes.\n\nIf you did not ask for this, you can ignore this email: nothing changes unless the code is typed in.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "rewards #2",
+   "to": "shop@shop.test",
+   "subject": "Rewards: a customer asked to link customer number VB-CUS-0006",
+   "text": "a customer asked to link customer number VB-CUS-0006.\n\nOpen your website admin > Rewards > Waiting for you to answer it.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "rewards #3",
+   "to": "shop@shop.test",
+   "subject": "Rewards: Chanda Mwansa asked to join Vaultique Rewards",
+   "text": "Chanda Mwansa asked to join Vaultique Rewards.\n\nOpen your website admin > Rewards > Waiting for you to answer it.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "rewards #4",
+   "to": "chanda@mail.test",
+   "subject": "We have your request to join {shop} Rewards",
+   "text": "Hello Chanda,\n\nThank you for asking to join {shop} Rewards. We will register you and email you your customer number, usually within a day. Once you have it, your points show in your account on the website.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "rewards #5",
+   "to": "r@mail.test",
+   "subject": "Welcome to {shop} Rewards",
+   "text": "Hello Chanda, you are now registered for {shop} Rewards.\n\nYour customer number is VB-CUS-0006. Give it at the till so your purchases earn points.\n\nSign in on the website and open your account to see your points and use them on your next order.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "rewards #6",
+   "to": "r@mail.test",
+   "subject": "Welcome to {shop} Rewards",
+   "text": "Hello, you are now registered for {shop} Rewards.\n\nYour customer number is VBCUS0007. Give it at the till so your purchases earn points.\n\nSign in on the website and open your account to see your points and use them on your next order.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "rewards #7",
+   "to": "r@mail.test",
+   "subject": "Your {shop} Rewards are linked",
+   "text": "Your website account is now linked to your {shop} Rewards.\n\nYour customer number is VB-CUS-0008. Give it at the till so your purchases earn points.\n\nSign in on the website and open your account to see your points and use them on your next order.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: critical #1",
+   "to": "risk@shop.test",
+   "subject": "Fraud check: Critical, order VB-K001",
+   "text": "A payment about to start, order VB-K001, was scored Critical (95 points) by the fraud check.\n\nIt was refused before the payment started, and nothing was charged.\n\nWhy:\n- The card was tried with three different names (60 points)\n- A new phone number (35 points)\n\nLook at it in Admin > Fraud & Risk: Approve, Reject or Escalate.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: critical #2",
+   "to": "risk@shop.test",
+   "subject": "Fraud check: Critical",
+   "text": "A refund asked for, was scored Critical (91 points) by the fraud check.\n\nIt was not sent.\n\nWhy:\n- nothing\n\nLook at it in Admin > Fraud & Risk: Approve, Reject or Escalate.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: critical #3",
+   "to": "risk@shop.test",
+   "subject": "Fraud check: Critical, order VB-K003",
+   "text": "A WhatsApp order, order VB-K003, was scored Critical (120 points) by the fraud check.\n\nIt is marked for you to look at.\n\nWhy:\n- Many orders\n\nLook at it in Admin > Fraud & Risk: Approve, Reject or Escalate.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: critical #4",
+   "to": "risk@shop.test",
+   "subject": "Fraud check: Critical, order VB-K004",
+   "text": "A payment just made, order VB-K004, was scored Critical (99 points) by the fraud check.\n\nThe check is only watching, so nothing was held or refused. Acting, it would have held it.\n\nWhy:\n- The card was tried with three different names (60 points)\n- A new phone number (35 points)\n\nLook at it in Admin > Fraud & Risk: Approve, Reject or Escalate.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: critical #5",
+   "to": "risk@shop.test",
+   "subject": "Fraud check: Critical",
+   "text": "Activity by a member of the team, was scored Critical (90 points) by the fraud check.\n\nThe check is only watching, so nothing was held or refused. Acting, it would have marked it for you.\n\nWhy:\n- The card was tried with three different names (60 points)\n- A new phone number (35 points)\n\nLook at it in Admin > Fraud & Risk: Approve, Reject or Escalate.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: critical #6",
+   "to": "risk@shop.test",
+   "subject": "Fraud check: Critical, order VB-K006",
+   "text": "Something, order VB-K006, was scored Critical (93 points) by the fraud check.\n\nThe check is only watching, so nothing was held or refused. Acting, it would have refused it.\n\nWhy:\n- The card was tried with three different names (60 points)\n- A new phone number (35 points)\n\nLook at it in Admin > Fraud & Risk: Approve, Reject or Escalate.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: held #1",
+   "to": "risk@shop.test",
+   "subject": "Payment held for review: order VB-K010",
+   "text": "A payment for order VB-K010 was confirmed by Lenco, and the fraud check held it. It scored High (72 points). The order says \"needs attention\" and the payment is not marked paid, so the till will not ring it up.\n\nWhy:\n- The card was tried with three different names (60 points)\n- A new phone number (35 points)\n\nIn Admin > Fraud & Risk: Approve, and it is marked paid once Lenco confirms it again (the customer is emailed then); or Reject, and refund the customer from your Lenco account; or Escalate.\n\nOur reference: VB-K010-1a2b",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: held #2",
+   "to": "risk@shop.test",
+   "subject": "[TEST] Payment held for review: order VB-K011-3c4d",
+   "text": "A TEST payment, made in Test mode: no money moved.\n\nA payment for order VB-K011-3c4d was confirmed by Flutterwave, and the fraud check held it. It scored Critical (140 points). The order says \"needs attention\" and the payment is not marked paid, so the till will not ring it up.\n\nWhy:\n- nothing\n\nIn Admin > Fraud & Risk: Approve, and it is marked paid once Flutterwave confirms it again (the customer is emailed then); or Reject, and refund the customer from your Flutterwave account; or Escalate.\n\nOur reference: VB-K011-3c4d",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: escalated #1",
+   "to": "owner@shop.test, co@shop.test",
+   "subject": "Fraud check: escalated to you, order VB-K020",
+   "text": "A case in Admin > Fraud & Risk was escalated to you, with this note: \"Same phone as last week?\".\n\nOrder VB-K020 scored High (70 points) when the payment came in.\n\nWhy:\n- The card was tried with three different names (60 points)\n- A new phone number (35 points)\n\nIt stays held, or marked, until it is approved or rejected there.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: escalated #2",
+   "to": "owner@shop.test, co@shop.test",
+   "subject": "Fraud check: escalated to you",
+   "text": "A case in Admin > Fraud & Risk was escalated to you.\n\nIt scored Critical (95 points) when the team’s activity was checked.\n\nWhy:\n- nothing\n\nIt stays held, or marked, until it is approved or rejected there.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "fraud check: escalated #3",
+   "to": "owner@shop.test, co@shop.test",
+   "subject": "Fraud check: escalated to you, order VB-K022",
+   "text": "A case in Admin > Fraud & Risk was escalated to you.\n\nOrder VB-K022 scored Medium (40 points) when it was checked.\n\nWhy:\n- The card was tried with three different names (60 points)\n- A new phone number (35 points)\n\nIt stays held, or marked, until it is approved or rejected there.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "admin: new sign-in #1",
+   "to": "owner@shop.test",
+   "subject": "New sign-in to the admin: mutale@shop.test",
+   "text": "mutale@shop.test (role sales) signed in to {shop}'s admin from a kind of device this account has not signed in from before.\n\nWhen: Thu 10 Dec, 09:30 (Lusaka time)\nDevice: Chrome on Android\nWhere: Lusaka, Zambia\nSeen: when the admin page was opened\n\nIf this was them, there is nothing to do. If it was not: Settings > Users & Roles, \"Sign out everywhere\" and \"New password\" for them; for your own account, Settings > Security.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "admin: new sign-in #2",
+   "to": "mutale@shop.test",
+   "subject": "New sign-in to your {shop} admin account",
+   "text": "Your account signed in to {shop}'s admin from a kind of device it has not signed in from before.\n\nWhen: Thu 10 Dec, 09:30 (Lusaka time)\nDevice: Chrome on Android\nWhere: Lusaka, Zambia\nSeen: when the admin page was opened\n\nIf this was you, there is nothing to do. If it was not, tell the owner at once: they can sign your account out everywhere and give it a new password.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "admin: new sign-in #3",
+   "to": "owner@shop.test",
+   "subject": "New sign-in to the admin: owner@shop.test",
+   "text": "owner@shop.test (the owner) signed in to {shop}'s admin from a kind of device and a country this account has not signed in from before.\n\nWhen: Thu 10 Dec, 09:30 (Lusaka time)\nDevice: not known\nWhere: network 41.60.x\nSeen: by the fifteen-minute watch (the admin page was not opened)\n\nIf this was them, there is nothing to do. If it was not: Settings > Users & Roles, \"Sign out everywhere\" and \"New password\" for them; for your own account, Settings > Security.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "admin: new sign-in #4",
+   "to": "owner@shop.test",
+   "subject": "New sign-in to the admin: temp@shop.test",
+   "text": "temp@shop.test (staff) signed in to {shop}'s admin from a country this account has not signed in from before.\n\nWhen: Thu 10 Dec, 09:30 (Lusaka time)\nDevice: Chrome on Android\nWhere: not known\nSeen: when the admin page was opened\n\nIf this was them, there is nothing to do. If it was not: Settings > Users & Roles, \"Sign out everywhere\" and \"New password\" for them; for your own account, Settings > Security.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "admin: new sign-in #5",
+   "to": "temp@shop.test",
+   "subject": "New sign-in to your {shop} admin account",
+   "text": "Your account signed in to {shop}'s admin from a country it has not signed in from before.\n\nWhen: Thu 10 Dec, 09:30 (Lusaka time)\nDevice: Chrome on Android\nWhere: not known\nSeen: when the admin page was opened\n\nIf this was you, there is nothing to do. If it was not, tell the owner at once: they can sign your account out everywhere and give it a new password.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "admin: wrong passwords, sales",
+   "subject": "Wrong passwords on the admin: mutale@shop.test",
+   "text": "5 wrong passwords in fifteen minutes for mutale@shop.test (role sales) on {shop}'s admin sign-in page.\n\nLast try: Thu 10 Dec, 10:00 (Lusaka time)\nWhere: Lusaka, Zambia\n\nThe page now makes everybody trying this account wait fifteen minutes. If it was not them, the password may be being guessed: change it (Settings > Security, or \"New password\" in Users & Roles) and make sure two-factor is on."
+  },
+  {
+   "case": "admin: wrong passwords, owner",
+   "subject": "Wrong passwords on the admin: owner@shop.test",
+   "text": "5 wrong passwords in fifteen minutes for owner@shop.test (the owner) on {shop}'s admin sign-in page.\n\nLast try: Thu 10 Dec, 10:00 (Lusaka time)\nWhere: not known\n\nThe page now makes everybody trying this account wait fifteen minutes. If it was not you, the password may be being guessed: change it (Settings > Security, or \"New password\" in Users & Roles) and make sure two-factor is on."
+  },
+  {
+   "case": "admin: wrong passwords, no role",
+   "subject": "Wrong passwords on the admin: x@shop.test",
+   "text": "5 wrong passwords in fifteen minutes for x@shop.test (staff) on {shop}'s admin sign-in page.\n\nLast try: Thu 10 Dec, 10:00 (Lusaka time)\nWhere: network 41.60.x\n\nThe page now makes everybody trying this account wait fifteen minutes. If it was not them, the password may be being guessed: change it (Settings > Security, or \"New password\" in Users & Roles) and make sure two-factor is on."
+  },
+  {
+   "case": "monitor: one alert",
+   "subject": "Alert: The payment check-up has not run since Thu 3 Dec, 09:00 ({shop})",
+   "text": "The shop's monitor found a problem.\n\nThe payment check-up has not run since Thu 3 Dec, 09:00 (since Thu 10 Dec, 09:00)\nIt runs every 15 minutes.\n\nAdmin > Infrastructure Health: https://shop.test/admin.html#/health\n\nYou are sent this again after the quiet time while it lasts. Alerts can be switched off on the same page."
+  },
+  {
+   "case": "monitor: twelve alerts",
+   "subject": "Alert: 12 problems at the shop ({shop})",
+   "text": "The shop's monitor found 12 problems.\n\nProblem 1\n\nProblem 2 (since Thu 10 Dec, 09:00)\nd\n\nProblem 3 (since Thu 10 Dec, 08:00)\n\nProblem 4\nd\n\nProblem 5 (since Thu 10 Dec, 06:00)\n\nProblem 6 (since Thu 10 Dec, 05:00)\nd\n\nProblem 7\n\nProblem 8 (since Thu 10 Dec, 03:00)\nd\n\nProblem 9 (since Thu 10 Dec, 02:00)\n\nProblem 10\nd\n\nAnd 2 more, listed on the page below.\n\nAdmin > Infrastructure Health: https://shop.test/admin.html#/health\n\nYou are sent this again after the quiet time while it lasts. Alerts can be switched off on the same page."
+  },
+  {
+   "case": "monitor: two alerts, no address",
+   "subject": "Alert: 2 problems at the shop ({shop})",
+   "text": "The shop's monitor found 2 problems.\n\nA\n\nB\nb\n\nAdmin > Infrastructure Health: /admin.html#/health\n\nYou are sent this again after the quiet time while it lasts. Alerts can be switched off on the same page."
+  },
+  {
+   "case": "monitor: the daily check",
+   "subject": "The shop's daily check, Thu 10 Dec ({shop})",
+   "text": "The shop's checks for the last day, as Admin > Infrastructure Health shows them.\n\nProblems now:\n• Email is failing (since Thu 10 Dec, 05:00)\n\nWorth a look:\n• Slow pages: The shop took 4 seconds\n\nPut right in the last day:\n• The backup is late, cleared Thu 10 Dec, 07:00\n\n2 runs of the scheduled jobs failed in the last day.\n\nThe last backup: Thu 10 Dec, 04:00, checked by restoring it.\n\nSecurity, the last day: 1 sign-in to staff accounts from a new device or place; 2 payments held by the fraud check; 1 case waiting in Fraud & Risk; 3 payment notices that could not be processed.\n\nAdmin > Infrastructure Health: https://shop.test/admin.html#/health\n\nThis summary comes once a day, only when there is something to say. It can be switched off on the same page."
+  },
+  {
+   "case": "monitor: the daily check",
+   "subject": "The shop's daily check, Thu 10 Dec ({shop})",
+   "text": "The shop's checks for the last day, as Admin > Infrastructure Health shows them.\n\nEvery scheduled job ran on time, and none failed.\n\nThe last backup: Thu 10 Dec, 04:00, which did NOT check out.\n\nAdmin > Infrastructure Health: https://shop.test/admin.html#/health\n\nThis summary comes once a day, only when there is something to say. It can be switched off on the same page."
+  },
+  {
+   "case": "monitor: the test alert",
+   "subject": "Test alert ({shop})",
+   "text": "This is a test alert from the shop's monitor, sent from Admin > Infrastructure Health Thu 10 Dec, 10:00.\n\nIf you are reading it, alerts reach this address. A real one says what is wrong, since when, and where to look.\n\nAdmin > Infrastructure Health: https://shop.test/admin.html#/health"
+  },
+  {
+   "case": "after the restore #1",
+   "to": "shop@shop.test",
+   "subject": "After the restore: what the payment gateways say",
+   "text": "The website was restored from the copy of 2026-12-08 02:00 UTC. Refunds are held until you press \"The restore is finished\" in Admin > Settings > Backups.\n\n2 payments waiting in the copy were confirmed paid by the gateway, and the customers emailed.\n\nPaid after the copy, so their orders were lost with it (contact each customer):\n- VB-L1-aa, ZMW 840, lenco\n- VB-L2-bb, ZMW 20, flutterwave (test)\n\nRefunded after the copy (do not refund these again):\n- RF-9, 100\n\nNotes:\n- Lenco could not be asked: it gave no answer.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "after the restore #2",
+   "to": "shop@shop.test",
+   "subject": "After the restore: what the payment gateways say",
+   "text": "The website was restored from the copy of 2026-12-08 02:00 UTC. Refunds are held until you press \"The restore is finished\" in Admin > Settings > Backups.\n\n1 payment waiting in the copy was confirmed paid by the gateway, and the customers emailed.\n\nNo payment was made after the copy.\n\nNo refund was made after the copy.",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "after the restore #3",
+   "to": "shop@shop.test",
+   "subject": "After the restore: what the payment gateways say",
+   "text": "The website was restored from the copy of 2026-12-08 02:00 UTC. Refunds are held until you press \"The restore is finished\" in Admin > Settings > Backups.\n\n0 payments waiting in the copy were confirmed paid by the gateway, and the customers emailed.\n\nNo payment was made after the copy.\n\nRefunded after the copy (do not refund these again):\n- RF-1, 5 (test)",
+   "via": "shopMail",
+   "unsubscribe": false
+  },
+  {
+   "case": "the test email",
+   "subject": "Test message from Vaultique Boutique Point",
+   "text": "This is a test from your website admin.\n\nIf you are reading it, your email settings work."
+  },
+  {
+   "case": "the test email, no shop name",
+   "subject": "Test message from your website",
+   "text": "This is a test from your website admin.\n\nIf you are reading it, your email settings work."
+  }
+ ]
+}

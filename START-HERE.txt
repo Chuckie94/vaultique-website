@@ -1,4 +1,4 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 101
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 102
 =====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
@@ -20,21 +20,33 @@ has, and who may call each function), build 99 (the customer app,
 Vaultique, switched off until you turn it on, and the admin's app
 renamed Shop Desk), build 100 (the app's tabs and feel, a new upload
 loaded without a word to customers, and the strip along the top of the
-shop in your own words only) and build 101 (one size or colour sold no
+shop in your own words only), build 101 (one size or colour sold no
 longer shows the whole piece as sold out, and a payment made in Test
-mode no longer holds a piece). Upload this and you are up to date.
-Upload 101 only: it holds 100 back to 84.
+mode no longer holds a piece) and build 102 (every email and the chat's
+own messages in your words, in Settings; Download my personal data as
+an A4 PDF; and passkeys, built and switched off until you turn them
+on). Upload this and you are up to date. Upload 102 only: it holds 101
+back to 84.
 
-BUILD 101 HAS NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 100
-is live and its steps are done: do A, L and Z6 below, and Z's part 1
+BUILD 102 HAS NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 101
+is live and its steps are done: do A, L and Z7 below, and Z's part 1
 again if you had done step Z (every upload brings back netlify.toml's
-placeholder). About ten minutes. Build 101 mends what you found testing
-Lenco's sandbox: a piece in several sizes and colours showed as sold out
-once one of them had been paid for (WHAT CHANGED IN 101).
+placeholder). About twenty minutes; Z7's parts 1 and 2, which switch
+passkeys on, only when you are ready for them. Build 102 puts the words
+of every email, and of the chat's own messages, in Settings; makes
+Download my personal data an A4 PDF; asks a customer to confirm it is
+them before their account is closed; and brings passkeys, switched off
+(WHAT CHANGED IN 102).
+
+BUILD 101 HAD NONE EITHER. If build 100 is live and its steps are done:
+do A, L, Z6 and Z7 below, and Z's part 1 again if you had done step Z.
+About half an hour. Build 101 mended what you found testing Lenco's
+sandbox: a piece in several sizes and colours showed as sold out once
+one of them had been paid for (WHAT CHANGED IN 101).
 
 BUILD 100 HAD NONE EITHER. If build 99 is live and its steps are done:
-do A, L, Z5 and Z6 below, and Z's part 1 again if you had done step Z.
-About half an hour, most of it on your phone (Z5). The strip along the
+do A, L and Z5 to Z7 below, and Z's part 1 again if you had done step Z.
+About forty-five minutes, most of it on your phone (Z5). The strip along the
 top of the shop now shows only what Admin > Settings > Homepage,
 Announcement bar, says: step Z5, part 1, is where you change its words
 or switch it off, now and whenever you like.
@@ -48,45 +60,51 @@ go up, so that one would stop this upload too. Build 100, like 99, 98,
 
 FIRST, SEE WHICH BUILD IS LIVE: open
 https://vaultiqueboutique.com/api/health.
+  It says "build":101 and you ran build 97's eleven SQL files (builds 98
+  to 101 added none): steps B to K2 are done. Do A, L and Z7, and any of
+  M to Z6 not done yet. If you did step Z, do its part 1 again after
+  this upload (every upload brings back netlify.toml's placeholder; the
+  deploy log says so); its parts 2 to 4 stay done.
   It says "build":100 and you ran build 97's eleven SQL files (builds 98
-  to 100 added none): steps B to K2 are done. Do A, L and Z6, and any of
-  M to Z5 not done yet. If you did step Z, do its part 1 again after
+  to 100 added none): steps B to K2 are done. Do A, L, Z6 and Z7, and any
+  of M to Z5 not done yet. If you did step Z, do its part 1 again after
   this upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":99 and you ran build 97's eleven SQL files (builds 98
-  and 99 added none): steps B to K2 are done. Do A, L, Z5 and Z6, and
+  and 99 added none): steps B to K2 are done. Do A, L and Z5 to Z7, and
   any of M to Z4 not done yet. If you did step Z, do its part 1 again after
   this upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":98 and you ran build 97's eleven SQL files (build 98
-  added none): steps B to K2 are done. Do A, L and Z4 to Z6, and any of
+  added none): steps B to K2 are done. Do A, L and Z4 to Z7, and any of
   M to Z3 not done yet. If you did step Z, do its part 1 again after this
   upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":97 and you ran its eleven SQL files: steps B to K2
-  are done. Do A, L and Z3 to Z6, and any of M to Z2 not done yet. If
+  are done. Do A, L and Z3 to Z7, and any of M to Z2 not done yet. If
   you did step Z with build 96 or 97, do its part 1 again after this upload
   (every upload brings back netlify.toml's placeholder; the deploy log
   says so); its parts 2 to 4 stay done.
   It says "build":96 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, L, X and Z2 to Z6, and any of M to Y not done
+  done. Do A, K2, L, X and Z2 to Z7, and any of M to Y not done
   yet. If you did step Z with build 96, do its part 1 again after this
   upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done. If you did not, do
   all of step Z.
   It says "build":95 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, L, X, Z and Z2 to Z6, and any of M to Y not
+  done. Do A, K2, L, X, Z and Z2 to Z7, and any of M to Y not
   done yet.
   It says "build":94 and you ran its nine SQL files: steps B to J are
-  done. Do A, then K to Z6.
+  done. Do A, then K to Z7.
   It says "build":93 and you ran build 93's eight SQL files: steps B to I
-  are done. Do A, then J to Z6. If you already ran supabase-limits.sql
+  are done. Do A, then J to Z7. If you already ran supabase-limits.sql
   (step J) while build 93 was live, that is fine: nothing to undo, and
   step J is done too. (Build 94 most likely never went live: GitHub
   Desktop changed two of its files on the way up, its checks failed and
   Netlify stopped it; WHAT CHANGED IN 95, last part.)
-(Build 101 adds one step and moves no letter: Z6, trying build 101 on
-your phone, about ten minutes, after Z5. Build 100 added Z5, trying
+(Build 102 adds one step and moves no letter: Z7, trying build 102 and,
+when you are ready, switching passkeys on, after Z6. Build 101 added Z6,
+trying build 101 on your phone, about ten minutes, after Z5. Build 100 added Z5, trying
 build 100 on your phone, about fifteen minutes, after Z4. Build 99 added Z4, the
 customer app, switched on and tried on an Android phone and an iPhone,
 after Z3. Build 98 added Z3, trying the portal's greeting,
@@ -97,8 +115,12 @@ Z. Build 98's copy of this list left Z3 out of the lines for builds 93
 to 96; it is in them now.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
-that way). BUILD 101 HAS NONE TO RUN: whether a payment was made in
-Test mode is already written on each order, by the payment itself.
+that way). BUILD 102 HAS NONE TO RUN: the words of the emails and of
+the chat's messages are kept in the shop's settings table, as every
+other setting is, and passkeys are Supabase's own, switched on in its
+dashboard (step Z7, part 1). BUILD 101 HAD NONE EITHER: whether a payment
+was made in Test mode is already written on each order, by the payment
+itself.
 BUILD 100 HAD NONE EITHER: the strip's words and the app's tabs use the
 shop's settings as they are. It changed one report,
 supabase-status.sql, which only reads: it no longer asks for
@@ -123,13 +145,14 @@ The files of the same names in this folder are exactly the latest
 copies in the chat; they are here for the website's own checks, and
 you never need to open them.
 
-NEW IN 84 TO 101 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 102 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
 THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, LIMITS,
 THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, MONITORING AND
 ALERTS, SCALE, THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT, THE
 REVIEW'S FIXES WITH THE PORTAL'S GREETING, THE CUSTOMER APP AND ITS
-TABS, AND ONE SIZE SOLD IS NOT THE PIECE SOLD.
+TABS, ONE SIZE SOLD IS NOT THE PIECE SOLD, AND EVERY MESSAGE IN YOUR
+WORDS, YOUR DATA ON A4 AND PASSKEYS.
   ELEVEN SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
@@ -144,8 +167,9 @@ TABS, AND ONE SIZE SOLD IS NOT THE PIECE SOLD.
   minutes), trying the welcome email and the checkout agreement
   (step Z2, about five minutes), trying build 98 (step Z3, about ten
   minutes), the customer app (step Z4, about fifteen minutes), trying
-  build 100 (step Z5, about fifteen minutes), and trying build 101 (step
-  Z6, about ten minutes). Do these in order.
+  build 100 (step Z5, about fifteen minutes), trying build 101 (step
+  Z6, about ten minutes), and trying build 102, with passkeys when you
+  are ready (step Z7, about twenty minutes). Do these in order.
   Each one says how you know it is done.
 
   A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. With
@@ -157,7 +181,7 @@ TABS, AND ONE SIZE SOLD IS NOT THE PIECE SOLD.
      (HOW-TO-UPLOAD.txt, A): GitHub took nothing.
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 65 of 67 files passed, 2 skipped, ... before publishing.
+       Checks: node: 68 of 70 files passed, 2 skipped, ... before publishing.
      (of the two skipped, one needs a database and runs on GitHub's
      database job; the other compares assets/vendor with npm's own
      files, which Netlify does not install, and runs on GitHub)
@@ -859,6 +883,88 @@ TABS, AND ONE SIZE SOLD IS NOT THE PIECE SOLD.
         Dress (Black, size S) × 1".
      Done when: a piece you paid for in Test mode is offered again, and
      the cart says which size and colour each piece is.
+
+  Z7. TRY BUILD 102 (about twenty minutes: a laptop for parts 4 and 5,
+     your phone for the rest). Parts 1 to 3 switch passkeys on and try
+     them: do them only when you are ready (the build's notes, section
+     4, say what customers will see). Until then passkeys stay off and
+     nothing of them shows anywhere. Do parts 4 to 7 now.
+     1. PASSKEYS IN SUPABASE, before part 2. In the WEBSITE's Supabase
+        (not the platform's): Authentication, then Passkeys in the list
+        of ways to sign in (Supabase may put it under Sign In /
+        Providers, or call it WebAuthn). Switch it on and fill in: the
+        name people see, Vaultique Boutique; the domain (relying party
+        ID), vaultiqueboutique.com, with no https:// and no www; the
+        allowed origin, https://vaultiqueboutique.com. Save. If the
+        screen asks for anything else, send a picture of it in the chat
+        before you save. Once customers have passkeys, that domain must
+        never change: a passkey works on its own address only.
+     2. PASSKEYS IN THE ADMIN: Admin > Settings > Customer Accounts,
+        Passkeys. "Offer passkeys to customers" on; leave "The address
+        passkeys belong to" as vaultiqueboutique.com; Save changes.
+     3. PASSKEYS ON YOUR PHONES (the notes, section 4.6, has each step).
+        On your Android phone, in Chrome: sign in to your own customer
+        account with your password, then, under Security and privacy,
+        Passkeys > Add a passkey on this phone. Confirm with your password, press Make
+        the passkey, and unlock when the phone asks. Sign out, then
+        press Continue with passkey: the phone offers it, and you are
+        signed in. The same on an iPhone, in Safari. Rename one, and
+        remove the other. Press Continue with passkey once more and
+        cancel on the phone's own screen: the shop offers your password,
+        and nothing else happens.
+     4. EVERY EMAIL IN YOUR WORDS, on the laptop: Admin > Settings >
+        Emails. Each email is under its name; press Show on "On its
+        way". Its boxes are empty, with the words it sends now in grey.
+        Type a subject of your own and press "Send me a test of this
+        one": it arrives at the address in "Send tests to", marked
+        [TEST], filled in with made-up details. Empty the box again and
+        press Save changes, or keep your words. The newsletter itself
+        and the email asking somebody back are in Settings > Newsletter.
+     5. THE CHAT'S OWN WORDS: Admin > Settings > Live Chat. "Telling a
+        customer you have replied" has three new boxes, and "What your
+        team's notifications say" (press Show) has six. Each holds the
+        words used until now; change one only if you want to.
+     6. YOUR DATA ON A4, on your phone: sign in to your own customer
+        account, then Download my personal data, and press Download my
+        data (PDF). It opens, or is saved, as an A4 document: the navy
+        band, the contents with page numbers, then each section. "The
+        same as a data file (JSON)", under it, is the file you had
+        before.
+     7. CLOSING AN ACCOUNT ASKS WHO IT IS: in your account, press Close
+        my account, then Yes, close it permanently, as before. "First,
+        confirm it is you" appears, asking for your password (or a
+        passkey, once they are on). Press Cancel: nothing is closed.
+     Done when: a test email in your words has arrived, the A4 document
+     opened on your phone, and closing an account asked for your
+     password; and, once you switch passkeys on, both phones signed in
+     with a passkey.
+
+  WHAT CHANGED IN 102
+    * EVERY EMAIL IN YOUR WORDS: all 54 the website sends, the automated
+      ones included. 52 are in the new Settings > Emails, each folded
+      under its name: a box for its subject and one for its words, the
+      {words} it fills in, how it will read, and Send me a test. An
+      empty box sends the words it sends now, shown in grey, so nothing
+      changes until you type. The newsletter itself (what Subscribers >
+      Email all opens) and the email asking somebody back are in
+      Settings > Newsletter, beside the welcome email.
+    * THE CHAT'S OWN MESSAGES TOO (Settings > Live Chat): the offer of a
+      notification, the notification when you reply, the note by the
+      chat button while the website is open, and the three
+      notifications your team's phones get.
+    * DOWNLOAD MY PERSONAL DATA IS AN A4 PDF, properly arranged: the
+      shop's band, a contents box with page numbers, thirteen sections,
+      tables whose figures line up, and every page numbered. The data
+      file (JSON) is one link under it.
+    * CLOSING AN ACCOUNT ASKS WHO IT IS: the password (or a passkey,
+      where passkeys are on), checked again by the website's server. A
+      phone left signed in is no longer enough to close an account. A
+      page from before this build that is still open is told to reload.
+    * PASSKEYS, BUILT AND SWITCHED OFF: once switched on (step Z7), a
+      customer can sign in with their phone's fingerprint, face or
+      screen lock, and add, rename and remove passkeys in their
+      account, under Security and privacy. Their password works as
+      before.
 
   WHAT CHANGED IN 101
     * A PAYMENT MADE IN TEST MODE HOLDS NOTHING. A paid order holds its

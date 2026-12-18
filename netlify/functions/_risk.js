@@ -267,7 +267,10 @@ async function shopTo(cfg) {
 function whyLines(c) {
   return 'Why:\n' + ((c.reasons || []).map((r) => '- ' + r.said + (r.points ? ' (' + r.points + ' points)' : '')).join('\n') || '- nothing');
 }
-function alertLines(c) {
+/* BUILD 102 · the words of the fraud check's three emails are in Settings >
+   Emails; here, what fills them in. */
+const E = () => require('./_emails');
+function alertValues(c) {
   const what = { order_placed: 'A WhatsApp order', payment_start: 'A payment about to start', payment_paid: 'A payment just made',
                  refund: 'A refund asked for', staff: 'Activity by a member of the team' }[c.moment] || 'Something';
   const did = c.mode === 'act'
@@ -275,37 +278,35 @@ function alertLines(c) {
          held: 'It is held: the till will not ring it up until you approve it.', shown: 'It is marked for you to look at.' }[c.action] || '')
     : 'The check is only watching, so nothing was held or refused. Acting, it would have ' +
       ({ refused: 'refused it.', held: 'held it.', shown: 'marked it for you.' }[c.would] || 'marked it for you.');
-  return [what + (c.order_ref ? ', order ' + c.order_ref : '') + ', was scored Critical (' + c.score + ' points) by the fraud check.',
-          did, whyLines(c), 'Look at it in Admin > Fraud & Risk: Approve, Reject or Escalate.'];
+  return { ref: c.order_ref || '', what, score: String(c.score), did, why: whyLines(c) };
 }
+/* The Critical email: { subject, lines }. */
+function alertLines(c) { return E().compose('riskCritical', alertValues(c)); }
 async function alert(c, cfg) {
   const to = await shopTo(cfg);
   if (!to || !c.id) return false;
-  const ok = await M().shopMail(to, 'Fraud check: Critical' + (c.order_ref ? ', order ' + c.order_ref : ''), alertLines(c));
+  const m = await alertLines(c);
+  const ok = await M().shopMail(to, m.subject, m.lines);
   if (ok) await P().svc('PATCH', 'risk_cases?id=eq.' + enc(c.id), { alerted_at: new Date().toISOString() }, 'return=minimal').catch(() => {});
   return ok;
 }
 
 /* The email for a payment held: the money is in, and somebody has to look. */
-function holdLines(pay, c, gw) {
-  const ref = c.order_ref || pay.tx_ref;
-  const lines = [];
-  if (pay.mode === 'test') lines.push('A TEST payment, made in Test mode: no money moved.');
-  lines.push('A payment for order ' + ref + ' was confirmed by ' + gw + ', and the fraud check held it. It scored ' +
-             WORD[c.level] + ' (' + c.score + ' points). The order says "needs attention" and the payment is not marked ' +
-             'paid, so the till will not ring it up.');
-  lines.push(whyLines(c));
-  lines.push('In Admin > Fraud & Risk: Approve, and it is marked paid once ' + gw + ' confirms it again (the customer is ' +
-             'emailed then); or Reject, and refund the customer from your ' + gw + ' account; or Escalate.');
-  lines.push('Our reference: ' + pay.tx_ref);
-  return lines;
+/* The held payment's email: { subject, lines }. A TEST payment's first line
+   and "[TEST]" stay as they are (W-04). */
+async function holdLines(pay, c, gw) {
+  const m = await E().compose('riskHeld', { ref: c.order_ref || pay.tx_ref, gateway: gw, level: WORD[c.level],
+                                            score: String(c.score), why: whyLines(c), tx_ref: pay.tx_ref });
+  const test = pay.mode === 'test';
+  return { subject: (test ? '[TEST] ' : '') + m.subject,
+           lines: (test ? ['A TEST payment, made in Test mode: no money moved.'] : []).concat(m.lines) };
 }
 async function holdEmail(pay, c, gw) {
   const cfg = await settings();
   const to = await shopTo(cfg);
   if (!to) return false;
-  const ok = await M().shopMail(to, (pay.mode === 'test' ? '[TEST] ' : '') + 'Payment held for review: order ' + (c.order_ref || pay.tx_ref),
-                                holdLines(pay, c, gw));
+  const m = await holdLines(pay, c, gw);
+  const ok = await M().shopMail(to, m.subject, m.lines);
   if (ok && c.id) await P().svc('PATCH', 'risk_cases?id=eq.' + enc(c.id), { alerted_at: new Date().toISOString() }, 'return=minimal').catch(() => {});
   return ok;
 }
@@ -516,12 +517,13 @@ async function mailEscalated() {
   if (!to) return { mailed: 0 };
   let mailed = 0;
   for (const c of list) {
-    const ok = await M().shopMail(to, 'Fraud check: escalated to you' + (c.order_ref ? ', order ' + c.order_ref : ''), [
-      'A case in Admin > Fraud & Risk was escalated to you' + (c.review_note ? ', with this note: "' + c.review_note + '"' : '') + '.',
-      (c.order_ref ? 'Order ' + c.order_ref + ' s' : 'It s') + 'cored ' + WORD[c.level] + ' (' + c.score + ' points) when ' +
-        ({ order_placed: 'the WhatsApp order was placed', payment_start: 'the payment started', payment_paid: 'the payment came in',
-           refund: 'the refund was asked for', staff: 'the team’s activity was checked' }[c.moment] || 'it was checked') + '.',
-      whyLines(c), 'It stays held, or marked, until it is approved or rejected there.']);
+    const m = await E().compose('riskEscalated', {
+      ref: c.order_ref || '', note: c.review_note || '', who_scored: c.order_ref ? 'Order ' + c.order_ref : 'It',
+      level: WORD[c.level], score: String(c.score),
+      checked: { order_placed: 'the WhatsApp order was placed', payment_start: 'the payment started', payment_paid: 'the payment came in',
+                 refund: 'the refund was asked for', staff: 'the team’s activity was checked' }[c.moment] || 'it was checked',
+      why: whyLines(c) });
+    const ok = await M().shopMail(to, m.subject, m.lines);
     if (ok) {
       mailed++;
       await P().svc('PATCH', 'risk_cases?id=eq.' + enc(c.id), { escalated_mailed_at: new Date().toISOString() }, 'return=minimal').catch(() => {});

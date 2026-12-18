@@ -90,6 +90,11 @@
     giftLists: true,
     shoppingPrefs: true,
 
+    // BUILD 102 · passkeys (assets/account.js), off until switched on in
+    // Supabase first, then here
+    passkeys: false,
+    passkeyDomain: 'vaultiqueboutique.com',
+
     signupConsentText: 'I confirm that the information provided is accurate and consent to Vaultique Boutique processing my personal information for the purposes of creating and managing my account, including processing or storage by authorised service providers outside Zambia, in accordance with the Privacy Policy.'
   };
 
@@ -192,6 +197,38 @@
             ]
           },
           {
+            /* BUILD 102 · PLAN-CUSTOMER-APP-6.md, section 7. */
+            title: 'Passkeys',
+            note: 'A passkey lets a customer sign in with their phone\u2019s fingerprint, face or ' +
+                  'screen lock instead of typing a password. Supabase keeps the passkeys; the ' +
+                  'website only asks for them. The password stays: it is always the way back in.',
+            fields: [
+              { type: 'note', name: 'passkeyFirst', tone: 'warn', showIf: on,
+                label: 'Switch passkeys on in Supabase first',
+                text: 'In your Supabase project\u2019s Authentication settings, turn passkeys on with the ' +
+                      'name Vaultique Boutique, the domain below, and the website\u2019s own ' +
+                      'address (https://vaultiqueboutique.com) as the allowed origin. The notes ' +
+                      'for build 102 (WEBSITE-102) take you through it step by step. Switched ' +
+                      'on here before that, the passkey buttons would only fail.' },
+              { type: 'toggle', name: 'passkeys', label: 'Offer passkeys to customers',
+                showIf: on,
+                hint: 'On: \u201cContinue with passkey\u201d at the top of the sign-in, and My ' +
+                      'account \u203a Passkeys, where customers add, rename and remove theirs. ' +
+                      'Adding or removing a passkey, changing the password and closing the ' +
+                      'account each ask the customer to confirm it is them first, with a ' +
+                      'passkey or the password. Off: no passkeys anywhere, and the sign-in is ' +
+                      'exactly as before.' },
+              { type: 'text', name: 'passkeyDomain', label: 'The address passkeys belong to',
+                maxLength: 120, placeholder: 'vaultiqueboutique.com',
+                showIf: function (v) { return on(v) && !!v.passkeys; },
+                hint: 'The same domain as in Supabase\u2019s passkey settings: just the address, ' +
+                      'with no https:// and nothing after it. Passkeys are offered only there ' +
+                      '(and on www. in front of it), never on a Netlify preview address. Once ' +
+                      'customers have passkeys, never change it: a passkey made for one address ' +
+                      'does not work on another.' }
+            ]
+          },
+          {
             title: 'What an account holds',
             fields: [
               { type: 'toggle', name: 'orderHistory', label: 'Order history', showIf: on },
@@ -266,7 +303,9 @@
                 hint: 'The Data Protection Act No. 3 of 2021 gives people the right to have ' +
                       'their personal information deleted, and your own privacy policy ' +
                       'already promises it. Switching this off does not remove the ' +
-                      'obligation, only the button.' },
+                      'obligation, only the button. Since build 102 the customer confirms ' +
+                      'it is them first, with their password (or a passkey, where passkeys ' +
+                      'are on), so a phone left signed in is not enough to close an account.' },
               { type: 'textarea', name: 'deletionNote', label: 'What they are told',
                 rows: 3, maxLength: 300,
                 showIf: function (v) { return on(v) && !!v.accountDeletion; },
@@ -287,6 +326,17 @@
           }
           if (v.passwordMinLength !== '' && Number(v.passwordMinLength) < 6) {
             fail('passwordMinLength', 'Six characters is the shortest Supabase will accept.');
+          }
+          // BUILD 102 · the passkeys' address: a domain, nothing more
+          if (v.accountsEnabled && v.passkeys) {
+            var dom = String(v.passkeyDomain || '').trim().toLowerCase();
+            if (!dom) {
+              fail('passkeyDomain', 'Passkeys need the address they belong to, such as vaultiqueboutique.com.');
+            } else if (/[\/:\s]/.test(dom) ||
+                       !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(dom)) {
+              fail('passkeyDomain', 'Just the address, such as vaultiqueboutique.com: no https://, ' +
+                   'no spaces and nothing after it.');
+            }
           }
         }
       });

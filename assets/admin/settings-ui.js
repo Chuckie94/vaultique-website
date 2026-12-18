@@ -1131,6 +1131,7 @@
        Whether it is open is remembered per section, so the shop finds it
        as it left it rather than folded shut every time. */
     var folds = [];
+    var foldOf = {};     // field name -> opens the fold it is in
 
     function foldMemo(title, want) {
       var key = 'vbp.fold.' + (spec.key || '') + '.' + title;
@@ -1170,7 +1171,12 @@
           btn.addEventListener('click', function () {
             open = !open; foldMemo(g.title, open ? 'open' : 'shut'); paint();
           });
-          folds.push(function () { if (!open) { open = true; foldMemo(g.title, 'open'); paint(); } });
+          var opener = function () { if (!open) { open = true; foldMemo(g.title, 'open'); paint(); } };
+          folds.push(opener);
+          /* BUILD 102 · which fold each field is in, so that a field with
+             something wrong in it is opened (doSave, below), as this
+             comment always promised; until now nothing opened them. */
+          (g.fields || []).forEach(function (f) { if (f && f.name) foldOf[f.name] = opener; });
           paint();
         } else {
           if (g.title) card.appendChild(el('h3', null, g.title));
@@ -1224,6 +1230,7 @@
 
       var problems = validate();
       if (problems.length) {
+        problems.forEach(function (n) { if (foldOf[n]) foldOf[n](); });
         say('Please fix the highlighted fields.', 'err');
         if (fields[problems[0]].focus) fields[problems[0]].focus();
         return;

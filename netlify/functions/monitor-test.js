@@ -45,11 +45,8 @@ exports.handler = async function (event) {
     }
     if (!to.length) out.email = 'not sent: there is no address to send it to';
     else {
-      const sent = await require('./_mail').shopMail(to.join(', '), 'Test alert ({shop})', [
-        'This is a test alert from the shop\'s monitor, sent from Admin > Infrastructure Health ' + M.whenIn(Date.now(), tz) + '.',
-        'If you are reading it, alerts reach this address. A real one says what is wrong, since when, and where to look.',
-        'Admin > Infrastructure Health: ' + link,
-      ]);
+      const m = await testAlertMail(tz, link);
+      const sent = await require('./_mail').shopMail(to.join(', '), m.subject, m.lines);
       out.email = sent ? 'sent to ' + to.length + ' address' + (to.length > 1 ? 'es' : '')
                        : 'not sent: the email could not be sent (the Email line on this page says why)';
     }
@@ -62,3 +59,10 @@ exports.handler = async function (event) {
   }
   return P.json(200, out);
 };
+
+/* BUILD 102 · the test alert's words are in Settings > Emails. */
+async function testAlertMail(tz, link) {
+  const m = await require('./_emails').compose('monitorTest', { when: M.whenIn(Date.now(), tz), health_link: link });
+  return { subject: m.subject, lines: m.lines };
+}
+exports._internals = { testAlertMail };

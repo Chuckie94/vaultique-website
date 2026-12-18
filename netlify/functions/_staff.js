@@ -138,22 +138,25 @@ async function alertSignIn(row, staff, why) {
   const reason = why.join(' and ');
   const toOwners = await owners();
   let sent = false;
+  // BUILD 102 · the words of both are in Settings > Emails.
+  const E = require('./_emails');
   if (toOwners.length) {
-    sent = await M.shopMail(toOwners.join(', '), 'New sign-in to the admin: ' + staff.email, [
-      staff.email + ' (' + ROLE(staff.role) + ') signed in to {shop}\'s admin from ' + reason + ' this account has not signed in from before.',
-      facts,
-      'If this was them, there is nothing to do. If it was not: Settings > Users & Roles, "Sign out everywhere" and "New password" for them; ' +
-      'for your own account, Settings > Security.',
-    ]);
+    const m = await E.compose('staffSignInOwner', { email: staff.email, role: ROLE(staff.role), new_what: reason, facts });
+    sent = await M.shopMail(toOwners.join(', '), m.subject, m.lines);
   }
   if (staff.role !== 'owner' && staff.email && toOwners.indexOf(staff.email) < 0) {
-    sent = (await M.shopMail(staff.email, 'New sign-in to your {shop} admin account', [
-      'Your account signed in to {shop}\'s admin from ' + reason + ' it has not signed in from before.',
-      facts,
-      'If this was you, there is nothing to do. If it was not, tell the owner at once: they can sign your account out everywhere and give it a new password.',
-    ])) || sent;
+    const m = await E.compose('staffSignInStaff', { email: staff.email, role: ROLE(staff.role), new_what: reason, facts });
+    sent = (await M.shopMail(staff.email, m.subject, m.lines)) || sent;
   }
   return sent;
+}
+
+/* BUILD 102 · the wrong passwords email, its words in Settings > Emails. */
+function wrongPasswordsMail(staff, tz, where) {
+  return require('./_emails').compose('staffWrongPasswords', {
+    count: String(FAILS_ALLOWED), email: staff.email, role: ROLE(staff.role), last_try: whenIn(Date.now(), tz),
+    where, them: staff.role === 'owner' ? 'you' : 'them'
+  });
 }
 
 /* Write one sign-in down, and say whether it was new. */
@@ -255,14 +258,9 @@ async function failed(event, emailRaw) {
     const tz = await zone();
     const geo = require('./_geo').readGeo(event.headers || {});
     const where = geo ? [geo.city, geo.country].filter(Boolean).join(', ') : (networkOf(ip) ? 'network ' + networkOf(ip) : 'not known');
-    const lines = [
-      FAILS_ALLOWED + ' wrong passwords in fifteen minutes for ' + staff.email + ' (' + ROLE(staff.role) + ') on {shop}\'s admin sign-in page.',
-      'Last try: ' + whenIn(Date.now(), tz) + '\nWhere: ' + where,
-      'The page now makes everybody trying this account wait fifteen minutes. If it was not ' +
-      (staff.role === 'owner' ? 'you' : 'them') + ', the password may be being guessed: change it (Settings > Security, or "New password" in Users & Roles) and make sure two-factor is on.',
-    ];
+    const m = await wrongPasswordsMail(staff, tz, where);
     const to = await owners();
-    if (to.length) await M.shopMail(to.join(', '), 'Wrong passwords on the admin: ' + staff.email, lines);
+    if (to.length) await M.shopMail(to.join(', '), m.subject, m.lines);
   }
   return { status: 200, body: { wait: WAIT_SECONDS } };
 }

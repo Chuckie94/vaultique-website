@@ -12,6 +12,10 @@ a word): item 14's "Uploads", and item 15.*
 *Brought up to date in build 101 (one size sold is not the piece sold):
 item 16.*
 
+*Brought up to date in build 102 (every message in the shop's words, the
+personal data on A4, passkeys and the fresh check): item 17, and row 17,
+found while building the fresh check.*
+
 The brief's §3.3, item by item: what could go wrong, what was checked and
 how, what was found, and what keeps it checked from now on.
 
@@ -44,6 +48,7 @@ review does not cover" at the end.
 | 14 | Two of Leaflet's files come from npm with Windows line endings; Git on Windows converted them as it committed build 94, so the served copies no longer matched their sha256, the checks failed and the deploy stopped (found on GitHub after build 94). | `assets/vendor/leaflet-1.9.4/` | Build 95: kept with plain line endings, the new sha256 in `assets/vendor/README.txt`; `dependencies.test.cjs` names any file in `assets/vendor` with Windows line endings. |
 | 15 | Build 95's first upload was stopped by GitHub's push protection: a test held the example secret key Supabase's local tool prints for everybody (not the shop's key; GitHub took nothing). A key in a real one's shape has no place in the folder, whoever's it is. | `tests/supabase-keys.test.cjs`, `tests/secure-publish.test.cjs` | Build 95, sent again: the tests' stand-in keys are put together as they run; `secure-publish.test.cjs` reads every file an upload carries for a Supabase secret key or access token, a Flutterwave secret key or a private key, in a real one's shape. |
 | 16 | Build 99, before delivery: a page, file or picture that the customer app's worker was still keeping when Settings › Shop app was turned off could make its store again just after the stores were emptied, so "every store is emptied" did not always hold (the build's browser test caught it). Nothing kept was used: with the switch off the worker answers nothing. | `sw.js` | Every write goes through one place and starts only while the app is on; switching off waits for the writes under way, then empties the stores; looking for a kept copy no longer makes a store. Three checks in `customer-app.test.cjs`, each failing on the worker as it was; three drills. |
+| 17 | Build 102, while building the fresh check its plan asked for: closing an account needed only the page's own sign-in, so a phone left signed in (or a session taken from one) was enough to remove a customer's account with its addresses, wishlist and the link to its orders. | `account-delete.js`, `assets/account.js` | The customer confirms it is them first, by password or (where passkeys are on) passkey, with a sign-in of its own; the server asks Supabase about that sign-in and closes the account only for the same login, signed in within the last ten minutes. 11 of the 32 checks in `account-delete.test.cjs` fail on build 101's function (the other 21 are the ones that say "as before"); six drills, each caught: four on the function, two in Chromium. |
 
 Each of 1 to 4 is a check in `tests/security-scan.test.cjs`, which fails if
 the fault comes back. 5 to 10 are checked by the privacy proof in
@@ -51,7 +56,7 @@ the fault comes back. 5 to 10 are checked by the privacy proof in
 
 ---
 
-## The items (thirteen from build 94; the fourteenth from build 99; the fifteenth from build 100; the sixteenth from build 101)
+## The items (thirteen from build 94; the fourteenth from build 99; the fifteenth from build 100; the sixteenth from build 101; the seventeenth from build 102)
 
 ### 1. Injection
 
@@ -519,6 +524,88 @@ colour, an order with no mode is held, and the naming rules),
 checks for Test mode), `variant-sold-out.browser.cjs` (in Chromium, with the
 real functions), and the build's drills.
 
+### 17. Every message in the shop's words, the personal data on A4, passkeys and the fresh check (build 102)
+
+*Could go wrong:* the words of every email, and of the chat's own
+messages, are now the shop's, kept in a settings row: a line break in a
+subject could start a header, a value filled in (a customer's name) could
+be read again as a `{word}`, and the test email could become a way to send
+mail of somebody's choosing. The personal data document could be made to
+carry PDF code by what a customer typed. A passkey could sign in, or act,
+for the wrong account (two people on one phone), or be made for another
+address. A check that is meant to be fresh could be an old sign-in. And
+closing an account needed only the open page (row 17).
+
+*Checked, and how:*
+- **The words.** Kept in `site_settings` (keys `emails`, `newsletter` and
+  `chat`), which only the owner and staff allowed Settings may write, and
+  which anyone may read, as every setting: the page says never to put a
+  password, a key or anybody's private details in them. A subject is
+  always one line, whatever is typed or filled in, and `send-email`'s
+  `header()` encodes anything that is not plain ASCII. Values are filled
+  in once, by a function, so what a customer typed is never read again for
+  `{words}`. A `{word}` an email (or notification) cannot fill in, a `[[`
+  left open, or words that are not text: the original words are sent,
+  never brackets. Never editable: who an email goes to, when, a TEST
+  payment's mark, the stock warning and the one-press stop link.
+- **The test email.** `send-email`, kind `template`: staff allowed
+  Settings only; one email of the list, by its name (60 characters at
+  most); filled with made-up details; `[TEST]` in front of its subject and
+  a first line that says so; ten an hour for one person; to an address
+  that has the shape of one. Nothing the caller sends becomes the subject
+  or the words (`emails.test.cjs` sends its own and finds them unused).
+- **The document.** Made on the customer's device from their own data,
+  exactly what the data file holds; nothing sent. Every text in it is
+  escaped (backslash and both brackets) before it goes into the PDF, so
+  words that look like PDF stay words; letters the standard fonts lack are
+  printed as "?" (`data-pdf.test.cjs`).
+- **Passkeys.** Supabase's own ceremony (supabase-js 2.120.0, already
+  carried and checked by its sha256); the website keeps nothing of a
+  passkey, and shows what Supabase lists (a name and two dates) as plain
+  text. A passkey's number is checked to be letters, digits, `-` and `_`
+  (8 to 80) before it goes into an address; a name is one line, with no
+  invisible or direction marks, 60 characters at most. Passkeys are
+  offered only on the address set in Settings (`vaultiqueboutique.com`)
+  and its own subdomains, never on a preview; the browser itself refuses a
+  passkey made for another address. The Permissions-Policy header leaves
+  passkeys to the site's own pages, as browsers do by default. Off until
+  the owner switches them on, in Supabase first.
+- **The fresh check.** A second Supabase client, made for each check, that
+  never saves its sign-in on the device and never refreshes it. Its login
+  is compared with the page's: another account's passkey stops the action,
+  and that sign-in is ended at Supabase at once. When the action is done
+  the check's sign-in is ended too, but for a password change: Supabase
+  ends every other sign-in of a login when its password changes, so the
+  page takes the check's sign-in as its own (the same login, compared
+  first). The last passkey is removed only with the password, so that a
+  customer cannot lock themselves out.
+- **Closing on the server** (`account-delete.js`). The check's token
+  (`fresh`) comes in the JSON body. It is refused when missing (401, with
+  "reload"), longer than 8,192 characters (without being sent anywhere),
+  not accepted by Supabase (`/auth/v1/user`), another login's (403), or
+  when its newest sign-in time (`amr`) is more than ten minutes old or
+  more than two minutes ahead. What the token says of itself is read only
+  after Supabase has accepted it. The admin list is still checked first:
+  a login on it is never closed. CALLERS.md lists the two new lines, and
+  `callers.test.cjs` finds them.
+- **Nothing new reached.** No new secret, no new site, no new server
+  function (one new helper, `_emails.js`), nothing in the database, and no
+  change to Supabase.
+
+*Not tried:* Supabase's real passkey service, a real phone's lock, and
+Apple's and Google's passkey managers. The exchange was tried with
+Chromium's test authenticator against a stand-in that checks the origin,
+the challenge (once, five minutes), the signature and the counter, as
+WebAuthn says. START-HERE.txt, step Z7, is the owner's check on the live
+site.
+
+*Kept checked by:* `account-delete.test.cjs` (32: 11 of them fail on build
+101's function), `passkeys.browser.cjs` (65), `order-progress.browser.cjs`
+(closing in Chromium), `emails.test.cjs`, `emails-same.test.cjs`,
+`emails-settings.browser.cjs`, `data-pdf.test.cjs`, `chat-push.test.cjs`,
+`chat-settings.browser.cjs`, `chat-notify.browser.cjs`, and the build's
+drills.
+
 ---
 
 ## What this review does not cover
@@ -543,3 +630,6 @@ real functions), and the build's drills.
   phone's and an iPhone's sizes; Safari on a real iPhone and Chrome on a
   real Android phone were not. The build's notes list what only a phone
   can show.
+- **Passkeys on real phones, and Supabase's passkey service** (build 102).
+  Tried with Chromium's test authenticator and a stand-in for Supabase;
+  step Z7 is the check on the live site.

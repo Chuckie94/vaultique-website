@@ -56,16 +56,30 @@
     unsubscribeMessage: 'You have been removed from our list and will not hear from ' +
                         'us again. You are welcome back any time.',
     footer: 'You are receiving this because you joined our list at ' +
-            'vaultiqueboutique.com. To stop these emails: vaultiqueboutique.com/unsubscribe'
+            'vaultiqueboutique.com. To stop these emails: vaultiqueboutique.com/unsubscribe',
+
+    /* BUILD 102 · the newsletter itself (Subscribers > Email all) and the
+       email asking somebody back. Empty means the original words, shown in
+       grey (assets/admin/emails.js). */
+    draftSubject: '', draftBody: '',
+    rejoinSubject: '', rejoinBody: ''
   };
 
   A.store.registerDefaults('newsletter', DEFAULTS);
+
+  /* BUILD 102 · the two emails' boxes, the same as Settings > Emails draws
+     them (assets/admin/settings/emails.js). */
+  function editorFields(id) {
+    var ed = A.emailEditor;
+    return ed ? ed.fieldsFor(id) : [];
+  }
 
   A.registerSetting({
     key: 'newsletter',
     title: 'Newsletter',
     summary: 'The words on the sign-up band, and what someone is told when they join.',
     render: function (host, ctx) {
+      var draws = [];
       ctx.ui.form(host, {
         key: 'newsletter',
         savedMessage: 'Saved ✓ — the site picks this up within about a minute',
@@ -140,6 +154,20 @@
             ]
           },
           {
+            title: 'The newsletter itself',
+            note: 'What Subscribers › Email all opens in your mail app, addressed to everybody on the list ' +
+                  '(each one hidden from the others). You can still change it there before you send it. ' +
+                  'Leave the boxes empty for the words shown in grey.',
+            fields: editorFields('newsletter')
+          },
+          {
+            title: 'Asking somebody back',
+            note: 'Sent when an address that left the list asks, on the website, to join again: nothing more ' +
+                  'is sent to it until they press the link and say yes. Your signature from ' +
+                  'Settings › Notifications is added underneath.',
+            fields: editorFields('rejoin')
+          },
+          {
             title: 'Leaving the list',
             fields: [
               { type: 'textarea', name: 'unsubscribeMessage', label: 'What they are told',
@@ -162,7 +190,27 @@
           }
         ],
 
+        validate: function (v, problem) {
+          if (A.emailEditor) A.emailEditor.validate(['newsletter', 'rejoin'], v, problem);
+        },
+
+        onChange: function () { draws.forEach(function (d) { d(); }); },
+
         afterLoad: function (values, form) {
+          /* --- BUILD 102 · under the two emails: what they can fill in,
+             how they will read, and a test ------------------------- */
+          var ed = A.emailEditor;
+          if (ed) {
+            ed.testTo.value = '';
+            ed.myAddress(ctx).then(function (a) { if (a && !ed.testTo.value) ed.testTo.value = a; });
+            ed.loadShop().then(function () {
+              ['newsletter', 'rejoin'].forEach(function (id) {
+                var d = ed.extras(host, id, form, ctx);
+                if (d) draws.push(d);
+              });
+            });
+          }
+
           /* --- the list itself lives elsewhere --------------------- */
           var card = document.createElement('div');
           card.className = 'card';

@@ -102,8 +102,16 @@
     outsideHoursText: 'We are closed just now — leave a message and we will reply when we open',
     rememberHours: 4,
     /* Build 83: offer "Notify me when you reply". Settings > Live Chat. */
-    replyPush: true
+    replyPush: true,
+    /* Build 102: the two notes by the chat button, in the shop's words
+       (Settings > Live Chat); an empty box says these. */
+    replyNoteText: 'We have replied to your message.',
+    offerNoteText: 'We will reply here soon. Get a notification when we do?'
   };
+  function ownWords(v, original) {
+    var t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    return t || original;
+  }
 
   /* The shop's own clock, needed the moment chat hours are used. Without
      it nowInZone falls back to UTC, which is two hours off in Lusaka —
@@ -981,12 +989,12 @@
     x.addEventListener('click', hideToast);
     var go = null;
     if (kind === 'reply') {
-      line.textContent = 'We have replied to your message.';
+      line.textContent = ownWords(SET.replyNoteText, 'We have replied to your message.');
       go = document.createElement('button');
       go.type = 'button'; go.className = 'chat-ask-ok'; go.textContent = 'Open chat';
       go.addEventListener('click', function () { hideToast(); show(); });
     } else if (kind === 'offer') {
-      line.textContent = 'We will reply here soon. Get a notification when we do?';
+      line.textContent = ownWords(SET.offerNoteText, 'We will reply here soon. Get a notification when we do?');
       go = document.createElement('button');
       go.type = 'button'; go.className = 'chat-ask-ok'; go.textContent = 'Notify me';
       go.addEventListener('click', function () {

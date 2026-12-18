@@ -226,7 +226,7 @@ const server = http.createServer(async (req, res) => {
        'the shop\'s own email passes them on when asked to');
     const PA = require(path.join(F, 'product-alerts'))._internals;
     const stop = U.link('a', '11111111-2222-3333-4444-555555555555', 'https://shop.example');
-    const mail = PA.compose([{ a: { kind: 'back', sku: 'A', name: 'Bag' }, p: { sku: 'A', name: 'Bag' }, now: 100 }], 'Ann', (v) => 'K' + v,
+    const mail = await PA.compose([{ a: { kind: 'back', sku: 'A', name: 'Bag' }, p: { sku: 'A', name: 'Bag' }, now: 100 }], 'Ann', (v) => 'K' + v,   // build 102: its words are read from Settings > Emails, so it waits
                             'https://shop.example', stop);
     const line = mail.lines.find((x) => /one press/.test(x)) || '';
     const linked = (/https:\/\/\S+\?t=(\S+)$/.exec(line) || [])[1];

@@ -344,6 +344,14 @@
               word-break:break-word;font-family:inherit;font-size:13.5px;line-height:1.65;color:#111b21}
   .btn.is-off{opacity:.55;cursor:not-allowed}
 
+  /* BUILD 102 · Settings > Emails: under each email, what it can fill in,
+     and how it will read. The preview is an email, not a chat bubble. */
+  .mail-extras{margin:4px 0 14px;padding:12px 14px;border:1px dashed var(--line);border-radius:8px;background:#fbfaf7}
+  .mail-extras .row{margin:8px 0}
+  .mail-key-list{margin:4px 0 8px;padding-left:18px;font-size:13px;line-height:1.6}
+  .mail-key-list code{font-size:12.5px;background:#f1eee6;padding:1px 4px;border-radius:4px}
+  .mail-preview{background:#fff;border:1px solid var(--line);border-radius:8px;max-width:640px;font-size:13px}
+
   /* Subscribers. An address somebody has left is dimmed rather than
      hidden: the record is the point, and an owner should be able to see
      that it is there. */

@@ -150,13 +150,9 @@ async function join(event, email) {
   if (state !== 'confirm') return P.json(200, { state });
 
   const link = P.siteOrigin(event) + '/.netlify/functions/newsletter?confirm=' + encodeURIComponent(r.token);
-  const sent = await shopMail(r.email || email, 'Receive emails from {shop} again?', [
-    'Hello,',
-    'Somebody, hopefully you, asked on our website to receive emails from {shop} again. This address unsubscribed earlier, so we are checking with you first.',
-    'To start receiving them again, open this link and press the button:',
-    link,
-    'The link works for three days. If you did not ask, ignore this email and nothing changes.'
-  ]);
+  // BUILD 102 · its words are in Settings > Newsletter ("Asking somebody back").
+  const m = await require('./_emails').compose('rejoin', { link });
+  const sent = await shopMail(r.email || email, m.subject, m.lines);
   if (!sent) {
     /* Not sent: the hour's wait is lifted, so the next try sends one. */
     await P.svc('PATCH', 'subscribers?email=eq.' + encodeURIComponent(r.email || email),
