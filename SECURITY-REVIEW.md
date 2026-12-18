@@ -20,6 +20,12 @@ found while building the fresh check.*
 and row 18, found while working out why one of the build's drills was
 missed.*
 
+*Brought up to date in build 104 (each step of a delivery told to the
+customer, by email and on their phone): item 19. Nothing was found that
+needed a row in the table below; the build's drills found three places
+where its tests would not have noticed a fault, each now checked (the
+build's notes).*
+
 The brief's §3.3, item by item: what could go wrong, what was checked and
 how, what was found, and what keeps it checked from now on.
 
@@ -61,7 +67,7 @@ the fault comes back. 5 to 10 are checked by the privacy proof in
 
 ---
 
-## The items (thirteen from build 94; the fourteenth from build 99; the fifteenth from build 100; the sixteenth from build 101; the seventeenth from build 102; the eighteenth from build 103)
+## The items (thirteen from build 94; the fourteenth from build 99; the fifteenth from build 100; the sixteenth from build 101; the seventeenth from build 102; the eighteenth from build 103; the nineteenth from build 104)
 
 ### 1. Injection
 
@@ -702,6 +708,104 @@ caught.
 
 ---
 
+### 19. Each step of a delivery told to the customer (build 104)
+
+*Could go wrong:* the website now sends a customer an email and a
+message on their phones for each step of a delivery, and keeps what
+happened to each. A message could go twice (two runs at once, a run
+stopped halfway through sending, a step the older emails already told)
+or to the wrong person (another customer's phone, a phone shared by two
+people, a phone whose customer signed out there); a customer could read
+or change another's phones or choice, or what another was told; a
+phone's address could make the server send requests where the customer
+chose, as row 1 once did; a phone message could open a page that is not
+the shop's; the shop's words for a step, and its name on the order page
+(both now in Settings), could carry markup into a page; the data file
+could give away a phone's push address or keys; and with the record
+unreadable, the website could send anyway, and so send twice.
+
+*Checked, and how:*
+- **Never twice.** Each message (one step, one way: by email or on the
+  phones) is taken in the database before it is sent
+  (`order_message_claim`, the server's alone). The record holds one row
+  for each order, step and way, so of two runs at once only one takes it
+  (`order-messages.test.cjs` holds two runs at the door until both have
+  asked). A message sent, or being sent, is never taken again, and
+  neither is one whose sending was interrupted: nobody can know whether
+  it went. Only a failure is tried again: an email for two days, as the
+  website's emails always were; a phone message three times in all, and
+  only when the push service may take it later. The older emails (on its
+  way, the delivery details, the reminder, delivered, collected) are
+  steps of the same record, and a step of the history they already tell
+  is not told again.
+- **In doubt, not sent.** If the record, the shop's switches or a
+  customer's choice cannot be read, nothing is sent to customers that
+  run, and the next run asks again; the jobs that are not messages
+  (marking an order delivered when its day has passed, refunds,
+  requests) carry on. Before `supabase-tracking-messages.sql` is run, the
+  website sends exactly build 103's emails.
+- **To whom.** The email goes to the order's own address, as before. The
+  phone message goes to the phones the order's customer turned on in
+  their account (a guest has none). A phone belongs to the account that
+  last turned it on there, so a phone shared by two people is told about
+  whoever turned it on last; signing out on that browser forgets it
+  first, and signing out everywhere forgets all of that customer's
+  phones. Ten phones at most for one customer: the oldest goes.
+- **Who reads and changes it.** Row-level security is on for the three
+  new tables. The record of messages: staff with Orders ticked and the
+  owner read it, only the server writes it, and nobody is granted
+  removal, the server included. A customer's phones and choice: no rule
+  at all, so nobody reads them through the database interface, the owner
+  included; only the customer's own four functions (signed in, their own
+  rows) and the server's key reach them. Stopping a phone by an address
+  that is not one's own stops nothing. The privacy proof tries every
+  table and every function (now 142) as a visitor, two customers, chat
+  staff, an order clerk and the owner.
+- **A phone's address.** As private as the order's own link: only that
+  browser, its push service and the shop know it. It is kept only when
+  it is an https address of the right shape (checked by the function and
+  again by the table), and the server sends only to Google's, Mozilla's,
+  Apple's and Microsoft's push services (row 1's check), on port 443: a
+  phone with any other address is left out before any request is made.
+  It is never given back, not even to its customer: their account and
+  their data file show each phone's name and dates, and
+  `account-portal.js` asks the database for nothing more
+  (`account-portal.test.cjs` checks the very question asked).
+- **What a message opens.** The order's own page with its private link,
+  which the customer already has in every email, or their account's
+  order page when the order has none: always the shop's own address. The
+  message is encrypted for that phone alone (RFC 8291), so the push
+  service carries it without reading it.
+- **Text, never markup.** A step's name holding braces or brackets, or
+  longer than a line of sixty characters, is refused in Settings, and
+  the emails, the phone messages and the order page keep the original
+  name if one reaches them anyway. The admin's "Told to the customer"
+  list is written as text: `order-messages.browser.cjs` puts a picture
+  tag with a script in a step's note and finds it shown, never run.
+- **Nothing new reached.** No new secret, no new site, no new key and no
+  new server function. The phone messages use the chat's notification
+  keys (made in Live Chats by "Notify me here"), and `order-progress.js`
+  runs as it did, every fifteen minutes, with at most fifty messages to
+  steps of the history in one run. One new SQL file, which only adds
+  (three tables, five functions, a private setting).
+
+*Not tried:* Supabase itself (the same rules ran on the stand-in); the
+push services themselves (Google's, Apple's, Mozilla's, Microsoft's),
+which were stood in for; real phones, Android or iPhone (the build's
+notes list what only a phone can show); and Amazon SES with the new
+emails.
+
+*Kept checked by:* `tests/tracking-messages.sql` (51),
+`tests/tracking-messages-between.sql`, the privacy proof (the three
+tables and the four functions), `tools/db-check.sh`,
+`order-messages.test.cjs` (82), `order-messages.browser.cjs` (37),
+`order-progress.test.cjs`, `emails.test.cjs`,
+`emails-settings.browser.cjs`, `account-portal.test.cjs`,
+`data-pdf.test.cjs`, `health.test.cjs`, and the build's 25 drills, each
+caught.
+
+---
+
 ## What this review does not cover
 
 - **The live services.** Supabase, Netlify, Lenco, Flutterwave, Amazon SES
@@ -730,3 +834,8 @@ caught.
 - **Couriers' own systems** (build 103). The tracking history holds what
   the shop's staff and the till enter. Couriers sending their own steps
   are build 105, and will be reviewed then.
+- **The push services and real phones** (build 104). The phone messages
+  were sent to a stand-in for Google's, Apple's, Mozilla's and
+  Microsoft's push services and shown in Chromium; step Z9 is the check
+  on the live site, on a real phone (an Android phone and an iPhone each
+  have their own push service, so trying both is better still).

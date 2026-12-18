@@ -143,8 +143,22 @@
     problem: 'A problem with the delivery',
     delivered: 'Delivered by the courier'
   };
+  /* BUILD 104 · a step's name: the shop's own (Settings › Emails, "The
+     steps' names", read by app.js into VBP_STEP_NAMES, the same words its
+     emails and phone messages use), or these. The same checks as
+     assets/admin/emails.js (stepName): one line, sixty characters at
+     most, no { } [[ ]]; anything else keeps the original. */
+  function stepWord(kind) {
+    var own = window.VBP_STEP_NAMES && window.VBP_STEP_NAMES[kind];
+    if (typeof own === 'string' && Object.prototype.hasOwnProperty.call(STEP_WORDS, kind)) {
+      var v = own.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (v && v.length <= 60 && !/[{}]|\[\[|\]\]/.test(v)) return v;
+    }
+    return STEP_WORDS[kind] || '';
+  }
   /* The words of one step: the same as the database writes on the order's
-     updates (supabase-tracking.sql, tracking_line). */
+     updates (supabase-tracking.sql, tracking_line), with the shop's own
+     names for the steps once it has given some (build 104). */
   function stepText(e) {
     e = e || {};
     var n = Math.floor(Number(e.shipment)) || 1, note = e.note ? String(e.note) : '';
@@ -153,7 +167,7 @@
     if (e.kind === 'update') return pre + note;
     var base = e.kind === 'courier'
       ? ([e.courier, e.tracking].filter(Boolean).join(' \u00b7 ') || 'Tracking details')
-      : (STEP_WORDS[e.kind] || '');
+      : stepWord(e.kind);
     return pre + base + (note ? ': ' + note : '');
   }
   function near(a, b, minutes) {
@@ -510,5 +524,7 @@
                           // build 100
                           timeline: timeline, timelineSteps: timelineSteps, fromLink: fromLink, sayFor: sayFor,
                           // build 103
-                          stepText: stepText, historyLines: historyLines, historyList: historyList };
+                          stepText: stepText, historyLines: historyLines, historyList: historyList,
+                          // build 104
+                          stepWord: stepWord };
 })();

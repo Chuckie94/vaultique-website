@@ -8,6 +8,98 @@ and GitHub tags every build that passes its checks (`website-84`, …).
 Builds before 84 are described in their own notes and in the `notes` line of
 `assets/version.js` as each was released.
 
+## Build 104 · 1.74.0 · Each step told to the customer, by email and on their phone
+
+The owner: "Start build 104", and before it: "Why do you need to write the
+plan for me? Just plan and build, let me know if there's any concern". So
+the plan's next build (PLAN-CUSTOMER-APP-7, §8, build 104) was planned and
+built as it stood, and the concerns are in the build's notes.
+
+- **Each step is told** (`netlify/functions/_order-messages.js`, new; run
+  by `order-progress.js` every fifteen minutes): each step written in an
+  order's tracking history (at the courier's hub, out for delivery, could
+  not deliver it, a problem, delivered, a short update, a correction,
+  another parcel's courier or handing over) is emailed to the customer and,
+  when they asked for it, sent to their phones. The emails the website
+  always sent (on its way, the delivery details, the reminder, delivered or
+  collected) are now steps of the same record and go to the phone too; a
+  step those emails already tell (the first parcel's courier, handed to
+  the courier with the order, delivered as the order was marked) is not
+  told again.
+- **Never twice; each outcome kept** (`supabase-tracking-messages.sql`,
+  new; table `order_messages`, one row for each step and channel, unique):
+  the row is claimed before anything is sent (`order_message_claim`), so a
+  second run, or two at once, never sends it again; an interrupted send is
+  never repeated. An email that does not go is tried again each run for
+  two days, as the emails always were; a phone message up to three times,
+  and only when no phone's service took it or the phones could not be
+  read. Each row says sent, not sent yet, or not sent and why (switched
+  off, the customer's choice, corrected before it was told, the order had
+  moved on, the shop's email not set up, no phone reached).
+- **Only steps written after the file is run** are told; a step more than
+  two days old, copied from before the history began, or on a cancelled
+  order, never. A correction is told only where the step it corrects was.
+  When the record cannot be read, no customer email goes that run (the
+  marking of delivered orders, refunds, requests and instructions go on);
+  before the file, the website sends exactly what build 103 sent.
+- **The customer chooses** (Account > Notifications, "Order updates";
+  `assets/account.js`, `styles.css`): every step by email, or only the main
+  ones (not at the hub, out for delivery or short updates); "Tell me on
+  this phone", with the shop's notification key (the chat's, Live Chats >
+  Notify me here), each phone named as people know it ("Chrome on
+  Android"), listed, stopped one at a time or all at once; on an iPhone,
+  how to add the shop to the Home Screen first. Signing out of a browser
+  forgets it for that account's orders; signing out everywhere, every
+  phone. Four doors, for the signed-in customer only (`order_updates_mine`,
+  `_emails`, `_device_on`, `_device_off`); the phones (`order_push`, ten at
+  most each) and the choice (`order_update_prefs`) are read by nobody else
+  but the website's server. A customer without an account is emailed every
+  step.
+- **In the shop's words** (Settings > Emails; `assets/admin/emails.js`,
+  `settings/emails.js`, `_emails.js`): nine new emails for the steps, each
+  with its phone title and line (sixty and 180 characters, one line each,
+  checked like the emails' words), each can be switched off; the emails of
+  on its way, the details, the reminder, delivered (by the shop or by
+  itself) and collected gain their phone words too (they cannot be
+  switched off). The steps' names as customers
+  read them, used by the emails, the phone messages and the order's page
+  (`progress.js`, read by `app.js`), and one switch for every phone message
+  about orders. Empty boxes keep the original words.
+- **Admin > Orders** (`assets/admin/shell.js`, `admin.css`): under each
+  delivery order's history, "Told to the customer": each step, its email
+  and its phone message, sent (to how many phones) or why not, newest
+  first.
+- **The phone message** (`chat-push.js`, `sw.js` unchanged): sent the way
+  the chat's are, to the phones' own services only (Google, Mozilla,
+  Apple, Microsoft); a phone that has gone is dropped; pressing it opens
+  the order (its private link, or the account's order page).
+- **The personal data** (`account-portal.js`, `account.js`): their choice,
+  their phones (by name, when turned on and last reached; never the
+  address or keys that reach them) and what was sent about each order, in
+  the data file and its A4 document ("Order updates", and "Messages to
+  you" under each order).
+- `tests/feed-refresh.browser.cjs` waits for the next minute when it would
+  open its two tabs in the last ten seconds of one, as build 103's notes
+  promised.
+- Infrastructure Health lists the new file (`health.js`);
+  `supabase-status.sql` reports it (48 files); `netlify.toml` hides it.
+- Tests: `tests/tracking-messages.sql` (51; a new chain in
+  `tools/sql-tests.sh`, the file run twice, the moment the messages began
+  kept by the second run), `order-messages.test.cjs` (82: the claim, two
+  runs at once, the choices, the switches, in doubt not sent, a phone
+  message encrypted and read back as a phone would) and
+  `order-messages.browser.cjs` (37), new. Changed: `emails.test.cjs` (40
+  to 52), `emails-settings.browser.cjs` (44 to 58), `account-portal.test.cjs`
+  (44 to 54), `data-pdf.test.cjs` (51 to 58), `health.test.cjs` (64 to 66),
+  `tracking.test.cjs` (28 to 29), the privacy proof (the three tables and
+  the four functions: 142 functions, 390 lines),
+  `tools/db-check.sh`, `security-scan` (two pieces of an address
+  reviewed), `status-file`, `backup-cycle` and `status-report` (the
+  report's 48 files; 47 as db-check runs them). 25 drills, each caught (at
+  first 21 of 24: the three tests that missed one were made to see it, and
+  a 25th drill added). One SQL file to run
+  (`supabase-tracking-messages.sql`); nothing to set in Netlify.
+
 ## Build 103 · 1.73.0 · Each order's tracking history, and the staff side
 
 The owner: "Why do you need to write the plan for me? Just plan and build,

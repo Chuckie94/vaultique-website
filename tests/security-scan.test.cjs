@@ -198,6 +198,8 @@ const REVIEWED_IN_ADDRESS = {
   'q': "health.js: the fixed probes of the LATER list; order-progress.js: built from ids.map(enc) just above",
   'table': "chat-push: one of two fixed table names (chat_push, chat_reply_push)",
   'sub.id': 'chat-push: a subscription row\'s own id, read from the database',
+  "msgs ? ',customer_id' : ''": "order-progress.js: a fixed column, once supabase-tracking-messages.sql is there (build 104), or nothing",
+  'this.cols': '_order-messages.js: the fixed column lists of order-progress.js (COLS, SHIP_COLS, HOLD_COLS, customer_id), given by the code (build 104)',
 };
 const SVC_NAMES = 'svc|P\\.svc|P\\(\\)\\.svc|db';
 /* Which argument is the address: the second, but the third for admin-users'

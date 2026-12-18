@@ -109,6 +109,10 @@ run backup           $POS supabase-backup.sql supabase-backup.sql tests/backup.s
 # recorded before it; the roles' ticks it stands on, as the hardening
 # writes them (tests/tracking-fixture.sql).
 run tracking         $POS supabase-payment-history.sql tests/order-progress-fixture.sql supabase-order-progress.sql supabase-delivery.sql tests/tracking-fixture.sql supabase-tracking.sql supabase-tracking.sql tests/tracking.sql
+# Build 104: telling customers each step (supabase-tracking-messages.sql),
+# run twice over the tracking history, the moment the messages began kept
+# between the two runs (tests/tracking-messages-between.sql).
+run tracking-messages $POS supabase-payment-history.sql tests/order-progress-fixture.sql supabase-order-progress.sql supabase-delivery.sql tests/tracking-fixture.sql supabase-tracking.sql supabase-tracking-messages.sql tests/tracking-messages-between.sql supabase-tracking-messages.sql tests/tracking-messages.sql
 as "dropdb --if-exists $DB" >/dev/null 2>&1
 
 # Build 80 · an order's progress (supabase-order-progress.sql). Its own

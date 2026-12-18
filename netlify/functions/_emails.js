@@ -88,4 +88,36 @@ async function compose(id, values) {
 /* The same, synchronously, with the saved words given (tests, previews). */
 function render(id, values, saved) { return lib().render(id, values || {}, saved || {}); }
 
-module.exports = { compose, render, lib, forget, savedRows };
+/* BUILD 104 · The phone message that goes with the email `id`: { title,
+   text }, in the shop's words where it wrote some (Settings > Emails, "On
+   the phone"), the original words everywhere else; null for an email with
+   no phone message. Never more than one line, never longer than a lock
+   screen shows. */
+async function composePush(id, values) {
+  const E = lib();
+  const w = E.where(id);
+  if (!w) throw new Error('No email called ' + id + '.');
+  const rows = {};
+  rows[w.key] = await savedRows(w.key);
+  const r = E.renderPush(id, values || {}, E.savedPushFrom(id, rows));
+  if (r && r.problems.length) {
+    console.error('[emails] ' + id + ' (phone): the saved words do not check out, so the original words were used: ' +
+                  r.problems.map((p) => p.say).join(' ').slice(0, 300));
+  }
+  return r;
+}
+
+/* BUILD 104 · Out of the 'emails' settings: whether phone messages about
+   orders are on, whether each step's message is on, and each step's name
+   as customers read it. */
+function switchesFrom(row) {
+  const E = lib();
+  const by = { emails: row || {} };
+  return {
+    phones: E.phonesOn(by),
+    on: (id) => E.isOn(id, by),
+    stepName: (kind) => E.stepName(kind, row || {})
+  };
+}
+
+module.exports = { compose, render, lib, forget, savedRows, composePush, switchesFrom };

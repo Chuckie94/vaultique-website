@@ -15,6 +15,13 @@
    words" puts the grey words in the box to change; "Back to the original
    words" empties it again.
 
+   BUILD 104 · Each order email that goes to a customer has two more
+   boxes, the title and the line shown on the customer's phone; each
+   step's email (the group "each step of a delivery") can be switched
+   off; the steps' names, as customers read them on their order page,
+   are in that group too; and so is the switch for every phone message
+   about orders. An empty box means the original words, as above.
+
    What is written elsewhere, and stays there:
      The newsletter's own emails   Settings > Newsletter (the welcome, the
                                    newsletter itself, asking somebody back)
@@ -37,7 +44,12 @@
     if (w.key !== 'emails') return;
     DEFAULTS[w.subject] = '';
     DEFAULTS[w.body] = '';
+    /* build 104 */
+    if (w.pushTitle) { DEFAULTS[w.pushTitle] = ''; DEFAULTS[w.pushText] = ''; }
+    if (w.on) DEFAULTS[w.on] = true;
   });
+  (E.STEPS || []).forEach(function (st) { DEFAULTS[st.field] = ''; });
+  if (E.STEPS) DEFAULTS.orderPhones = true;
   A.store.registerDefaults('emails', DEFAULTS);
 
   function el(tag, cls, text) {
@@ -58,13 +70,30 @@
     var e = E.find(id);
     var w = E.where(id);
     var rows = Math.min(16, Math.max(5, String(e.body).split('\n').length + 2));
-    return [
+    var out = [];
+    /* build 104: a step's email can be switched off, with its phone message. */
+    if (w.on) {
+      out.push({ type: 'toggle', name: w.on, label: 'Send this one, by email and to the phone',
+                 hint: 'Off: customers still see the step on their order page, but are not emailed or sent it to their phone.' });
+    }
+    out.push(
       { type: 'text', name: w.subject, label: 'Subject', maxLength: E.SUBJECT_MAX,
         placeholder: e.subject },
       { type: 'textarea', name: w.body, label: 'The message', rows: rows, maxLength: E.BODY_MAX,
         placeholder: e.body,
-        hint: 'Leave empty to use the words shown in grey.' }
-    ];
+        hint: 'Leave empty to use the words shown in grey.' });
+    /* build 104: the same news on the customer's phone, for the phones they
+       asked to be told on (Account › Notifications). */
+    if (w.pushTitle) {
+      out.push(
+        { type: 'text', name: w.pushTitle, label: 'On the phone: the title', maxLength: E.PUSH_TITLE_MAX,
+          placeholder: e.push.title },
+        { type: 'text', name: w.pushText, label: 'On the phone: the line under it', maxLength: E.PUSH_TEXT_MAX,
+          placeholder: e.push.text,
+          hint: 'One line each, shown on the customer’s phone, even when it is locked: keep anything private out of it. ' +
+                'Leave empty for the words in grey.' });
+    }
+    return out;
   }
 
   /* What is wrong with the boxes of these emails, for a form's validate. */
@@ -74,6 +103,21 @@
       E.check(id, values[w.subject], values[w.body]).forEach(function (p) {
         problem(p.field === 'subject' ? w.subject : w.body, p.say);
       });
+      if (w.pushTitle && E.checkPush) {
+        E.checkPush(id, values[w.pushTitle], values[w.pushText]).forEach(function (p) {
+          problem(p.field === 'pushTitle' ? w.pushTitle : w.pushText, p.say);
+        });
+      }
+    });
+  }
+  /* build 104: the steps' names, each one line, without { } or [[ ]]. */
+  function validateSteps(values, problem) {
+    (E.STEPS || []).forEach(function (st) {
+      var v = String(values[st.field] == null ? '' : values[st.field]);
+      if (!v.trim()) return;
+      if (/[\r\n]/.test(v)) problem(st.field, 'A step’s name is one line.');
+      else if (v.trim().length > E.STEP_NAME_MAX) problem(st.field, 'A step’s name can be ' + E.STEP_NAME_MAX + ' characters at most.');
+      else if (/[{}]|\[\[|\]\]/.test(v)) problem(st.field, 'A step’s name is shown as it is: it cannot hold { }, [[ or ]].');
     });
   }
 
@@ -97,11 +141,18 @@
     var w = E.where(id);
     var sample = E.sample(id);
     sample.shop = shopName;
+    /* build 104: {step} as the shop names that step. */
+    if (sample.step && E.STEPS) {
+      E.STEPS.forEach(function (st) {
+        if (st.words === sample.step) sample.step = E.stepName(st.kind, values);
+      });
+    }
     var r = E.render(id, sample, { subject: values[w.subject], body: values[w.body] });
     var text = r.text;
     if (e.after) text += '\n\n' + e.after;
     if (!e.unsigned) text += '\n\n' + (String(signature).trim() ? signature : shopName);
-    return { subject: r.subject, text: text, problems: r.problems };
+    var phone = w.pushTitle ? E.renderPush(id, sample, { title: values[w.pushTitle], text: values[w.pushText] }) : null;
+    return { subject: r.subject, text: text, problems: r.problems, phone: phone };
   }
 
   /* The address tests go to: one box for the whole page, filled with the
@@ -157,7 +208,8 @@
   function extras(host, id, form, ctx) {
     var w = E.where(id);
     var e = E.find(id);
-    var box = host.querySelector('#f_' + w.body);
+    /* Under the last of its boxes (build 104: the phone's line, when it has one). */
+    var box = host.querySelector('#f_' + (w.pushText || w.body));
     var field = box && box.closest ? box.closest('.field') : null;
     if (!field || !field.parentNode) return null;
 
@@ -205,25 +257,36 @@
 
     field.parentNode.insertBefore(wrap, field.nextSibling);
 
+    /* build 104: and how it will show on the customer's phone. */
+    var pvPhone = null;
+    if (w.pushTitle) {
+      wrap.insertBefore(el('p', 'grp-note mail-how', 'On the customer’s phone:'), testRow);
+      pvPhone = el('pre', 'wa-preview mail-preview mail-phone');
+      wrap.insertBefore(pvPhone, testRow);
+    }
+    var names = [w.subject, w.body].concat(w.pushTitle ? [w.pushTitle, w.pushText] : []);
+    var originals = {};
+    originals[w.subject] = e.subject;
+    originals[w.body] = e.body;
+    if (w.pushTitle) { originals[w.pushTitle] = e.push.title; originals[w.pushText] = e.push.text; }
     function draw() {
       var v = form.values();
       var p = preview(id, v);
       pv.textContent = 'Subject: ' + p.subject + '\n\n' + p.text;
-      var custom = String(v[w.subject] || '').trim() || String(v[w.body] || '').trim();
+      if (pvPhone && p.phone) pvPhone.textContent = p.phone.title + '\n' + p.phone.text;
+      var custom = names.some(function (n) { return String(v[n] || '').trim(); });
       back.disabled = !custom;
-      start.disabled = !!String(v[w.body] || '').trim() && !!String(v[w.subject] || '').trim();
+      start.disabled = names.every(function (n) { return String(v[n] || '').trim(); });
     }
     start.addEventListener('click', function () {
       var v = form.values();
-      if (!String(v[w.subject] || '').trim()) form.set(w.subject, e.subject);
-      if (!String(v[w.body] || '').trim()) form.set(w.body, e.body);
+      names.forEach(function (n) { if (!String(v[n] || '').trim()) form.set(n, originals[n]); });
       draw();
       var b = host.querySelector('#f_' + w.body);
       if (b) b.focus();
     });
     back.addEventListener('click', function () {
-      form.set(w.subject, '');
-      form.set(w.body, '');
+      names.forEach(function (n) { form.set(n, ''); });
       draw();
     });
     test.addEventListener('click', function () {
@@ -274,7 +337,19 @@
     E.GROUPS.forEach(function (g) {
       var list = HERE.filter(function (e) { return e.group === g.id; });
       if (!list.length) return;
-      out.push({ title: g.title, note: g.note, fields: [] });
+      out.push({ title: g.title, note: g.note, fields: g.id === 'tracking' ? trackingFields() : [] });
+      /* build 104: the steps' names, before the steps' emails. */
+      if (g.id === 'tracking' && E.STEPS) {
+        out.push({
+          title: 'The steps’ names, as customers read them',
+          collapsible: true,
+          note: 'On the customer’s order page, in its history, and in the emails and phone messages above and below ' +
+                'wherever they say {step}. Leave a box empty for the name in grey. One line each, shown exactly as typed.',
+          fields: E.STEPS.map(function (st) {
+            return { type: 'text', name: st.field, label: st.words, maxLength: E.STEP_NAME_MAX, placeholder: st.words };
+          })
+        });
+      }
       list.forEach(function (e) {
         out.push({
           title: e.title,
@@ -285,6 +360,16 @@
       });
     });
     return out;
+  }
+
+  /* build 104: phone messages about orders, all at once. */
+  function trackingFields() {
+    return [
+      { type: 'toggle', name: 'orderPhones', label: 'Phone messages about orders',
+        hint: 'On: a customer can ask, in Account › Notifications, to be told each step of their deliveries on their ' +
+              'phone, as well as by email. Needs the shop’s phone notifications set up once (Live Chats › Notify me ' +
+              'here). Off: nobody is offered it, and no phone message about an order is sent; the emails go on.' }
+    ];
   }
 
   A.registerSetting({
@@ -299,6 +384,7 @@
         groups: groupsOfPage(),
         validate: function (v, problem) {
           validate(HERE.map(function (e) { return e.id; }), v, problem);
+          validateSteps(v, problem);
         },
         onChange: function () { draws.forEach(function (d) { d(); }); },
         afterLoad: function (values, form) {

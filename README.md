@@ -78,19 +78,20 @@ longer contains the check listed for it (`tools/build-site.cjs`, step 11).
 | `unsubscribe` | Coming off the newsletter, or stopping product alerts, without signing in (build 93): `/unsubscribe`, the one-press links in emails (signed for one address or one customer's alerts, `_unsubscribe.js`), and the mail clients' own Unsubscribe button (RFC 8058) |
 | `staff-signin` | The admin page's check-in after a sign-in (the device, and where), and wrong passwords counted for an account across devices (build 93, `_staff.js`) |
 | `staff-watch` | Every fifteen minutes (build 93): staff sign-ins from Supabase's own record that are not written down yet, a new device or country emailed to the owner, the record kept to 180 days |
-| `order-progress` | Every fifteen minutes (build 80): an order's emails (on its way, the reminder, delivered, refunded), and marking delivered when the days run out; from build 87, customers' requests: the shop told of each new one, the customer of each answer; from build 89, the courier and tracking number in the on-its-way email (or one of their own when given later), and the shop told when a customer changes their delivery instructions; from build 103, an order held by a tracking step (the courier could not deliver it, or a problem) is neither reminded nor marked delivered until a later step |
+| `order-progress` | Every fifteen minutes (build 80): an order's emails (on its way, the reminder, delivered, refunded), and marking delivered when the days run out; from build 87, customers' requests: the shop told of each new one, the customer of each answer; from build 89, the courier and tracking number in the on-its-way email (or one of their own when given later), and the shop told when a customer changes their delivery instructions; from build 103, an order held by a tracking step (the courier could not deliver it, or a problem) is neither reminded nor marked delivered until a later step; from build 104, each step of a delivery told to the customer, by email and on the phones they turned on, each once, as they chose, and what became of each kept (`_order-messages.js`) |
 | `account-delete` | Closing a customer's account, the login included; never a login on the admin list (build 80); from build 102 only with a fresh check: a sign-in of the same login, by password or passkey, within ten minutes |
-| `account-portal` | The customer portal's records that only the shop may read, for the signed-in customer alone: the newsletter yes or no, refunds on their way, "Download my personal data" (build 86; their requests in it from 87; each order's tracking steps from 103, never who in the team wrote them) |
+| `account-portal` | The customer portal's records that only the shop may read, for the signed-in customer alone: the newsletter yes or no, refunds on their way, "Download my personal data" (build 86; their requests in it from 87; each order's tracking steps from 103, never who in the team wrote them; from 104, what each order's customer was told, their choice of order emails, and their phones by name and dates only) |
 | `pay-refund` | The platform's online refunds (build 81): sends a refund the platform's door wrote down to Flutterwave, once, and records the answer; only with the door's key |
 | `account-signup` | Creating a customer account; the confirm link goes through the shop's own email |
 | `send-email` | The admin's "Send a test email" and "Send welcome", each answered within eight seconds (build 97); from build 102 a test of any one email, as saved, from Settings › Emails and Settings › Newsletter |
 | `newsletter` | Joining the newsletter, and the link that puts somebody who left back on it; from build 97 a new address is sent the welcome email at once |
-| `_emails.js` | The words of every email (build 102): the shop's own from Settings › Emails and Settings › Newsletter, or else the original words, from `assets/admin/emails.js` |
+| `_emails.js` | The words of every email (build 102): the shop's own from Settings › Emails and Settings › Newsletter, or else the original words, from `assets/admin/emails.js`; from build 104 each step's phone message too, and the steps' names |
+| `_order-messages.js` | Each step of a delivery told to the customer (build 104), started by `order-progress`: each message taken in the database before it is sent, so never twice; by email as the customer chose, on their phones for every step; the shop's switches; in doubt, not sent; what became of each written down |
 | `_welcome.js` | The welcome email (build 97): its words, sending it to one subscriber within a time limit, the record of each try, 30 an hour by themselves, and trying again from `product-alerts` |
 | `_agreement.js` | The checkout agreement on each order (build 97): when the box was ticked, on the website's clock, when the order arrived, the IP address and the shop's words; written once, by `place-order` and `pay-start` |
 | `admin-users` | The owner adding and removing staff logins |
 | `rewards`, `rewards-check` | Vaultique Rewards, through the platform's rewards door; `/api/rewards-check` says whether the door answers |
-| `chat-push` | A customer's chat message buzzes the staff's phones; from build 102 every notification in the shop's words, Settings › Live Chat |
+| `chat-push` | A customer's chat message buzzes the staff's phones; from build 102 every notification in the shop's words, Settings › Live Chat; from build 104 it also carries the order messages to customers' phones, with the same keys and the same four push services |
 | `visit-where`, `places` | Where a visit came from, and the town lists for "Where are you browsing from?" |
 | `site-prune` | Every night: throws away raw analytics nobody will read again |
 | `robots`, `sitemap`, `manifest`, `social-image` | `/robots.txt`, `/sitemap.xml`, the installed apps' details (the Shop Desk's at `/manifest.webmanifest`; from build 99 the customer app's at `/customer-manifest.webmanifest`), and the picture on a shared link |
@@ -462,6 +463,14 @@ node tests/tracking.browser.cjs          the tracking history in Chromium: Admin
                                          a step added once, corrections, refusals, links), the customer's
                                          order page and the private link, and everything before the SQL
                                          (build 103)
+node tests/order-messages.test.cjs       each step told to the customer, outside the browser: by email and
+                                         on the phones, each once (two runs at once too), the customer's
+                                         choice, the shop's switches and names, in doubt not sent, what each
+                                         became, and everything before the SQL (build 104)
+node tests/order-messages.browser.cjs    the customer's Order updates card in Chromium (every step or the
+                                         main ones, this phone on and off, each browser's own state, signing
+                                         out), the admin's "Told to the customer" list, and the shop's step
+                                         names on the order page (build 104)
 bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Supabase: the 28 files, the
                                          hardening twice, the files made after it (build 80) twice each and the
                                          hardening again, the older files refusing, then tests/hardening.sql,
@@ -487,7 +496,9 @@ bash tools/db-check.sh                   supabase-hardening.sql on a stand-in Su
                                          (build 97); and supabase-status.sql after each file in turn, on a
                                          database built file by file (tests/status-report.js) (build 98);
                                          and each order's tracking history with the hardening's own rules
-                                         (tests/after-the-hardening.sql, section 14) (build 103)
+                                         (tests/after-the-hardening.sql, section 14) (build 103); and
+                                         supabase-tracking-messages.sql's own check row, and its refusing a
+                                         website before supabase-tracking.sql (build 104)
 bash tools/sql-tests.sh                  every psql chain above, each on a fresh database (build 79), and the
                                          till's door, the payment history and an order's progress
                                          (tests/order-progress-db.sh) (build 80), the online refunds
@@ -497,8 +508,10 @@ bash tools/sql-tests.sh                  every psql chain above, each on a fresh
                                          (tests/delivery.sql, tests/delivery-kept.sql, build 89),
                                          shopping (tests/shopping.sql, build 90), the fraud check and
                                          the sealed record (tests/risk.sql, build 91), the backups'
-                                         records (tests/backup.sql, build 92) and each order's tracking
-                                         history (tests/tracking.sql, build 103)
+                                         records (tests/backup.sql, build 92), each order's tracking
+                                         history (tests/tracking.sql, build 103) and each step told to the
+                                         customer (tests/tracking-messages.sql, with the file run twice and
+                                         the moment the messages began kept by the second run, build 104)
 ```
 
 The browser ones need Playwright (`npm ci` in `tests/`), the SQL ones any

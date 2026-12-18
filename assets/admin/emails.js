@@ -60,6 +60,18 @@
    shop's own payment emails, and the newsletter, which is written whole
    in the mail app). `after` is a line the function
    always adds under the words, shown in the preview as it will read.
+
+   BUILD 104 · EACH STEP OF A DELIVERY. The group 'tracking' holds an
+   email for each step of an order's delivery history
+   (supabase-tracking.sql) that the order emails above do not already
+   tell, and each order email that goes to a customer has words for the
+   customer's phone too (`push`: a title and one line, kept as
+   <id>PushTitle and <id>PushText). Each step's email can be switched off
+   (<id>On), and so can every phone message about orders (orderPhones).
+   STEPS: the steps' names, as customers read them on their order page
+   (kept as stepName...), which {step} fills in. With nothing changed,
+   every order email is word for word as before (the emails above are
+   untouched), and the steps' names are build 103's.
    ===================================================================== */
 (function (root) {
   'use strict';
@@ -96,6 +108,14 @@
     order_page:  { say: 'the link to the order in their account (empty if the website has no address set)', sample:
                    'https://vaultiqueboutique.com/account/orders/VB-3F9K' },
     gateway:     { say: 'the payment gateway: Flutterwave or Lenco', sample: 'Lenco' },
+    /* build 104: a step of a delivery */
+    step:        { say: 'the step, in your words for the order page (below: “The steps’ names”)', sample: 'Out for delivery' },
+    parcel:      { say: 'which parcel, when the order goes in more than one (“This is about parcel 2 of your order.”; left out when it goes in one)',
+                   sample: '' },
+    note:        { say: 'the words written with this step (left out when there are none)',
+                   sample: 'With Mr Banda, who will call before he comes.' },
+    when:        { say: 'when it happened, in Lusaka’s time', sample: 'Friday 18 December, 10:30' },
+    corrected:   { say: 'the step that was put right: its name, or the words of an update', sample: 'Out for delivery' },
     health_link: { say: 'the link to Admin › Infrastructure Health', sample: 'https://vaultiqueboutique.com/admin.html#/health' }
   };
 
@@ -105,6 +125,13 @@
   var GROUPS = [
     { id: 'orders', title: 'To your customers: orders and payments',
       note: 'Sent by the website itself as an order moves along.' },
+    { id: 'tracking', title: 'To your customers: each step of a delivery',
+      note: 'Sent within fifteen minutes of each step you add in Admin › Orders, by email and on the phones a customer ' +
+            'asks for (Account › Notifications), never twice. Each customer chooses every step, or only the main ones ' +
+            '(on its way, the delivery details, could not deliver it, a problem, the reminder, delivered); a customer ' +
+            'without an account is emailed every step. “On its way”, the delivery details, the reminder and ' +
+            '“Delivered” or “Collected” are the emails above, which now go to the phone too; these are the steps ' +
+            'in between. Each can be switched off here.' },
     { id: 'requests', title: 'To your customers: answers to their requests',
       note: 'Sent when you accept, decline or finish a request a customer made from their order (cancel, return, exchange, a problem).' },
     { id: 'account', title: 'To your customers: their account',
@@ -131,6 +158,37 @@
   var REQUEST_KEYS = ['first_name', 'name', 'ref', 'shop_answer', 'order_page'];
   var REQUEST_PIECE_KEYS = REQUEST_KEYS.concat(['pieces']);
 
+  /* BUILD 104 · What every step's email can fill in. */
+  var STEP_KEYS = ['first_name', 'name', 'ref', 'step', 'parcel', 'note', 'when', 'your_order', 'order_link'];
+  /* The same, with {step}, {parcel} and {note} shown as that step's would
+     be in the preview. */
+  function stepKeys(step, more) {
+    more = more || {};
+    return STEP_KEYS.map(function (k) {
+      if (k === 'step') return { k: 'step', say: PH.step.say, sample: step };
+      if (k === 'parcel' && more.parcel) return { k: 'parcel', say: PH.parcel.say, sample: more.parcel };
+      if (k === 'note' && more.note) return { k: 'note', say: more.noteSay || PH.note.say, sample: more.note };
+      return k;
+    });
+  }
+  var PARCEL_2 = 'This is about parcel 2 of your order.';
+
+  /* BUILD 104 · The steps' names, as customers read them on their order
+     page and in {step}: the shop's own (Settings > Emails, kept as
+     stepName...), or these, which are build 103's (assets/progress.js and
+     supabase-tracking.sql's tracking_line say the same). */
+  var STEPS = [
+    { kind: 'dispatched',       field: 'stepNameDispatched',     words: 'Handed to the courier' },
+    { kind: 'at_hub',           field: 'stepNameAtHub',          words: 'At the courier\'s hub' },
+    { kind: 'out_for_delivery', field: 'stepNameOutForDelivery', words: 'Out for delivery' },
+    { kind: 'attempt_failed',   field: 'stepNameAttemptFailed',  words: 'The courier could not deliver it this time' },
+    { kind: 'problem',          field: 'stepNameProblem',        words: 'A problem with the delivery' },
+    { kind: 'delivered',        field: 'stepNameDelivered',      words: 'Delivered by the courier' }
+  ];
+  var STEP_NAME_MAX = 60;
+  /* {step} for the three kinds that have no name of their own. */
+  var OTHER_STEPS = { courier: 'Delivery details', update: 'News from the shop', correction: 'A correction' };
+
   /* ---------------------------------------------------------------
      Every email. id: where its words are kept (<id>Subject, <id>Body);
      to: who receives it; when: what sends it; need: placeholders it
@@ -151,6 +209,7 @@
       body: 'Hello {first_name},\n\nYour order {ref} is on its way to you.\n{shop_note}\n\n{courier}\n\n' +
             'Once it has arrived, please press Confirm delivery on your order. If it has not arrived by {deliver_by}, ' +
             'press Ask for more time; otherwise it will be marked delivered then.\n\n{your_order}',
+      push: { title: 'On its way', text: 'Your order {ref} is on its way.' },
       keys: ['first_name', 'name', 'ref', 'shop_note', 'courier', 'deliver_by', 'your_order', 'order_link'] },
 
     { id: 'orderTracking', group: 'orders', title: 'Delivery details',
@@ -158,6 +217,7 @@
       subject: 'Delivery details for your order {ref}',
       body: 'Hello {first_name},\n\nHere are the delivery details for your order {ref}, which is on its way to you.\n\n' +
             '{courier}\n\n{your_order}',
+      push: { title: 'Delivery details', text: 'The courier’s details for your order {ref} are on your order page.' },
       keys: ['first_name', 'name', 'ref', 'courier', 'your_order', 'order_link'] },
 
     { id: 'orderReminder', group: 'orders', title: 'Has it arrived? (the reminder)',
@@ -166,6 +226,7 @@
       body: 'Hello {first_name},\n\nYour order {ref} will be marked delivered on {deliver_by}.\n\n' +
             'If it has arrived, please press Confirm delivery. If it has not, press Ask for more time' +
             '[[ ({more_days} more days, {times_left} left)]]. If there is a problem, reply to this email.\n\n{your_order}',
+      push: { title: 'Has it arrived?', text: 'Your order {ref} will be marked delivered on {deliver_by}. Confirm it, or ask for more time.' },
       keys: ['first_name', 'name', 'ref', 'deliver_by', 'more_days', 'times_left', 'your_order', 'order_link'] },
 
     { id: 'orderDelivered', group: 'orders', title: 'Delivered',
@@ -173,6 +234,7 @@
       subject: 'Your order {ref} has been delivered',
       body: 'Hello {first_name},\n\nYour order {ref} has been delivered.\n\n' +
             'Thank you for shopping with {shop}. If anything is not right, reply to this email.',
+      push: { title: 'Delivered', text: 'Your order {ref} has been delivered. Thank you!' },
       keys: ['first_name', 'name', 'ref'] },
 
     { id: 'orderDeliveredAuto', group: 'orders', title: 'Delivered, marked by itself',
@@ -180,6 +242,7 @@
       subject: 'Your order {ref} has been delivered',
       body: 'Hello {first_name},\n\nYour order {ref} has been delivered. The days to say it had arrived have passed, ' +
             'so it is now marked delivered.\n\nThank you for shopping with {shop}. If anything is not right, reply to this email.',
+      push: { title: 'Delivered', text: 'Your order {ref} is now marked delivered.' },
       keys: ['first_name', 'name', 'ref'] },
 
     { id: 'orderCollected', group: 'orders', title: 'Collected',
@@ -187,6 +250,7 @@
       subject: 'Your order {ref} has been collected',
       body: 'Hello {first_name},\n\nYour order {ref} has been collected.\n\n' +
             'Thank you for shopping with {shop}. If anything is not right, reply to this email.',
+      push: { title: 'Collected', text: 'Your order {ref} has been collected. Thank you!' },
       keys: ['first_name', 'name', 'ref'] },
 
     { id: 'orderRefund', group: 'orders', title: 'Refund made',
@@ -195,6 +259,81 @@
       body: 'Hello {first_name},\n\nWe have refunded {amount} for your order {ref}[[ (reference {refund_ref})]].\n{refund_note}\n\n' +
             'It goes back the way you paid. Mobile money usually arrives within a day; a card can take up to a week.',
       keys: ['first_name', 'name', 'ref', 'amount', 'refund_ref', 'refund_note'] },
+
+    /* ===================== to customers: each step of a delivery (build 104) ===================== */
+    { id: 'stepHandedOver', group: 'tracking', title: 'Handed to the courier (another parcel, or later on)', canOff: true,
+      to: 'the customer', when: 'you add “Handed to the courier” for another parcel, or after “On its way” has gone',
+      subject: 'Your order {ref}: {step}',
+      body: 'Hello {first_name},\n\nYour order {ref} has been handed to the courier.\n{parcel}\n{note}\n\n{courier}\n\n{your_order}',
+      push: { title: '{step}', text: 'Your order {ref} is with the courier.' },
+      keys: stepKeys('Handed to the courier', { parcel: PARCEL_2 }).concat(['courier']) },
+
+    { id: 'stepParcelDetails', group: 'tracking', title: 'Delivery details for another parcel', canOff: true,
+      to: 'the customer', when: 'you add the courier or tracking number of a second (third …) parcel',
+      subject: 'Delivery details for your order {ref}',
+      body: 'Hello {first_name},\n\nHere are the delivery details for your order {ref}.\n{parcel}\n{note}\n\n{courier}\n\n{your_order}',
+      push: { title: 'Delivery details', text: 'The courier’s details for your order {ref} are on your order page.' },
+      keys: stepKeys(OTHER_STEPS.courier, { parcel: PARCEL_2 }).concat(['courier']) },
+
+    { id: 'stepAtHub', group: 'tracking', title: 'At the courier’s hub', canOff: true,
+      to: 'the customer (unless they chose only the main steps)', when: 'you add “At the courier’s hub”',
+      subject: 'Your order {ref}: {step}',
+      body: 'Hello {first_name},\n\nYour order {ref} has reached the courier’s hub.\n{parcel}\n{note}\n\n{your_order}',
+      push: { title: '{step}', text: 'Your order {ref} has reached the courier’s hub.' },
+      keys: stepKeys('At the courier\'s hub') },
+
+    { id: 'stepOutForDelivery', group: 'tracking', title: 'Out for delivery', canOff: true,
+      to: 'the customer (unless they chose only the main steps)', when: 'you add “Out for delivery”',
+      subject: 'Your order {ref}: {step}',
+      body: 'Hello {first_name},\n\nYour order {ref} is out for delivery, and should reach you soon.\n{parcel}\n{note}\n\n' +
+            'If you will not be there, reply to this email.\n\n{your_order}',
+      push: { title: '{step}', text: 'Your order {ref} is out for delivery.' },
+      keys: stepKeys('Out for delivery') },
+
+    { id: 'stepAttemptFailed', group: 'tracking', title: 'The courier could not deliver it', canOff: true,
+      to: 'the customer', when: 'you add “The courier could not deliver it this time”',
+      subject: 'Your order {ref}: {step}',
+      body: 'Hello {first_name},\n\nThe courier could not deliver your order {ref} this time.\n{parcel}\n{note}\n\n' +
+            'We will be in touch to arrange another try. If you would like to tell us when suits you, reply to this email.\n\n{your_order}',
+      push: { title: '{step}', text: 'The courier could not deliver your order {ref} this time. Open it to see what happens next.' },
+      keys: stepKeys('The courier could not deliver it this time', { note: 'Nobody was at the gate at 14:00.' }) },
+
+    { id: 'stepProblem', group: 'tracking', title: 'A problem with the delivery', canOff: true,
+      to: 'the customer', when: 'you add “A problem with the delivery”',
+      subject: 'Your order {ref}: {step}',
+      body: 'Hello {first_name},\n\nThere is a problem with the delivery of your order {ref}.\n{parcel}\n{note}\n\n' +
+            'We are on it, and will keep you posted. If you have a question, reply to this email.\n\n{your_order}',
+      push: { title: '{step}', text: 'There is a problem with the delivery of your order {ref}. Open it to see what the shop says.' },
+      keys: stepKeys('A problem with the delivery', { noteSay: 'what the problem is, as written with the step',
+                                                      note: 'The address could not be found. Please call us on 0977 000 000.' }),
+      need: { note: 'it says what the problem is' } },
+
+    { id: 'stepDelivered', group: 'tracking', title: 'Delivered by the courier (one parcel, or before the order is marked)',
+      canOff: true,
+      to: 'the customer', when: 'you add “Delivered” for one parcel of several, or before the order itself is marked delivered',
+      subject: 'Your order {ref}: {step}',
+      body: 'Hello {first_name},\n\nThe courier has delivered your order {ref}.\n{parcel}\n{note}\n\n' +
+            'If anything is not right, reply to this email.\n\n{your_order}',
+      push: { title: '{step}', text: 'The courier has delivered your order {ref}.' },
+      keys: stepKeys('Delivered by the courier', { parcel: 'This is about parcel 1 of your order.' }) },
+
+    { id: 'stepUpdate', group: 'tracking', title: 'A short update', canOff: true,
+      to: 'the customer (unless they chose only the main steps)', when: 'you, or the till, add a short update to the order',
+      subject: 'News about your order {ref}',
+      body: 'Hello {first_name},\n\nNews about your order {ref}:\n{note}\n{parcel}\n\n{your_order}',
+      push: { title: 'News about your order', text: 'Your order {ref}: open it to read the shop’s news.' },
+      keys: stepKeys(OTHER_STEPS.update, { noteSay: 'the update, as written', note: 'Your parcel reaches Kitwe on Monday morning.' }),
+      need: { note: 'it is the news' } },
+
+    { id: 'stepCorrection', group: 'tracking', title: 'A step put right', canOff: true,
+      to: 'the customer, the way they were told the step it puts right', when: 'you correct a step the customer was told',
+      subject: 'A correction about your order {ref}',
+      body: 'Hello {first_name},\n\nWe told you something about your order {ref} that was not right: “{corrected}”.\n{parcel}\n' +
+            '{note}\n\nWe are sorry for the confusion.\n\n{your_order}',
+      push: { title: 'A correction', text: 'Something we told you about your order {ref} was not right. Open it to see.' },
+      keys: stepKeys(OTHER_STEPS.correction, { noteSay: 'what was wrong, as written with the correction',
+                                       note: 'It is still at the hub: “Out for delivery” was a mistake.' }).concat(['corrected']),
+      need: { note: 'it says what was wrong' } },
 
     /* ===================== to customers: answers to their requests ===================== */
     { id: 'requestAcceptedCancelPaid', group: 'requests', title: 'Cancel accepted, paid online',
@@ -627,7 +766,11 @@
     return {
       key: e.store || 'emails',
       subject: (e.fields && e.fields.subject) || id + 'Subject',
-      body: (e.fields && e.fields.body) || id + 'Body'
+      body: (e.fields && e.fields.body) || id + 'Body',
+      /* build 104 */
+      pushTitle: e.push ? id + 'PushTitle' : null,
+      pushText: e.push ? id + 'PushText' : null,
+      on: e.canOff ? id + 'On' : null
     };
   }
 
@@ -826,6 +969,82 @@
     };
   }
 
+  /* ---------------------------------------------------------------
+     BUILD 104 · On the customer's phone: a title and one line, filled in
+     like the email, each on one line, never longer than a phone shows.
+     An empty box, or words that do not check out, mean the original
+     words; so does anything that comes out empty.
+     --------------------------------------------------------------- */
+  var PUSH_TITLE_MAX = 60;
+  var PUSH_TEXT_MAX = 180;
+  function oneLine(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
+  function cut(t, n) { return t.length > n ? t.slice(0, n - 1).replace(/\s+$/, '') + '\u2026' : t; }
+  function checkPush(id, title, text) {
+    var e = find(id);
+    var out = [];
+    if (!e || !e.push) return [{ field: 'pushText', say: 'This email has no phone message.' }];
+    var known = keysOf(id).map(function (x) { return x.k; });
+    function look(field, t, max) {
+      var s = String(t == null ? '' : t);
+      if (!s.trim()) return;
+      var bad = tokens(s).filter(function (k) { return known.indexOf(k) < 0; });
+      if (bad.length) {
+        out.push({ field: field, say: '{' + bad.join('}, {') + '} ' + (bad.length > 1 ? 'are not placeholders' : 'is not a placeholder') +
+                   ' this message can fill in. It can fill in: {' + known.join('}, {') + '}.' });
+      }
+      var p = partsProblem(s);
+      if (p) out.push({ field: field, say: p });
+      if (/[\r\n]/.test(s)) out.push({ field: field, say: 'A phone message is one line.' });
+      if (s.length > max) out.push({ field: field, say: 'This can be ' + max + ' characters at most.' });
+    }
+    look('pushTitle', title, PUSH_TITLE_MAX);
+    look('pushText', text, PUSH_TEXT_MAX);
+    return out;
+  }
+  function renderPush(id, values, saved) {
+    var e = find(id);
+    if (!e || !e.push) return null;
+    var s = saved || {};
+    var t = String(s.title == null ? '' : s.title), x = String(s.text == null ? '' : s.text);
+    var problems = checkPush(id, t, x);
+    var tBad = problems.some(function (p) { return p.field === 'pushTitle'; });
+    var xBad = problems.some(function (p) { return p.field === 'pushText'; });
+    var title = oneLine(fill(t.trim() && !tBad ? t : e.push.title, values));
+    var text = oneLine(fill(x.trim() && !xBad ? x : e.push.text, values));
+    if (!title) title = oneLine(fill(e.push.title, values));
+    if (!text) text = oneLine(fill(e.push.text, values));
+    return { title: cut(title, PUSH_TITLE_MAX), text: cut(text, PUSH_TEXT_MAX), problems: problems };
+  }
+  function savedPushFrom(id, settingsByKey) {
+    var w = where(id);
+    if (!w || !w.pushTitle) return {};
+    var row = (settingsByKey && settingsByKey[w.key]) || {};
+    return { title: row[w.pushTitle], text: row[w.pushText] };
+  }
+  /* Whether a step's email (and its phone message) is switched on. */
+  function isOn(id, settingsByKey) {
+    var w = where(id);
+    if (!w || !w.on) return true;
+    var row = (settingsByKey && settingsByKey[w.key]) || {};
+    return row[w.on] !== false;
+  }
+  /* Whether phone messages about orders are on at all. */
+  function phonesOn(settingsByKey) {
+    var row = (settingsByKey && settingsByKey.emails) || {};
+    return row.orderPhones !== false;
+  }
+  /* A step's name: the shop's (one line, sixty characters at most), or the
+     original. row: the 'emails' settings. The three kinds without a name
+     on the order page (the courier's details, a short update, a
+     correction) say what they are, in words that are not changed here. */
+  function stepName(kind, row) {
+    var st = null;
+    for (var i = 0; i < STEPS.length; i++) if (STEPS[i].kind === kind) st = STEPS[i];
+    if (!st) return Object.prototype.hasOwnProperty.call(OTHER_STEPS, kind) ? OTHER_STEPS[kind] : '';
+    var own = oneLine(row && row[st.field]);
+    return own && own.length <= STEP_NAME_MAX && !/[{}]|\[\[|\]\]/.test(own) ? own : st.words;
+  }
+
   /* The shop's words for one email, out of the settings that keep them. */
   function savedFrom(id, settingsByKey) {
     var w = where(id);
@@ -849,7 +1068,18 @@
     render: render,
     savedFrom: savedFrom,
     SUBJECT_MAX: SUBJECT_MAX,
-    BODY_MAX: BODY_MAX
+    BODY_MAX: BODY_MAX,
+    /* build 104 */
+    STEPS: STEPS,
+    STEP_NAME_MAX: STEP_NAME_MAX,
+    PUSH_TITLE_MAX: PUSH_TITLE_MAX,
+    PUSH_TEXT_MAX: PUSH_TEXT_MAX,
+    checkPush: checkPush,
+    renderPush: renderPush,
+    savedPushFrom: savedPushFrom,
+    isOn: isOn,
+    phonesOn: phonesOn,
+    stepName: stepName
   };
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   if (root) root.VBP_EMAILS = api;

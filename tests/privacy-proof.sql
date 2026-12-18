@@ -170,6 +170,29 @@ select o.id, 'update', 'A parcel of somebody else''s', 'platform'
  where o.ref !~ '^VB-PP' and o.id::text !~ '^(a1a1a1a1|b2b2b2b2)'
    and not exists (select 1 from public.order_tracking t where t.order_id::text !~ '^(a1a1a1a1|b2b2b2b2)')
  order by o.created_at limit 1;
+-- Build 104: a message about each one's order, one about somebody else's,
+-- each one's phone and each one's choice of emails
+-- (supabase-tracking-messages.sql).
+insert into public.order_messages (id, order_id, step, channel, state) values
+  ('a1a1a1a1-0000-4000-8000-000000000013', 'a1a1a1a1-0000-4000-8000-000000000002', 'onway:1766000000000', 'email', 'sent'),
+  ('b2b2b2b2-0000-4000-8000-000000000013', 'b2b2b2b2-0000-4000-8000-000000000002', 'onway:1766000000000', 'email', 'sent')
+on conflict do nothing;
+insert into public.order_messages (order_id, step, channel, state)
+select o.id, 'onway:1766000000000', 'push', 'skipped'
+  from public.orders o
+ where o.ref !~ '^VB-PP' and o.id::text !~ '^(a1a1a1a1|b2b2b2b2)'
+   and not exists (select 1 from public.order_messages m where m.order_id::text !~ '^(a1a1a1a1|b2b2b2b2)')
+ order by o.created_at limit 1;
+insert into public.order_push (id, customer_id, endpoint, p256dh, auth, label) values
+  ('a1a1a1a1-0000-4000-8000-000000000014', 'a1a1a1a1-0000-4000-8000-000000000001', 'https://fcm.googleapis.com/fcm/send/a1a1a1a1',
+   'p256dh-privacy', 'auth-privacy', 'Alice''s phone'),
+  ('b2b2b2b2-0000-4000-8000-000000000014', 'b2b2b2b2-0000-4000-8000-000000000001', 'https://fcm.googleapis.com/fcm/send/b2b2b2b2',
+   'p256dh-privacy', 'auth-privacy', 'Bob''s phone')
+on conflict do nothing;
+insert into public.order_update_prefs (customer_id, emails) values
+  ('a1a1a1a1-0000-4000-8000-000000000001', 'main'),
+  ('b2b2b2b2-0000-4000-8000-000000000001', 'every')
+on conflict do nothing;
 insert into public.risk_cases (id, moment, order_id, order_ref, score, level, mode) values
   ('a1a1a1a1-0000-4000-8000-000000000011', 'order_placed', 'a1a1a1a1-0000-4000-8000-000000000002', 'VB-PPA01', 10, 'low', 'watch'),
   ('b2b2b2b2-0000-4000-8000-000000000011', 'order_placed', 'b2b2b2b2-0000-4000-8000-000000000002', 'VB-PPB01', 10, 'low', 'watch')
@@ -562,7 +585,7 @@ end $$;
 -- in, such as his phone, coming back is not.)
 create or replace function pg_temp.pp_leak(p_res text, p_given uuid) returns boolean language sql as $$
   select coalesce(p_res ~ ('2 Bob Road|Ndola|Can I collect today|Wants to collect|b2b2b2b2-gift-|b2b2b2b2-chat-token|'
-                           'b2b2b2b2-progress-|b2b2b2b2-refund|b2b2b2b2-ptx|push\.example/b2b2b2b2|Late\.|Bob''s list')
+                           'b2b2b2b2-progress-|b2b2b2b2-refund|b2b2b2b2-ptx|push\.example/b2b2b2b2|fcm/send/b2b2b2b2|Bob''s phone|Late\.|Bob''s list')
                   or exists (select 1 from regexp_matches(p_res, 'b2b2b2b2-0000-4000-8000-[0-9a-f]{12}', 'g') m
                               where m[1]::uuid is distinct from p_given), false) $$;
 
@@ -713,7 +736,8 @@ select pg_temp.pp_check(count(*) = 0, 'the owner reads everything of Alice''s an
    and exists (select 1 from pg_temp.pp_rows r join pg_temp.pp_t t using (tbl) where t.name = c.name and r.cls in ('A', 'B'))
    and not (got ~ 'A' and got ~ 'B')
    and name not in (select x from unnest(array['rate_events', 'signup_sends', 'rewards_codes', 'review_owners', 'gift_lists',
-                                                 'chat_reply_push', 'site_places', 'product_alerts']) x);
+                                                 'chat_reply_push', 'site_places', 'product_alerts', 'order_push',
+                                                 'order_update_prefs']) x);
 select pg_temp.pp_check(count(*) = 0, 'nobody, the owner included, changes or removes a sealed record' ||
          coalesce(' — ' || string_agg(name || ' ' || who || ' ' || way || ' ' || got, ', '), ''))
   from pg_temp.pp_cell where way in ('change', 'remove') and got <> '-'
@@ -800,7 +824,8 @@ select pg_temp.pp_check(count(*) = 0, 'no function lets a visitor or Alice chang
 create temp table pp_expected (name text, who text, r text, a text, c text, d text);
 -- Reviewed for build 94, line by line (PRIVACY-PROOF.md says why each is
 -- as it is); build 95 added job_health, job_runs and monitor_alerts;
--- build 103 order_tracking. The letters: A Alice's rows, B Bob's, S the staff's, O others;
+-- build 103 order_tracking; build 104 order_messages, order_push and
+-- order_update_prefs. The letters: A Alice's rows, B Bob's, S the staff's, O others;
 -- a capital for every row of that kind, a small letter for some, - none.
 --   table                       person     read     add      change   remove
 insert into pg_temp.pp_expected values
@@ -944,6 +969,18 @@ insert into pg_temp.pp_expected values
   ('order_items',             'chat',    '-',     '-',     '-',     '-'),
   ('order_items',             'clerk',   'ABO',   '-',     'ABO',   'ABO'),
   ('order_items',             'owner',   'ABO',   '-',     'ABO',   'ABO'),
+  ('order_messages',          'visitor', '-',     '-',     '-',     '-'),
+  ('order_messages',          'A',       '-',     '-',     '-',     '-'),
+  ('order_messages',          'B',       '-',     '-',     '-',     '-'),
+  ('order_messages',          'chat',    '-',     '-',     '-',     '-'),
+  ('order_messages',          'clerk',   'ABO',   '-',     '-',     '-'),
+  ('order_messages',          'owner',   'ABO',   '-',     '-',     '-'),
+  ('order_push',              'visitor', '-',     '-',     '-',     '-'),
+  ('order_push',              'A',       '-',     '-',     '-',     '-'),
+  ('order_push',              'B',       '-',     '-',     '-',     '-'),
+  ('order_push',              'chat',    '-',     '-',     '-',     '-'),
+  ('order_push',              'clerk',   '-',     '-',     '-',     '-'),
+  ('order_push',              'owner',   '-',     '-',     '-',     '-'),
   ('order_requests',          'visitor', '-',     '-',     '-',     '-'),
   ('order_requests',          'A',       '-',     '-',     '-',     '-'),
   ('order_requests',          'B',       '-',     '-',     '-',     '-'),
@@ -956,6 +993,12 @@ insert into pg_temp.pp_expected values
   ('order_tracking',          'chat',    '-',     '-',     '-',     '-'),
   ('order_tracking',          'clerk',   'ABO',   '-',     '-',     '-'),
   ('order_tracking',          'owner',   'ABO',   '-',     '-',     '-'),
+  ('order_update_prefs',      'visitor', '-',     '-',     '-',     '-'),
+  ('order_update_prefs',      'A',       '-',     '-',     '-',     '-'),
+  ('order_update_prefs',      'B',       '-',     '-',     '-',     '-'),
+  ('order_update_prefs',      'chat',    '-',     '-',     '-',     '-'),
+  ('order_update_prefs',      'clerk',   '-',     '-',     '-',     '-'),
+  ('order_update_prefs',      'owner',   '-',     '-',     '-',     '-'),
   ('orders',                  'visitor', '-',     '-',     '-',     '-'),
   ('orders',                  'A',       'A',     '-',     '-',     '-'),
   ('orders',                  'B',       'B',     '-',     '-',     '-'),

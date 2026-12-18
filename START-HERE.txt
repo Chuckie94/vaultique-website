@@ -1,4 +1,4 @@
-VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 103
+VAULTIQUE BOUTIQUE POINT — COMPLETE WEBSITE BUILD 104
 =====================================================
 The whole site, cumulative: everything in build 83 (and so 82, 81 and
 80, with the other website line's builds 74 to 78 carried onto it),
@@ -25,24 +25,40 @@ longer shows the whole piece as sold out, and a payment made in Test
 mode no longer holds a piece), build 102 (every email and the chat's
 own messages in your words, in Settings; Download my personal data as
 an A4 PDF; and passkeys, built and switched off until you turn them
-on) and build 103 (each delivery order's tracking history, kept as it
-was written, with Add a tracking step in Admin > Orders). Upload this
-and you are up to date. Upload 103 only: it holds 102 back to 84.
+on), build 103 (each delivery order's tracking history, kept as it
+was written, with Add a tracking step in Admin > Orders) and build 104
+(each step of a delivery told to the customer, by email and, when they
+ask for it, on their phone; never twice; in your words, in Settings >
+Emails). Upload this and you are up to date. Upload 104 only: it holds
+103 back to 84.
 
-BUILD 103 HAS ONE SQL FILE TO RUN, supabase-tracking.sql (step K3), AND
+BUILD 104 HAS ONE SQL FILE TO RUN, supabase-tracking-messages.sql (step
+K4), AND NOTHING TO SET IN NETLIFY. If build 103 is live and its steps
+are done, step K3 included: do A, K4, L and Z9 below, and Z's part 1
+again if you had done step Z (every upload brings back netlify.toml's
+placeholder). About thirty minutes. Build 104 tells the customer each
+step your team adds to an order's tracking history: by email, as the
+on-its-way, delivery details, reminder and delivered emails always went
+(they are now steps of the same list, so none goes twice), and on their
+phone when they ask for it in Account > Notifications. What happened to
+each message is kept, and shown on the order in Admin > Orders. The
+words of each, and the steps' names, are in Settings > Emails. Until the
+file is run, everything works as in build 103 (WHAT CHANGED IN 104).
+
+BUILD 103 HAD ONE SQL FILE TO RUN, supabase-tracking.sql (step K3), AND
 NOTHING TO SET IN NETLIFY. If build 102 is live and its steps are done:
-do A, K3, L and Z8 below, and Z's part 1 again if you had done step Z
-(every upload brings back netlify.toml's placeholder). About twenty-five
-minutes. Build 103 keeps each delivery order's tracking history: every
+do A, K3, K4, L, Z8 and Z9 below, and Z's part 1 again if you had done
+step Z (every upload brings back netlify.toml's placeholder). About
+fifty-five minutes. Build 103 keeps each delivery order's tracking history: every
 step, kept as it was written, added by your team in Admin > Orders, and
 shown to the customer on their order page and its private link in place
 of the short updates. Until the file is run, everything works as in
 build 102 (WHAT CHANGED IN 103).
 
 BUILD 102 HAD NO SQL TO RUN AND NOTHING TO SET IN NETLIFY. If build 101
-is live and its steps are done: do A, K3, L, Z7 and Z8 below, and Z's
-part 1 again if you had done step Z (every upload brings back
-netlify.toml's placeholder). About forty-five minutes; Z7's parts 1 and
+is live and its steps are done: do A, K3, K4, L and Z7 to Z9 below, and
+Z's part 1 again if you had done step Z (every upload brings back
+netlify.toml's placeholder). About an hour and a quarter; Z7's parts 1 and
 2, which switch passkeys on, only when you are ready for them. Build 102 puts the words
 of every email, and of the chat's own messages, in Settings; makes
 Download my personal data an A4 PDF; asks a customer to confirm it is
@@ -50,14 +66,15 @@ them before their account is closed; and brings passkeys, switched off
 (WHAT CHANGED IN 102).
 
 BUILD 101 HAD NONE EITHER. If build 100 is live and its steps are done:
-do A, K3, L and Z6 to Z8 below, and Z's part 1 again if you had done
-step Z. About fifty-five minutes. Build 101 mended what you found testing Lenco's
+do A, K3, K4, L and Z6 to Z9 below, and Z's part 1 again if you had
+done step Z. About an hour and twenty-five minutes. Build 101 mended what you found testing Lenco's
 sandbox: a piece in several sizes and colours showed as sold out once
 one of them had been paid for (WHAT CHANGED IN 101).
 
 BUILD 100 HAD NONE EITHER. If build 99 is live and its steps are done:
-do A, K3, L and Z5 to Z8 below, and Z's part 1 again if you had done
-step Z. About an hour and ten minutes, most of it on your phone (Z5). The strip along the
+do A, K3, K4, L and Z5 to Z9 below, and Z's part 1 again if you had
+done step Z. About an hour and forty minutes, most of it on your phone
+(Z5 and Z9). The strip along the
 top of the shop now shows only what Admin > Settings > Homepage,
 Announcement bar, says: step Z5, part 1, is where you change its words
 or switch it off, now and whenever you like.
@@ -71,56 +88,64 @@ go up, so that one would stop this upload too. Build 100, like 99, 98,
 
 FIRST, SEE WHICH BUILD IS LIVE: open
 https://vaultiqueboutique.com/api/health.
+  It says "build":103 and you ran build 97's eleven SQL files and build
+  103's supabase-tracking.sql: steps B to K3 are done. Do A, K4, L and
+  Z9, and any of M to Z8 not done yet. If you did step Z, do its part 1
+  again after this upload (every upload brings back netlify.toml's
+  placeholder; the deploy log says so); its parts 2 to 4 stay done. If
+  you have not run supabase-tracking.sql yet (step K3), do A, K3, K4, L,
+  Z8 and Z9.
   It says "build":102 and you ran build 97's eleven SQL files (builds 98
-  to 102 added none): steps B to K2 are done. Do A, K3, L and Z8, and any
-  of M to Z7 not done yet. If you did step Z, do its part 1 again after
+  to 102 added none): steps B to K2 are done. Do A, K3, K4, L, Z8 and Z9,
+  and any of M to Z7 not done yet. If you did step Z, do its part 1 again after
   this upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":101 and you ran build 97's eleven SQL files (builds 98
-  to 101 added none): steps B to K2 are done. Do A, K3, L, Z7 and Z8, and any
-  of M to Z6 not done yet. If you did step Z, do its part 1 again after
+  to 101 added none): steps B to K2 are done. Do A, K3, K4, L and Z7 to
+  Z9, and any of M to Z6 not done yet. If you did step Z, do its part 1 again after
   this upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":100 and you ran build 97's eleven SQL files (builds 98
-  to 100 added none): steps B to K2 are done. Do A, K3, L and Z6 to Z8, and
-  any of M to Z5 not done yet. If you did step Z, do its part 1 again after
+  to 100 added none): steps B to K2 are done. Do A, K3, K4, L and Z6 to
+  Z9, and any of M to Z5 not done yet. If you did step Z, do its part 1 again after
   this upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":99 and you ran build 97's eleven SQL files (builds 98
-  and 99 added none): steps B to K2 are done. Do A, K3, L and Z5 to Z8, and
-  any of M to Z4 not done yet. If you did step Z, do its part 1 again after
+  and 99 added none): steps B to K2 are done. Do A, K3, K4, L and Z5 to
+  Z9, and any of M to Z4 not done yet. If you did step Z, do its part 1 again after
   this upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":98 and you ran build 97's eleven SQL files (build 98
-  added none): steps B to K2 are done. Do A, K3, L and Z4 to Z8, and any
-  of M to Z3 not done yet. If you did step Z, do its part 1 again after this
+  added none): steps B to K2 are done. Do A, K3, K4, L and Z4 to Z9, and
+  any of M to Z3 not done yet. If you did step Z, do its part 1 again after this
   upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done.
   It says "build":97 and you ran its eleven SQL files: steps B to K2
-  are done. Do A, K3, L and Z3 to Z8, and any of M to Z2 not done yet. If
+  are done. Do A, K3, K4, L and Z3 to Z9, and any of M to Z2 not done yet. If
   you did step Z with build 96 or 97, do its part 1 again after this upload
   (every upload brings back netlify.toml's placeholder; the deploy log
   says so); its parts 2 to 4 stay done.
   It says "build":96 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, K3, L, X and Z2 to Z8, and any of M to Y not
+  done. Do A, K2 to K4, L, X and Z2 to Z9, and any of M to Y not
   done yet. If you did step Z with build 96, do its part 1 again after this
   upload (every upload brings back netlify.toml's placeholder; the
   deploy log says so); its parts 2 to 4 stay done. If you did not, do
   all of step Z.
   It says "build":95 and you ran its ten SQL files: steps B to K are
-  done. Do A, K2, K3, L, X, Z and Z2 to Z8, and any of M to Y
+  done. Do A, K2 to K4, L, X, Z and Z2 to Z9, and any of M to Y
   not done yet.
   It says "build":94 and you ran its nine SQL files: steps B to J are
-  done. Do A, then K to Z8.
+  done. Do A, then K to Z9.
   It says "build":93 and you ran build 93's eight SQL files: steps B to I
-  are done. Do A, then J to Z8. If you already ran supabase-limits.sql
+  are done. Do A, then J to Z9. If you already ran supabase-limits.sql
   (step J) while build 93 was live, that is fine: nothing to undo, and
   step J is done too. (Build 94 most likely never went live: GitHub
   Desktop changed two of its files on the way up, its checks failed and
   Netlify stopped it; WHAT CHANGED IN 95, last part.)
-(Build 103 adds two steps and moves no letter: K3, its one SQL file,
-after K2, and Z8, trying each order's tracking history, after Z7.
-Build 102 added Z7, trying build 102 and,
+(Build 104 adds two steps and moves no letter: K4, its one SQL file,
+after K3, and Z9, trying each step told to the customer, after Z8.
+Build 103 added K3, its one SQL file, after K2, and Z8, trying each
+order's tracking history, after Z7. Build 102 added Z7, trying build 102 and,
 when you are ready, switching passkeys on, after Z6. Build 101 added Z6,
 trying build 101 on your phone, about ten minutes, after Z5. Build 100 added Z5, trying
 build 100 on your phone, about fifteen minutes, after Z4. Build 99 added Z4, the
@@ -133,8 +158,9 @@ Z. Build 98's copy of this list left Z3 out of the lines for builds 93
 to 96; it is in them now.)
 
 THE SQL: PASTE EACH FILE FROM THE CHAT (from build 92, SQL comes only
-that way). BUILD 103 HAS ONE, supabase-tracking.sql (step K3), in the
-message that came with it. BUILD 102 HAD NONE TO RUN: the words of the emails and of
+that way). BUILD 104 HAS ONE, supabase-tracking-messages.sql (step K4),
+in the message that came with it. BUILD 103 HAD ONE, supabase-tracking.sql
+(step K3), in the message that came with build 103. BUILD 102 HAD NONE TO RUN: the words of the emails and of
 the chat's messages are kept in the shop's settings table, as every
 other setting is, and passkeys are Supabase's own, switched on in its
 dashboard (step Z7, part 1). BUILD 101 HAD NONE EITHER: whether a payment
@@ -159,28 +185,31 @@ words in build 94, and its current copy came with build 94 (number 2).
 Step I, supabase-accounts.sql, came with build 93; step J,
 supabase-limits.sql, with build 94 (number 1); step K,
 supabase-monitor.sql, with build 95; step K2, supabase-agreement.sql,
-with build 97; step K3, supabase-tracking.sql, with build 103. Ask in
-the chat and all twelve come again in one go.
+with build 97; step K3, supabase-tracking.sql, with build 103; step K4,
+supabase-tracking-messages.sql, with build 104. Ask in the chat and all
+thirteen come again in one go.
 The files of the same names in this folder are exactly the latest
 copies in the chat; they are here for the website's own checks, and
 you never need to open them.
 
-NEW IN 84 TO 103 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
+NEW IN 84 TO 104 — SAFE RELEASES, CHECKOUT ON THE WEBSITE OR WHATSAPP,
 THE CUSTOMER PORTAL, CUSTOMERS' REQUESTS, LENCO, DELIVERY, SHOPPING,
 THE FRAUD CHECK, BACKUPS, STAFF ACCOUNTS AND LEAVING THE LIST, LIMITS,
 THE SECURITY POLICY'S WEEK AND THE PROOF OF PRIVACY, MONITORING AND
 ALERTS, SCALE, THE WELCOME EMAIL AND THE CHECKOUT AGREEMENT, THE
 REVIEW'S FIXES WITH THE PORTAL'S GREETING, THE CUSTOMER APP AND ITS
 TABS, ONE SIZE SOLD IS NOT THE PIECE SOLD, EVERY MESSAGE IN YOUR
-WORDS, YOUR DATA ON A4 AND PASSKEYS, AND EACH ORDER'S TRACKING HISTORY.
-  TWELVE SQL FILES, each new, each run once, in this order:
+WORDS, YOUR DATA ON A4 AND PASSKEYS, EACH ORDER'S TRACKING HISTORY, AND
+EACH STEP TOLD TO THE CUSTOMER.
+  THIRTEEN SQL FILES, each new, each run once, in this order:
   supabase-test-orders.sql (build 85), supabase-customer-requests.sql
   (build 87), supabase-lenco.sql (build 88), supabase-delivery.sql
   (build 89), supabase-shopping.sql (build 90), supabase-risk.sql
   (build 91), supabase-backup.sql (build 92), supabase-accounts.sql
   (build 93), supabase-limits.sql (build 94), supabase-monitor.sql
-  (build 95), supabase-agreement.sql (build 97) and supabase-tracking.sql
-  (build 103). About an hour, then
+  (build 95), supabase-agreement.sql (build 97), supabase-tracking.sql
+  (build 103) and supabase-tracking-messages.sql (build 104). About an
+  hour, then
   Lenco's own setup when its keys are in hand (step O), the backups'
   setup (step T), a week later the security policy (step V), the alerts
   and the outside monitor (step W, about twenty minutes), photos at the
@@ -190,8 +219,9 @@ WORDS, YOUR DATA ON A4 AND PASSKEYS, AND EACH ORDER'S TRACKING HISTORY.
   minutes), the customer app (step Z4, about fifteen minutes), trying
   build 100 (step Z5, about fifteen minutes), trying build 101 (step
   Z6, about ten minutes), trying build 102, with passkeys when you
-  are ready (step Z7, about twenty minutes), and each order's tracking
-  history (step Z8, about fifteen minutes). Do these in order.
+  are ready (step Z7, about twenty minutes), each order's tracking
+  history (step Z8, about fifteen minutes), and each step told to the
+  customer (step Z9, about twenty minutes). Do these in order.
   Each one says how you know it is done.
 
   A. UPLOAD THIS FOLDER (HOW-TO-UPLOAD.txt). Nothing to delete. With
@@ -203,7 +233,7 @@ WORDS, YOUR DATA ON A4 AND PASSKEYS, AND EACH ORDER'S TRACKING HISTORY.
      (HOW-TO-UPLOAD.txt, A): GitHub took nothing.
      Done when: Netlify > Deploys shows it as Published.
      Its log (open the deploy) has, near the top:
-       Checks: node: 69 of 71 files passed, 2 skipped, ... before publishing.
+       Checks: node: 70 of 72 files passed, 2 skipped, ... before publishing.
      (of the two skipped, one needs a database and runs on GitHub's
      database job; the other compares assets/vendor with npm's own
      files, which Netlify does not install, and runs on GitHub)
@@ -349,8 +379,27 @@ WORDS, YOUR DATA ON A4 AND PASSKEYS, AND EACH ORDER'S TRACKING HISTORY.
      Admin > Orders shows the courier box as before, and customers see
      the short updates.
 
+  K4. RUN supabase-tracking-messages.sql the same way, in the WEBSITE's
+     Supabase, after K3. Paste it from the chat (the message with build
+     104). It adds three tables: a record of every email and phone
+     message about an order's steps (so that none goes twice, and you
+     can see what happened to each), the phones customers ask to be told
+     on, and each customer's choice of emails. It changes no order,
+     payment, refund, setting or key, and is safe to run again. Messages
+     start with the steps added after it is run: nothing already in an
+     order's history is sent again.
+     Done when: its result line says
+       OK · each step of a delivery can be told, once | OK · customers
+       choose their emails and phones | OK · phone messages are set up
+     The third says NOT YET until the shop's phone notifications are set
+     up (in the admin, Live Chats, Notify me here, once): until then the
+     emails go, and no customer is offered phone messages.
+     Until the file is run, the website carries on exactly as in build
+     103: the on-its-way, delivery details, reminder and delivered
+     emails go as before, and no other step is told.
+
   L. OPEN https://vaultiqueboutique.com/api/health on your phone.
-     Done when: it says "status":"working" and "build":103. Fifteen
+     Done when: it says "status":"working" and "build":104. Fifteen
      minutes after step K it also says "monitor":"on time" ("not set up"
      until then).
 
@@ -1009,6 +1058,74 @@ WORDS, YOUR DATA ON A4 AND PASSKEYS, AND EACH ORDER'S TRACKING HISTORY.
         customer's email goes as it always has.
      Done when: the order's history lists each step you added, the
      customer's page shows them too, and the order is Delivered.
+
+  Z9. TRY EACH STEP TOLD TO THE CUSTOMER (about twenty minutes: the
+     laptop for parts 1, 3, 5 and 6, your phone for parts 2 and 4).
+     After step K4. Phone messages need the shop's phone notifications,
+     set up once: if you have never pressed Notify me here in the
+     admin's Live Chats, do it first, on the laptop (a minute; K4's
+     result line then says OK · phone messages are set up when run
+     again).
+     1. SETTINGS > EMAILS, on the laptop: open the group "To your
+        customers: each step of a delivery". At its top, "Phone messages
+        about orders", on. Under it, "The steps' names, as customers
+        read them": leave them empty for the names in grey, or give a
+        step your own (one line). Each step's email has "Send this one,
+        by email and to the phone", and two boxes for the phone, the
+        title and the line under it, with how it will show on the
+        customer's phone. Change nothing for now.
+     2. YOUR OWN ACCOUNT, on your phone: sign in to the shop with a
+        customer account of your own (on an iPhone, add the shop to the
+        Home Screen first and open it from there). Account >
+        Notifications, "Order updates": choose "Every step", then press
+        "Tell me on this phone" and Allow. It says "Done. This phone
+        will be told." and lists it under "The phone we tell".
+     3. AN ORDER, on the laptop: an order for delivery placed from that
+        account, rung up at the till and not sent yet (place a small one
+        if need be). In Admin > Orders, add "Handed to the courier", with
+        a courier and a tracking number (step Z8, part 2).
+     4. ON YOUR PHONE, within fifteen minutes: a notification, "On its
+        way", and the on-its-way email, as always, once each. Press the
+        notification: the order opens.
+     5. ANOTHER STEP: add "At the courier's hub" in Admin > Orders.
+        Within fifteen minutes the phone is told, with the step's name
+        as its title, and its email comes.
+     6. WHAT WAS SENT: open the order in Admin > Orders. Under its
+        history, "Told to the customer" lists each step with "Email:
+        sent" and "Phone: sent", or what stopped it.
+     Done when: your phone was told of both steps, each email came once,
+     and the order lists both as sent. To stop the phone being told:
+     Account > Notifications, "Stop on this phone".
+
+  WHAT CHANGED IN 104
+    * EACH STEP TOLD TO THE CUSTOMER: within fifteen minutes of each
+      step your team adds in Admin > Orders (at the courier's hub, out
+      for delivery, could not deliver it, a problem, delivered, a short
+      update, a correction, another parcel's courier), the customer is
+      emailed and, when they asked for it, told on their phone. On its
+      way, the delivery details, the reminder, delivered and collected
+      are the emails they always were, now steps of the same list, and
+      go to the phone too.
+    * NEVER TWICE: each message is written down before it is sent, so a
+      second check, or two at once, never sends it again. An email that
+      does not go is tried again every fifteen minutes for two days, a
+      phone message up to three times. A step that is corrected before
+      it is told, or that the order has moved past, is not told.
+    * WHAT HAPPENED TO EACH is kept, and shown on the order in Admin >
+      Orders, under "Told to the customer": sent, not sent yet, or not
+      sent and why.
+    * THE CUSTOMER CHOOSES, in Account > Notifications, "Order updates":
+      every step by email, or only the main ones (on its way, the
+      delivery details, could not deliver it, a problem, the reminder,
+      delivered), and which of their phones are told. A customer who
+      ordered without an account is emailed every step.
+    * YOUR WORDS, in Settings > Emails: each step's email, its title and
+      line on the phone, and the steps' names as customers read them
+      (on their order page too). Each step's email can be switched off,
+      and all phone messages about orders at once.
+    * THEIR DATA: Download my personal data adds their choice, their
+      phones (by name and dates, never anything that reaches them) and
+      what was sent about each order.
 
   WHAT CHANGED IN 103
     * EACH ORDER'S TRACKING HISTORY: every step of a delivery order,

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =====================================================================
-# Vaultique Boutique Point — the database, checked (builds 76 to 103)
+# Vaultique Boutique Point — the database, checked (builds 76 to 104)
 # ---------------------------------------------------------------------
 # For whoever looks after the website, not for the shop. Builds a scratch
 # database the way a real project got here and checks it:
@@ -43,6 +43,12 @@
 #      private link's history left open by the hardening, and the file
 #      refusing the platform's database, another database and a website
 #      before the hardening
+#  15. build 104: telling customers each step (supabase-tracking-messages.sql),
+#      the same way: its check row, the customer's four doors left to
+#      somebody signed in by the hardening (and the server's own door to
+#      the server), and the file refusing the platform's database, another
+#      database, a website before the hardening and one before
+#      supabase-tracking.sql
 #
 # Needs PostgreSQL 16 (psql, createdb, dropdb) and the pg_net stand-in
 # installed once (tests/supabase-standin/README.txt). Never point it at the
@@ -97,18 +103,18 @@ echo "$out" | grep -q "A test payment is never rung up.*NOT RUN YET" \
 echo "$out" | grep -q "Customer requests.*NOT RUN YET (optional)" \
   || { echo "   the report does not say customers' requests are not run yet"; fail=1; }
 
-echo "3. The files made after the hardening (builds 80, 81, 83, 85, 87, 88, 89, 90, 91, 92, 93, 94, 95, 97 and 103), twice each, then the hardening once more"
+echo "3. The files made after the hardening (builds 80, 81, 83, 85, 87, 88, 89, 90, 91, 92, 93, 94, 95, 97, 103 and 104), twice each, then the hardening once more"
 AFTER="supabase-pos-orders.sql supabase-payment-history.sql supabase-order-progress.sql supabase-online-refund.sql
 supabase-chat-reply-push.sql supabase-test-orders.sql supabase-customer-requests.sql supabase-lenco.sql supabase-delivery.sql
 supabase-shopping.sql supabase-risk.sql supabase-backup.sql supabase-accounts.sql supabase-limits.sql supabase-monitor.sql
-supabase-agreement.sql supabase-tracking.sql"
+supabase-agreement.sql supabase-tracking.sql supabase-tracking-messages.sql"
 for f in $AFTER; do
   for n in 1 2; do
     out=$(run "$here/$f") || { echo "   FAILED  $f (run $n)"; echo "$out" | grep -E 'ERROR|LINE' | head -3 | sed 's/^/           /'; fail=1; }
   done
 done
 out=$(run "$here/supabase-hardening.sql") || { echo "   FAILED: the hardening after them"; echo "$out" | grep -E 'ERROR|LINE|CONTEXT' | head -4 | sed 's/^/           /'; fail=1; }
-[ $fail -eq 0 ] && echo "   all 17 ran, twice, and the hardening ran after them"
+[ $fail -eq 0 ] && echo "   all 18 ran, twice, and the hardening ran after them"
 # The hardening, run after supabase-delivery.sql, leaves the platform's new
 # door open to its key (build 89: it is on the hardening's own list).
 echo "select case when has_function_privilege('anon', 'public.vbp_pos_order_shipping(text, text, text, text, text, text)', 'execute')
@@ -133,6 +139,22 @@ echo "select case when has_function_privilege('anon', 'public.order_tracking_lin
   | as "psql -X -q -t -d $DB -f -" | grep -q open \
   && echo "   the hardening, run after it, leaves an order's tracking history open to its private link, and only that" \
   || { echo "   the hardening, run after supabase-tracking.sql, changed who may reach the private link's tracking history"; fail=1; }
+# And a customer's four doors for their order messages, from
+# supabase-tracking-messages.sql (build 104): somebody signed in keeps them
+# (the hardening closes only what a visitor may call), and the server's
+# own door stays the server's. Asked straight after the hardening.
+echo "select case when (select bool_and(has_function_privilege('authenticated', p, 'execute')
+                                     and not has_function_privilege('anon', p, 'execute'))
+                     from unnest(array['public.order_updates_mine(text)', 'public.order_updates_emails(text)',
+                                       'public.order_updates_device_on(text, text, text, text)',
+                                       'public.order_updates_device_off(text, boolean)']) p)
+              and not has_function_privilege('authenticated', 'public.order_message_claim(uuid, text, text, integer)', 'execute')
+              and not has_function_privilege('anon', 'public.order_message_claim(uuid, text, text, integer)', 'execute')
+              and has_function_privilege('service_role', 'public.order_message_claim(uuid, text, text, integer)', 'execute')
+              then 'open' else 'CLOSED' end;" \
+  | as "psql -X -q -t -d $DB -f -" | grep -q open \
+  && echo "   the hardening, run after it, leaves a customer's four doors for order messages to the customer, and the server's to the server" \
+  || { echo "   the hardening, run after supabase-tracking-messages.sql, changed who may reach the order messages' doors"; fail=1; }
 # supabase-test-orders.sql's own check row (build 85) says OK.
 out85=$(run "$here/supabase-test-orders.sql") || fail=1
 echo "$out85" | grep -q "OK · a test payment is never rung up" \
@@ -308,6 +330,14 @@ echo "select case when has_function_privilege('anon', 'public.order_tracking_lin
   && echo "   run again, it leaves the private link's history open to visitors, and nothing else of it" \
   || { echo "   supabase-tracking.sql, run again, changed who may reach the tracking history"; fail=1; }
 
+# supabase-tracking-messages.sql's own check row (build 104) says OK, after
+# the hardening and everything since have run again over it.
+out104=$(run "$here/supabase-tracking-messages.sql") || fail=1
+echo "$out104" | grep -q "OK · each step of a delivery can be told, once" \
+  && echo "$out104" | grep -q "OK · customers choose their emails and phones" \
+  && echo "   supabase-tracking-messages.sql says: OK · each step of a delivery can be told, once, OK · customers choose their emails and phones" \
+  || { echo "   supabase-tracking-messages.sql does not say OK"; echo "$out104" | tail -4 | sed 's/^/           /'; fail=1; }
+
 echo "4. Each older file again: each must refuse"
 refused=0
 for f in $FILES; do
@@ -400,10 +430,12 @@ echo "   ${summary:-no summary: the agreement check did not finish}"
 echo "$summary" | grep -q 'checks passed' || fail=1
 echo "$out" | grep -q 'ERROR' && fail=1
 
-# supabase-monitor.sql (build 95), supabase-agreement.sql (build 97) and
-# supabase-tracking.sql (build 103) each refuse the platform's database, a
-# database that is not the website's, and a website the hardening has not
-# reached yet; each time in its own words, making nothing.
+# supabase-monitor.sql (build 95), supabase-agreement.sql (build 97),
+# supabase-tracking.sql (build 103) and supabase-tracking-messages.sql
+# (build 104) each refuse the platform's database, a database that is not
+# the website's, and a website the hardening has not reached yet; each time
+# in its own words, making nothing. And build 104's, a website before
+# supabase-tracking.sql.
 G="${DB}_guard"
 guard() {
   local file="$1" made="$2" name="$3" prep="$4" words="$5" o
@@ -430,6 +462,12 @@ MADE103="select count(*) from pg_class where relname in ('order_tracking');"
 guard supabase-tracking.sql "$MADE103" "the platform's database" "create table public.app_state (id int primary key); create table public.orders (id int); create table public.order_items (id int); create table public.site_settings (key text);" "the platform's database"
 guard supabase-tracking.sql "$MADE103" "a database that is not the website's" "" "not the website's database"
 guard supabase-tracking.sql "$MADE103" "a website before supabase-hardening.sql" "create table public.orders (id int); create table public.order_items (id int); create table public.site_settings (key text);" "Run supabase-hardening.sql first"
+MADE104="select count(*) from pg_class where relname in ('order_messages','order_push','order_update_prefs');"
+WEB104="create table public.orders (id uuid primary key); create table public.order_items (id int); create table public.site_settings (key text primary key, data jsonb); create table public.site_settings_private (key text primary key, data jsonb, updated_at timestamptz);"
+guard supabase-tracking-messages.sql "$MADE104" "the platform's database" "create table public.app_state (id int primary key); $WEB104" "the platform's database"
+guard supabase-tracking-messages.sql "$MADE104" "a database that is not the website's" "" "not the website's database"
+guard supabase-tracking-messages.sql "$MADE104" "a website before supabase-hardening.sql" "$WEB104" "Run supabase-hardening.sql first"
+guard supabase-tracking-messages.sql "$MADE104" "a website before supabase-tracking.sql" "$WEB104 create function public.may(text) returns boolean language sql as 'select false';" "Run supabase-tracking.sql first"
 as "dropdb --if-exists $G" >/dev/null 2>&1
 
 # BUILD 98 · What the database has: supabase-status.sql, the read-only report

@@ -4390,6 +4390,21 @@
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) { CONTACT = (rows && rows[0] && rows[0].data) || null; })
       .catch(function () {}).then(done);
+    /* BUILD 104 · the shop's own names for the steps of a delivery
+       (Settings › Emails, "The steps' names"), the words an order's page
+       shows them by (assets/progress.js). Only those six are asked for,
+       not the emails' words. Not counted among the seventeen either: an
+       order's page shows the original names until these land. */
+    var stepNames = [['dispatched', 'Dispatched'], ['at_hub', 'AtHub'], ['out_for_delivery', 'OutForDelivery'],
+      ['attempt_failed', 'AttemptFailed'], ['problem', 'Problem'], ['delivered', 'Delivered']]
+      .map(function (p) { return p[0] + ':data->>stepName' + p[1]; }).join(',');
+    fetch(base + '/rest/v1/site_settings?key=eq.emails&select=' + stepNames, { headers: h })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        var d = rows && rows[0];
+        if (d && typeof d === 'object') window.VBP_STEP_NAMES = d;
+      })
+      .catch(function () {});
     /* Branding is not asked for here. It has been in flight since init
        and was applied the moment it landed — see startBranding. It is
        waited on so the count still comes to seventeen and the rest of

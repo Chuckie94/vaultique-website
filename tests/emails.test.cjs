@@ -78,7 +78,7 @@ console.error = (...a) => { logs.push(a.join(' ')); };
   /* ================================================================ 1 */
   console.log('\n1. The list');
   const ids = E.LIST.map((e) => e.id);
-  is(E.LIST.length === 54 && new Set(ids).size === ids.length, '54 emails, each once', ids.length);
+  is(E.LIST.length === 63 && new Set(ids).size === ids.length, '63 emails, each once (build 104: nine for the steps of a delivery)', ids.length);
   const groups = E.GROUPS.map((g) => g.id);
   is(E.LIST.every((e) => groups.indexOf(e.group) > -1 && e.title && e.to && e.when && e.subject && e.body),
      'each has a group, a name, who it goes to, when it is sent, a subject and its words');
@@ -275,6 +275,51 @@ console.error = (...a) => { logs.push(a.join(' ')); };
   THROTTLED = true; MAILS = [];
   s = await send('settings-tok', { kind: 'template', id: 'orderOnItsWay', to: 'me@shop.test' });
   is(s.code === 429 && !MAILS.length, 'more than ten tests an hour: refused, as the test email is', J(s));
+
+  /* ------------------------------------------------------------------ 5 */
+  console.log('\n5. BUILD 104 · On the phone, the steps\' names, the switches');
+  const withPush = E.LIST.filter((e) => e.push);
+  const ORDER_PUSH = ['orderOnItsWay', 'orderTracking', 'orderReminder', 'orderDelivered', 'orderDeliveredAuto', 'orderCollected'];
+  const tracking = E.LIST.filter((e) => e.group === 'tracking');
+  is(tracking.length === 9 && tracking.every((e) => e.push && e.canOff) && ORDER_PUSH.every((id) => E.find(id).push)
+     && withPush.length === 15, 'a phone message for each step of a delivery (9) and for the six order emails; each step can be switched off',
+     J(withPush.map((e) => e.id)));
+  is(withPush.every((e) => !E.checkPush(e.id, e.push.title, e.push.text).length && e.push.title.length <= E.PUSH_TITLE_MAX
+                     && !/[\r\n]/.test(e.push.title + e.push.text)),
+     'each one\'s own phone words pass its own checks: one line, a title of ' + E.PUSH_TITLE_MAX + ' characters at most',
+     J(withPush.map((e) => [e.id, E.checkPush(e.id, e.push.title, e.push.text)])));
+  is(withPush.every((e) => { const r = E.renderPush(e.id, E.sample(e.id), {}); return r && !/[{}]/.test(r.title + r.text) && r.text.length <= E.PUSH_TEXT_MAX; }),
+     'each, filled in with its made-up details, leaves no {placeholder} behind', '');
+  is(E.renderPush('orderRefund', {}, {}) === null, 'an email with no phone message has none (a refund is told by email only)');
+  const v5 = { ref: 'VB-3F9K', step: 'At the courier\'s hub', first_name: 'Chanda' };
+  let rp = E.renderPush('stepAtHub', v5, { title: 'Hub: {ref}', text: '{first_name}, {ref} is at the hub' });
+  is(rp.title === 'Hub: VB-3F9K' && rp.text === 'Chanda, VB-3F9K is at the hub' && !rp.problems.length, 'the shop\'s own phone words, filled in', J(rp));
+  rp = E.renderPush('stepAtHub', v5, { title: 'Hub {amount}', text: 'line one\nline two' });
+  is(rp.title === 'At the courier\'s hub' && rp.text === 'Your order VB-3F9K has reached the courier’s hub.' && rp.problems.length === 2,
+     'words with a {placeholder} it cannot fill, or on two lines: the original words go instead', J(rp));
+  rp = E.renderPush('stepAtHub', v5, { title: 'x'.repeat(E.PUSH_TITLE_MAX + 1), text: '' });
+  is(rp.title === 'At the courier\'s hub' && rp.problems.some((p) => p.field === 'pushTitle'), 'a title too long for a lock screen: the original', J(rp));
+  const w5 = E.where('stepAtHub');
+  is(w5 && w5.key === 'emails' && w5.pushTitle === 'stepAtHubPushTitle' && w5.pushText === 'stepAtHubPushText' && w5.on === 'stepAtHubOn'
+     && E.where('orderOnItsWay').on === null && E.where('orderOnItsWay').pushTitle === 'orderOnItsWayPushTitle',
+     'where each is kept in Settings: the words, the phone\'s words, and the switch (none for the order emails, which always go)', J(w5));
+  const by5 = (row) => ({ emails: row });
+  is(E.isOn('stepAtHub', by5({})) && !E.isOn('stepAtHub', by5({ stepAtHubOn: false })) && E.isOn('orderOnItsWay', by5({ orderOnItsWayOn: false }))
+     && E.phonesOn(by5({})) && !E.phonesOn(by5({ orderPhones: false })) && E.phonesOn(by5({ orderPhones: 'false' })),
+     'switched on unless switched off; an order email cannot be; phone messages on unless switched off (only false switches them off)');
+  const fs5 = require('fs');
+  const prog = fs5.readFileSync(path.join(ROOT, 'assets', 'progress.js'), 'utf8');
+  const sql5 = fs5.readFileSync(path.join(ROOT, 'supabase-tracking.sql'), 'utf8');
+  is(E.STEPS.length === 6 && E.STEPS.every((st) => prog.indexOf(st.kind + ': \'' + st.words.replace(/'/g, '\\\'') + '\'') > -1
+                                                 && sql5.indexOf('\'' + st.words.replace(/'/g, '\'\'') + '\'') > -1),
+     'the steps\' own names are the order page\'s and the database\'s, word for word', J(E.STEPS.map((st) => st.words)));
+  is(E.stepName('at_hub', {}) === 'At the courier\'s hub' && E.stepName('at_hub', { stepNameAtHub: '  At our partner\'s depot ' }) === 'At our partner\'s depot'
+     && E.stepName('at_hub', { stepNameAtHub: 'A {broken} one' }) === 'At the courier\'s hub'
+     && E.stepName('at_hub', { stepNameAtHub: 'x'.repeat(E.STEP_NAME_MAX + 1) }) === 'At the courier\'s hub'
+     && E.stepName('at_hub', { stepNameAtHub: 'two\nlines' }) === 'two lines',
+     'a step\'s name: the shop\'s, trimmed to one line; with a { or too long, the original');
+  is(E.stepName('courier', {}) === 'Delivery details' && E.stepName('update', {}) === 'News from the shop' && E.stepName('correction', {}) === 'A correction'
+     && E.stepName('nothing', {}) === '', 'the three without a name on the order page say what they are; an unknown kind, nothing');
 
   console.error = realError;
   console.log('\n' + (failures ? '  ✗ ' + failures + ' of ' + checks + ' checks FAILED'

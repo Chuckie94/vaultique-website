@@ -1300,6 +1300,19 @@ html.vbp-gated, html.vbp-gated body { background: var(--navy); overflow: hidden;
   font-size:13.5px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
 .rq-form{margin:6px 0 0}
 .rq-form .rq-lead{margin:0 0 4px}
+/* Build 104 · Account › Notifications, Order updates */
+.ou-mail{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.ou-mail .ac-check{margin:5px 0;line-height:1.5}
+.ou-note{display:inline;margin-top:0;font-size:12.5px}
+/* What "only the main ones" leaves out: on its own line, under the words, never a squeezed column beside them. */
+.ou-opt{flex-wrap:wrap;row-gap:0}
+.ou-opt .ou-note{flex:0 0 100%;padding-left:23px;line-height:1.45}
+.ou-h{font-family:var(--font-head);font-size:17px;color:var(--navy);margin:18px 0 2px}
+.ou-devs{list-style:none;margin:8px 0 0;padding:0}
+.ou-devs li{padding:8px 0;border-top:1px solid var(--line, rgba(0,0,0,.08));font-size:14px;line-height:1.5}
+.ou-devs li:first-child{border-top:0}
+.ou-devs li .ac-quiet{display:inline;margin-top:0}
+.ou-dev{font-weight:600;color:var(--ink)}
 .rq-kinds{display:flex;gap:6px 18px;flex-wrap:wrap}
 .rq-kinds .ac-check,.rq-piece .ac-check{margin:6px 0}
 .rq-pieces{display:grid;gap:2px}

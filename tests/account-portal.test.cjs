@@ -126,6 +126,31 @@ function reset() {
       { id: 't4', order_id: 'o3', shipment: 1, kind: 'at_hub', happened_at: '2026-11-05T10:00:00Z', recorded_at: '2026-11-05T10:00:00Z',
         note: 'At the hub for the other customer', source: 'staff', source_id: 'adm-key-9', staff_name: 'A team member' },
     ],
+    /* Website 104: what each customer was told, their choice and their
+       phones. A phone's address and keys are how a message reaches it:
+       they never leave. */
+    order_messages: [
+      { id: 'om1', order_id: 'o1', step: 'onway:1762156800000', channel: 'email', state: 'sent', why: null, devices: null, devices_of: null,
+        tries: 1, created_at: '2026-11-03T07:00:00Z', updated_at: '2026-11-03T07:00:05Z' },
+      { id: 'om2', order_id: 'o1', step: 'ev:t3', channel: 'push', state: 'sent', why: 'some_phones', devices: 1, devices_of: 2,
+        tries: 1, created_at: '2026-11-03T10:05:00Z', updated_at: '2026-11-03T10:05:02Z' },
+      { id: 'om3', order_id: 'o1', step: 'ev:t1', channel: 'email', state: 'skipped', why: 'corrected_first', devices: null, devices_of: null,
+        tries: 0, created_at: '2026-11-03T09:05:00Z', updated_at: '2026-11-03T09:05:00Z' },
+      { id: 'om4', order_id: 'o1', step: 'ev:t4', channel: 'email', state: 'sent', why: null, tries: 1,
+        created_at: '2026-11-05T10:05:00Z', updated_at: '2026-11-05T10:05:00Z' },
+      { id: 'om5', order_id: 'o3', step: 'ev:t4', channel: 'email', state: 'sent', why: null, tries: 1,
+        created_at: '2026-11-05T10:05:00Z', updated_at: '2026-11-05T10:05:00Z' },
+    ],
+    order_update_prefs: [
+      { customer_id: 'u-chanda', emails: 'main', updated_at: '2026-11-02T08:00:00Z' },
+      { customer_id: 'u-mwila', emails: 'every', updated_at: '2026-11-04T08:00:00Z' },
+    ],
+    order_push: [
+      { id: 'op1', customer_id: 'u-chanda', endpoint: 'https://fcm.googleapis.com/fcm/send/chanda-endpoint-secret', p256dh: 'chanda-p256dh-secret',
+        auth: 'chanda-auth-secret', label: 'Chrome on Android', created_at: '2026-11-02T08:01:00Z', last_ok_at: '2026-11-03T10:05:02Z', fails: 0 },
+      { id: 'op2', customer_id: 'u-mwila', endpoint: 'https://web.push.apple.com/mwila-endpoint', p256dh: 'mwila-p256dh', auth: 'mwila-auth',
+        label: 'Safari on iPhone', created_at: '2026-11-04T08:01:00Z', last_ok_at: null, fails: 0 },
+    ],
   };
   CALLS = []; MAILS = []; THROTTLE = {}; MAIL_ON = true;
 }
@@ -360,12 +385,53 @@ const server = http.createServer(async (req, res) => {
       is(before.code === 200 && before.body.orders.length === 2 && before.body.orders.every((o) => !('tracking' in o)),
          'before supabase-tracking.sql: the file is as it was, with no tracking lists', J(before.code));
     }
+    /* Website 104: what they were told about each order, their choice of
+       emails and their phones, by name and dates only. */
+    const told = o1.told_to_you || [];
+    is(told.length === 3 && told[0].about === 'on_its_way' && told[0].how === 'email' && told[0].state === 'sent' &&
+       told[0].at === '2026-11-03T07:00:05Z',
+       'website 104: each message about the order, what it was about, how it went, and when', J(told));
+    const hub = told.find((m) => m.about === 'at_hub') || {};
+    is(hub.how === 'phone' && hub.parcel === 2 && hub.step_at === '2026-11-03T10:00:00Z' && J(hub.phones) === J({ reached: 1, of: 2 }) &&
+       /some of your phones/.test(hub.why || ''),
+       'a phone message: the step, its parcel, how many of their phones it reached, in words', J(hub));
+    const fixed = told.find((m) => m.state === 'not_sent') || {};
+    is(fixed.about === 'out_for_delivery' && /put right before it could be sent/.test(fixed.why || ''),
+       'one not sent says why, in words', J(fixed));
+    is(!told.some((m) => m.about === undefined) && !/"ev:|"t4"|om\d/.test(J(told)),
+       'a message about another customer\'s step is left out, and no record\'s own id is in it', J(told));
+    is(!('told_to_you' in (d.orders.find((o) => o.ref === 'VB-CHA2') || {})), 'an order nobody was told about carries no list');
+    const ou = d.order_updates || {};
+    is(ou.emails === 'main_steps_only' && ou.chosen_at === '2026-11-02T08:00:00Z' && Array.isArray(ou.phones) && ou.phones.length === 1 &&
+       J(ou.phones[0]) === J({ name: 'Chrome on Android', turned_on_at: '2026-11-02T08:01:00Z', last_reached_at: '2026-11-03T10:05:02Z' }),
+       'website 104: their choice of order emails, and their phone by its name, when it was turned on and last reached', J(ou));
+    is(!/endpoint|p256dh|chanda-auth-secret|fcm\.googleapis|Safari on iPhone/.test(text),
+       'never a phone\'s address or keys, and never the other customer\'s phone');
+    const phoneReads = dbCalls().filter((c) => c.method === 'GET' && /\/order_push\?/.test(c.path));
+    is(phoneReads.length >= 1 && phoneReads.every((c) => new URL('http://x' + c.path).searchParams.get('select') === 'label,created_at,last_ok_at'),
+       'and the website does not even read them to make the file: only each phone\'s name and dates are asked for', J(phoneReads.map((c) => c.path)));
+    {
+      const kept = [DB.order_messages, DB.order_push, DB.order_update_prefs];
+      delete DB.order_messages; delete DB.order_push; delete DB.order_update_prefs;
+      const before = await ask('chanda-jwt', { action: 'data' });
+      [DB.order_messages, DB.order_push, DB.order_update_prefs] = kept;
+      is(before.code === 200 && !('order_updates' in before.body) && before.body.orders.every((o) => !('told_to_you' in o)) &&
+         before.body.orders.some((o) => Array.isArray(o.tracking)),
+         'before supabase-tracking-messages.sql: the file is as build 103 made it', J(before.code));
+      const keptPrefs = DB.order_update_prefs;
+      DB.order_update_prefs = [];
+      const never = await ask('chanda-jwt', { action: 'data' });
+      DB.order_update_prefs = keptPrefs;
+      is(never.code === 200 && never.body.order_updates && never.body.order_updates.emails === 'every_step' &&
+         never.body.order_updates.chosen_at === null,
+         'never chosen: every step by email, which is what they are sent', J(never.body && never.body.order_updates));
+    }
     is(!/Mwila|VB-MWI1|u-mwila|Other customer|Ndola/.test(text), 'nothing of the other customer\'s, anywhere in the file');
     is(!/private-link-token|chat-ownership-token|secret-a|rejoin|progress_token|"token"|553188|2950|Team note|A team member|provider_tx_id|dispatch_mailed_at|staff\.member|ONL-77|shop_told_at|customer_told/.test(text),
        'and nothing that proves ownership, no card digits, no team notes, no bookkeeping', text.slice(0, 300));
     is(dbCalls().length > 0 && dbCalls().every((c) => c.service), 'every record read with the website\'s own key, never the customer\'s', J(dbCalls().filter((c) => !c.service)));
-    const ownOnly = dbCalls().filter((c) => c.method === 'GET' && /\/(orders|customers|customer_addresses|chat_conversations|rewards_links|rewards_requests|rewards_holds|order_requests)\?/.test(c.path));
-    is(ownOnly.length >= 8 && ownOnly.every((c) => /(customer_id|user_id|id)=eq\.u-chanda/.test(c.path)),
+    const ownOnly = dbCalls().filter((c) => c.method === 'GET' && /\/(orders|customers|customer_addresses|chat_conversations|rewards_links|rewards_requests|rewards_holds|order_requests|order_update_prefs|order_push)\?/.test(c.path));
+    is(ownOnly.length >= 10 && ownOnly.every((c) => /(customer_id|user_id|id)=eq\.u-chanda/.test(c.path)),
        'each table asked for this customer\'s rows by their own id, never all of them', J(ownOnly.map((c) => c.path)));
 
     console.log('\nNo more than ten files an hour');

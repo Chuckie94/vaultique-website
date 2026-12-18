@@ -30,6 +30,14 @@
 // until a later step lifts the hold; the database then gives the customer
 // at least three more days. Before that SQL nothing is ever held.
 //
+// BUILD 104 · Once supabase-tracking-messages.sql has been run, each email
+// above is a step of the order's record of messages, taken before it is
+// sent so it never goes twice, with a message on the phones a signed-in
+// customer turned on; and each step of the tracking history these do not
+// already tell is told too (8, _order-messages.js). Before that file,
+// exactly as build 103. If the record cannot be read, no customer email
+// goes that run: the next run sends it.
+//
 // Without the service key, or before supabase-order-progress.sql has been
 // run, it stops at once and changes nothing. Without email set up in
 // Settings > Notifications, 3 still happens and nothing is marked as sent,
@@ -39,6 +47,7 @@
 const P = require('./_pay');
 const M = require('./_mail');
 const E = require('./_emails');     // build 102: the words, from Settings > Emails
+const OM = require('./_order-messages');   // build 104: each step told once, by email and on the phones
 
 const MAX_PER_STEP = 25;      // a scheduled function has thirty seconds
 const STOP_AFTER_MS = 20000;
@@ -100,29 +109,54 @@ function courier(o) {
   const s = shipLines(o);
   return s.length ? s[0] : '';
 }
-function onItsWay(o) {
-  return E.compose('orderOnItsWay', Object.assign(orderValues(o), {
+/* BUILD 104 · each email's values on their own: the phone message that
+   goes with it is filled in with the same. */
+function onItsWayValues(o) {
+  return Object.assign(orderValues(o), {
     shop_note: o.ship_note || '', courier: courier(o), deliver_by: when(o.auto_deliver_at)
-  }));
+  });
+}
+function onItsWay(o) {
+  return E.compose('orderOnItsWay', onItsWayValues(o));
 }
 /* BUILD 89 · the courier or tracking number, given after the "on its way"
    email went: told once more, with them. */
-function tracking(o) {
-  return E.compose('orderTracking', Object.assign(orderValues(o), { courier: courier(o) }));
+function trackingValues(o) {
+  return Object.assign(orderValues(o), { courier: courier(o) });
 }
-function reminder(o) {
+function tracking(o) {
+  return E.compose('orderTracking', trackingValues(o));
+}
+function reminderValues(o) {
   const left = Math.max(0, (Number(o.extend_max) || 0) - (Number(o.extend_used) || 0));
-  return E.compose('orderReminder', Object.assign(orderValues(o), {
+  return Object.assign(orderValues(o), {
     deliver_by: when(o.auto_deliver_at),
     more_days: String(Number(o.extend_days) || 3),
     times_left: left ? left + (left === 1 ? ' time' : ' times') : ''
-  }));
+  });
+}
+function reminder(o) {
+  return E.compose('orderReminder', reminderValues(o));
+}
+function deliveredId(o) {
+  return o.fulfilment === 'collection' ? 'orderCollected'
+       : o.delivered_by === 'auto' ? 'orderDeliveredAuto' : 'orderDelivered';
 }
 function delivered(o) {
-  const id = o.fulfilment === 'collection' ? 'orderCollected'
-           : o.delivered_by === 'auto' ? 'orderDeliveredAuto' : 'orderDelivered';
-  return E.compose(id, orderValues(o));
+  return E.compose(deliveredId(o), orderValues(o));
 }
+/* BUILD 104 · each of these emails as a step of the record: its key's
+   kind, and what its phone message says (a phone message no phone took is
+   tried again with these). */
+const LEGACY = {
+  onway: (o) => ({ id: 'orderOnItsWay', values: onItsWayValues(o) }),
+  details: (o) => ({ id: 'orderTracking', values: trackingValues(o) }),
+  reminder: (o) => ({ id: 'orderReminder', values: reminderValues(o) }),
+  delivered: (o) => ({ id: deliveredId(o), values: orderValues(o) }),
+  collected: (o) => ({ id: deliveredId(o), values: orderValues(o) })
+};
+/* The moment a step is about, in milliseconds: its key in the record. */
+const stamp = (at) => String(Date.parse(at));
 function refunded(o, money) {
   return E.compose('orderRefund', Object.assign(orderValues(o), {
     amount: money(o.refund_amount), refund_ref: o.refund_ref || '', refund_note: o.refund_note || ''
@@ -148,7 +182,7 @@ async function run() {
   let onway, ship = true, hold = true;
   const ask = (cols) => P.svc('GET', 'orders?select=' + cols + '&status=eq.dispatched&order=auto_deliver_at.asc&limit=200');
   try {
-    onway = await ask(COLS + SHIP_COLS + HOLD_COLS);
+    onway = await ask(COLS + SHIP_COLS + HOLD_COLS + ',customer_id');
   } catch (e0) {
     hold = false;
     try {
@@ -168,17 +202,52 @@ async function run() {
   out.held = onway.filter(held).length;
   const toldNow = {};
 
+  // BUILD 104 · the record of messages (supabase-tracking-messages.sql).
+  // null before that file: everything below is then exactly build 103.
+  // Unreadable: no customer email this run, so none goes twice.
+  let msgs = null, tell = true;
+  try {
+    msgs = await OM.start({ fresh, late, cols: COLS + SHIP_COLS + HOLD_COLS + ',customer_id', base: orderValues, when,
+                            courierOf: courier, legacy: LEGACY });
+  } catch (e) {
+    tell = false;
+    out.messages = 'not this run: the record of messages could not be read';
+  }
+  /* One email the website always sends: before build 104's file, sent as
+     it always was; after it, as a step of the record, with its phone
+     message. 'sent' (now), 'told' (before: mark it), 'failed', 'later'. */
+  const say = async (o, kind, at, id, compose, values) => {
+    if (!msgs) {
+      const m = await compose();
+      return (await M.shopMail(o.email, m.subject, m.lines)) ? 'sent' : 'failed';
+    }
+    return msgs.legacyStep(o, kind + ':' + stamp(at), id, compose, values);
+  };
+  const told = (r) => r === 'sent' || r === 'told';
+
+  const now = Date.now();
+  const dueOnway = (x) => x.dispatched_at && !x.dispatch_mailed_at && x.email && x.dispatched_at > fresh;
+  const dueDetails = (x) => ship && x.email && x.dispatch_mailed_at && x.ship_set_at && x.ship_set_at > fresh
+    && (x.ship_courier || x.ship_tracking || x.ship_tracking_url)
+    && (!x.ship_mailed_at || x.ship_mailed_at < x.ship_set_at);
+  const dueReminder = (x) => !x.reminded_at && x.email && x.auto_deliver_at
+    && !held(x) && Number(x.remind_days) > 0
+    && now >= Date.parse(x.auto_deliver_at) - Number(x.remind_days) * 86400000
+    && now < Date.parse(x.auto_deliver_at);
+  if (msgs) await msgs.load(onway.filter((x) => dueOnway(x) || dueDetails(x) || dueReminder(x)).map((x) => x.id));
+
   // 1) On its way, once; with the courier and the tracking number when the
   //    shop has recorded them (build 89), which then count as told.
-  for (const o of onway.filter((x) => x.dispatched_at && !x.dispatch_mailed_at && x.email
-                                    && x.dispatched_at > fresh).slice(0, MAX_PER_STEP)) {
+  for (const o of (tell ? onway.filter(dueOnway) : []).slice(0, MAX_PER_STEP)) {
     if (late()) break;
-    const m = await onItsWay(o);
-    if (await M.shopMail(o.email, m.subject, m.lines)) {
+    const r = await say(o, 'onway', o.dispatched_at, 'orderOnItsWay', () => onItsWay(o), onItsWayValues(o));
+    if (told(r)) {
       await mark(o.id, 'dispatch_mailed_at');
       if (ship && o.ship_set_at) {
         await P.svc('PATCH', 'orders?id=eq.' + enc(o.id), { ship_mailed_at: iso(Date.now()) }, 'return=minimal').catch(() => {});
       }
+    }
+    if (r === 'sent') {
       toldNow[o.id] = true;
       out.onway++;
     }
@@ -187,15 +256,14 @@ async function run() {
   // 1b) BUILD 89 · the courier or the tracking number given, or changed,
   //     after that email went: the customer is told once more, once.
   out.tracking = 0;
-  if (ship) {
-    for (const o of onway.filter((x) => !toldNow[x.id] && x.email && x.dispatch_mailed_at && x.ship_set_at
-                                      && x.ship_set_at > fresh
-                                      && (x.ship_courier || x.ship_tracking || x.ship_tracking_url)
-                                      && (!x.ship_mailed_at || x.ship_mailed_at < x.ship_set_at)).slice(0, MAX_PER_STEP)) {
+  if (ship && tell) {
+    for (const o of onway.filter((x) => !toldNow[x.id] && dueDetails(x)).slice(0, MAX_PER_STEP)) {
       if (late()) break;
-      const m = await tracking(o);
-      if (await M.shopMail(o.email, m.subject, m.lines)) {
+      const r = await say(o, 'details', o.ship_set_at, 'orderTracking', () => tracking(o), trackingValues(o));
+      if (told(r)) {
         await P.svc('PATCH', 'orders?id=eq.' + enc(o.id), { ship_mailed_at: iso(Date.now()) }, 'return=minimal').catch(() => {});
+      }
+      if (r === 'sent') {
         toldNow[o.id] = true;
         out.tracking++;
       }
@@ -203,17 +271,11 @@ async function run() {
   }
 
   // 2) The reminder, so many days before the day; not in the same run as 1.
-  const now = Date.now();
-  for (const o of onway.filter((x) => !toldNow[x.id] && !x.reminded_at && x.email && x.auto_deliver_at
-                                    && !held(x) && Number(x.remind_days) > 0
-                                    && now >= Date.parse(x.auto_deliver_at) - Number(x.remind_days) * 86400000
-                                    && now < Date.parse(x.auto_deliver_at)).slice(0, MAX_PER_STEP)) {
+  for (const o of (tell ? onway.filter((x) => !toldNow[x.id] && dueReminder(x)) : []).slice(0, MAX_PER_STEP)) {
     if (late()) break;
-    const m = await reminder(o);
-    if (await M.shopMail(o.email, m.subject, m.lines)) {
-      await mark(o.id, 'reminded_at', '&status=eq.dispatched');
-      out.reminded++;
-    }
+    const r = await say(o, 'reminder', o.auto_deliver_at, 'orderReminder', () => reminder(o), reminderValues(o));
+    if (told(r)) await mark(o.id, 'reminded_at', '&status=eq.dispatched');
+    if (r === 'sent') out.reminded++;
   }
 
   // 3) The day has passed: marked delivered. Asked of the database as it is
@@ -229,16 +291,17 @@ async function run() {
   }
 
   // 4) Delivered or collected: told once. Not what the customer said themselves.
-  const done = await P.svc('GET', 'orders?select=' + COLS + '&status=eq.delivered&delivered_mailed_at=is.null' +
+  const done = !tell ? [] : await P.svc('GET', 'orders?select=' + COLS + (msgs ? ',customer_id' : '') +
+                           '&status=eq.delivered&delivered_mailed_at=is.null' +
                            '&delivered_at=gt.' + enc(fresh) + '&limit=' + MAX_PER_STEP).catch(() => []);
+  if (msgs) await msgs.load((done || []).filter((o) => o.email && o.delivered_by !== 'customer').map((o) => o.id));
   for (const o of (done || [])) {
     if (late()) break;
     if (!o.email || o.delivered_by === 'customer') continue;
-    const m = await delivered(o);
-    if (await M.shopMail(o.email, m.subject, m.lines)) {
-      await mark(o.id, 'delivered_mailed_at');
-      out.toldDelivered++;
-    }
+    const r = await say(o, o.fulfilment === 'collection' ? 'collected' : 'delivered', o.delivered_at, deliveredId(o),
+                        () => delivered(o), orderValues(o));
+    if (told(r)) await mark(o.id, 'delivered_mailed_at');
+    if (r === 'sent') out.toldDelivered++;
   }
 
   // 5) A refund the platform recorded, told once.
@@ -268,6 +331,14 @@ async function run() {
   // 7) BUILD 89 · delivery instructions a customer changed on their order:
   //    the shop is told, once for each change.
   if (!late()) out.instructions = await instructionEmails(late, fresh);
+
+  // 8) BUILD 104 · each step of an order's tracking history that the emails
+  //    above do not tell, by email and on the phones, once each; and a
+  //    phone message of theirs that no phone took, once more.
+  if (msgs) {
+    if (!late()) await msgs.steps();
+    out.messages = msgs.out;
+  }
   return out;
 }
 
@@ -512,4 +583,6 @@ async function tellRefunds(ids, budget) {
 exports._internals = { run, when, link, tellRefunds, requestEmails, forTheShop, forTheCustomer, FRESH_HOURS, MAX_PER_STEP,
                        shipLines, onItsWay, tracking, instructionEmails,
                        // build 102: each email, made as it is sent
-                       reminder, delivered, refunded, instructionsMail };
+                       reminder, delivered, refunded, instructionsMail,
+                       // build 104: what fills in each, and its phone message
+                       orderValues, onItsWayValues, trackingValues, reminderValues, deliveredId, LEGACY, stamp };

@@ -183,9 +183,15 @@ is(/sb\.rpc\('order_tracking_mine'/.test(ACCOUNT) && /rpc\/order_tracking_link'/
 is(/body: JSON\.stringify\(\{ p_ref: ref, p_token: q\.t \}\)/.test(APP),
    'the private link asks with the order\'s number and its own key, nothing else');
 const FN = path.join(ROOT, 'netlify', 'functions');
+/* Build 104: what the code says, not its comments (_order-messages.js reads
+   the history to tell customers each step, and names it in its comments). */
+const codeOnly = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const writers = fs.readdirSync(FN).filter((f) => f.endsWith('.js'))
-  .filter((f) => /order_tracking_add|order_tracking\b[^_]|rpc\/order_tracking_admin/.test(fs.readFileSync(path.join(FN, f), 'utf8').replace(/order_tracking\?/g, '')));
+  .filter((f) => /order_tracking_add|order_tracking\b[^_]|rpc\/order_tracking_admin/.test(codeOnly(fs.readFileSync(path.join(FN, f), 'utf8')).replace(/order_tracking\?/g, '')));
 is(writers.length === 0, 'no server function writes the history yet (build 105\'s couriers will)', J(writers));
+const OMSG = fs.readFileSync(path.join(FN, '_order-messages.js'), 'utf8');
+is(/svc\('GET', 'order_tracking\?/.test(OMSG) && !/svc\('(POST|PATCH|DELETE)', 'order_tracking/.test(OMSG),
+   'build 104: the messages to customers read it (to tell each step), and only read it');
 const OP = read('netlify/functions/order-progress.js');
 is(/HOLD_COLS = ',tracking_hold_at'/.test(OP) && /&tracking_hold_at=is\.null/.test(OP),
    'the 15-minute check asks for the hold, and asks again as it marks an order delivered');

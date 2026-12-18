@@ -10,7 +10,7 @@
 --
 -- THE REPORT, one line each, in this order:
 --   *   a summary
---   1-47  each of the website's 47 SQL files, in the order they are run
+--   1-48  each of the website's 48 SQL files, in the order they are run
 --         (SETUP.md): present, MISSING, or PART MISSING with what is
 --         missing; and in the last column, what to run
 --   *   what a restore of a copy made before build 98 can leave out:
@@ -96,7 +96,8 @@ files (n, file, what, kind, again_old, again_new) as (values
   (44, 'supabase-monitor.sql', 'Monitoring and alerts (website 95)', 'new', '{}'::text[], '{}'::text[]),
   (45, 'supabase-agreement.sql', 'The checkout agreement, and the welcome email''s record (website 97)', 'new', '{}'::text[], '{}'::text[]),
   (46, 'supabase-tracking.sql', 'An order''s tracking history (website 103)', 'new', '{}'::text[], '{}'::text[]),
-  (47, 'supabase-safety-check.sql', 'The safety check (website 74)', 'check', '{}'::text[], '{}'::text[])
+  (47, 'supabase-tracking-messages.sql', 'Telling customers each step of a delivery (website 104)', 'new', '{}'::text[], '{}'::text[]),
+  (48, 'supabase-safety-check.sql', 'The safety check (website 74)', 'check', '{}'::text[], '{}'::text[])
 ),
 marks (file, kind, a, b, label) as (values
   ('supabase-setup.sql', 't', 'product_meta', null, 'table product_meta'),
@@ -230,7 +231,11 @@ marks (file, kind, a, b, label) as (values
   ('supabase-tracking.sql', 't', 'order_tracking', null, 'table order_tracking'),
   ('supabase-tracking.sql', 'c', 'orders', 'tracking_hold_at', 'column orders.tracking_hold_at'),
   ('supabase-tracking.sql', 'g', 'order_tracking', 'order_tracking_kept_t', 'trigger order_tracking_kept_t'),
-  ('supabase-tracking.sql', 'f', 'order_tracking_admin', null, 'function order_tracking_admin')
+  ('supabase-tracking.sql', 'f', 'order_tracking_admin', null, 'function order_tracking_admin'),
+  ('supabase-tracking-messages.sql', 't', 'order_messages', null, 'table order_messages'),
+  ('supabase-tracking-messages.sql', 't', 'order_push', null, 'table order_push'),
+  ('supabase-tracking-messages.sql', 't', 'order_update_prefs', null, 'table order_update_prefs'),
+  ('supabase-tracking-messages.sql', 'f', 'order_message_claim', null, 'function order_message_claim')
 ),
 rules (n, name, what, comes_with, statement) as (values
   (1, 'vbp_img_read', 'Product pictures: anybody may look at them', 'supabase-setup.sql', 'create policy vbp_img_read on storage.objects for select using ((bucket_id = ''product-images''::text));'),
@@ -378,7 +383,7 @@ extra as (
 ),
 summary as (
   select 0 as sort, ''::text as num, 'Summary'::text as area,
-         'The website''s 47 SQL files (supabase-safety-check.sql is a check, not needed since website 76)'::text as item,
+         'The website''s 48 SQL files (supabase-safety-check.sql is a check, not needed since website 76)'::text as item,
          case when count(*) filter (where kind <> 'check' and status <> 'present') = 0
                 then 'all ' || count(*) filter (where kind <> 'check') || ' present'
               else count(*) filter (where kind <> 'check' and status = 'present') || ' of ' || count(*) filter (where kind <> 'check') || ' present: '

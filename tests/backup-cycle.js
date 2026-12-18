@@ -97,12 +97,12 @@ const SCRATCH = process.env.BACKUP_TEST_SCRATCH || 'postgresql://postgres:roundt
        'BUILD 98: which PostgreSQL made and checked the copy is written down (Supabase\'s, the tools\', the check\'s)',
        J(run.detail.postgres));
     const st = run.detail.status || {};
-    is(st.files === 46 && st.present === 46 && st.missing === 0 && st.partial === 0 && Array.isArray(st.lines) && st.lines.length === 0 &&
+    is(st.files === 47 && st.present === 47 && st.missing === 0 && st.partial === 0 && Array.isArray(st.lines) && st.lines.length === 0 &&
        st.realtime && st.realtime.join() === '6,6' && st.rules && st.rules.join() === '9,9' && st.pgNet === 'present',
-       'BUILD 98: what the database has (supabase-status.sql), asked of the live database with the copy and kept with the run: all 46 present',
+       'BUILD 98: what the database has (supabase-status.sql), asked of the live database with the copy and kept with the run: all 47 present',
        J(st));
     const kept98 = (pics.st.runs && pics.st.runs[0] && pics.st.runs[0].detail) || {};
-    is(kept98.status && kept98.status.present === 46, 'BUILD 98: and written down with the run, for Admin > Infrastructure Health', J(kept98.status));
+    is(kept98.status && kept98.status.present === 47, 'BUILD 98: and written down with the run, for Admin > Infrastructure Health', J(kept98.status));
     console.log('     (the copy took ' + Math.round((Date.now() - t0) / 1000) + ' s here)');
 
     run = await B.copyRun(cfg, { now: new Date('2026-11-27T02:17:00Z') });

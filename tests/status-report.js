@@ -18,7 +18,7 @@
         on and never changes after it (so the file is the one that makes
         its current wording); and while that file has not run, the part
         says "Comes with" it.
-     3. A copy of db-check's whole database: all 46 present, the safety
+     3. A copy of db-check's whole database: all 47 present, the safety
         check "not needed", the live-update list, the nine picture-storage
         rules and pg_net present.
      4. Only reads: the report runs where the database refuses every write.
@@ -31,7 +31,7 @@
         brings the file back, with nothing else lost.
      7. (website build 100) supabase-chat-phase6.sql as the live shop ran it,
         in a copy older than website 88, which never made
-        chat_staff_set_active: the report says present, all 46, and what
+        chat_staff_set_active: the report says present, all 47, and what
         the website does use (chat_may_answer, user_set_active) is there.
    =========================================================================== */
 'use strict';
@@ -110,17 +110,17 @@ const line = (rows, area, start) => rows.filter((r) => r.area === area && String
   const source = conn.PGDATABASE;
   const admin = PG.withDb(conn, 'postgres');
   const ORDER = setupOrder();
-  is(ORDER.length === 46, 'SETUP.md\'s order, as tools/db-check.sh runs it: 46 files', ORDER.length);
+  is(ORDER.length === 47, 'SETUP.md\'s order, as tools/db-check.sh runs it: 47 files', ORDER.length);
 
   /* ---------------------------------------------------------------- 1. empty */
   console.log('\n1. An empty stand-in project');
   const empty = await fresh(admin, 'vbp_status_empty');
   await standIn(empty);
   let rows = await S.rows(empty);
-  is(rows.length === 65, 'the report: 65 lines (a summary, 47 files, the restore summary, 6 + 9 + 1 parts)', rows.length);
+  is(rows.length === 66, 'the report: 66 lines (a summary, 48 files, the restore summary, 6 + 9 + 1 parts)', rows.length);
   is(rows.filter(S.isFile).map((r) => r.area).join() === ORDER.concat(['supabase-safety-check.sql']).join(),
-     'its 47 files are SETUP.md\'s, in SETUP.md\'s order, and the safety check last');
-  is(rows[0].status === '0 of 46 present: 46 missing, 0 part missing', 'summary: ' + rows[0].status);
+     'its 48 files are SETUP.md\'s, in SETUP.md\'s order, and the safety check last');
+  is(rows[0].status === '0 of 47 present: 47 missing, 0 part missing', 'summary: ' + rows[0].status);
   let f = byArea(rows);
   is(ORDER.every((x) => f[x].status === 'MISSING'), 'every file MISSING');
   is(f['supabase-setup.sql'].todo === 'Run supabase-setup.sql.', 'the first says: ' + f['supabase-setup.sql'].todo);
@@ -176,7 +176,7 @@ const line = (rows, area, start) => rows.filter((r) => r.area === area && String
   is(Object.keys(last).length >= 9 && moved.length === 0,
      'each picture-storage rule is worded as it ends from the file the report names on: that file makes its current wording', moved.join('; '));
   rows = await S.rows(steps);
-  is(rows[0].status === 'all 46 present', 'at the end: ' + rows[0].status);
+  is(rows[0].status === 'all 47 present', 'at the end: ' + rows[0].status);
   await sql(admin, 'drop database if exists vbp_status_steps');
 
   /* ------------------------------------------------- 3. db-check's database */
@@ -184,14 +184,14 @@ const line = (rows, area, start) => rows.filter((r) => r.area === area && String
   const copy = await fresh(admin, 'vbp_status_copy', source);
   rows = await S.rows(copy);
   f = byArea(rows);
-  is(rows[0].status === 'all 46 present' && rows[0].todo === '', 'summary: ' + rows[0].status + ', nothing to do');
+  is(rows[0].status === 'all 47 present' && rows[0].todo === '', 'summary: ' + rows[0].status + ', nothing to do');
   is(f['supabase-safety-check.sql'].status === 'not needed', 'the safety check: not needed');
   const restoreSummary = rows.filter((r) => r.area === 'After a restore')[0] || {};
   is(restoreSummary.status === 'live updates 6 of 6, picture-storage rules 9 of 9, pg_net present', 'after a restore: ' + restoreSummary.status);
   const short = S.compact(rows, '2026-12-09T10:00:00Z');
-  is(short.files === 46 && short.present === 46 && short.lines.length === 0 && short.pgNet === 'present'
+  is(short.files === 47 && short.present === 47 && short.lines.length === 0 && short.pgNet === 'present'
      && short.realtime.join() === '6,6' && short.rules.join() === '9,9', 'kept with a copy: the counts, and no lines', JSON.stringify(short));
-  is(S.line(short) === 'all 46 present; live updates 6 of 6, picture-storage rules 9 of 9, pg_net present', 'GitHub\'s summary line: ' + S.line(short));
+  is(S.line(short) === 'all 47 present; live updates 6 of 6, picture-storage rules 9 of 9, pg_net present', 'GitHub\'s summary line: ' + S.line(short));
 
   /* -------------------------------------------------------- 4. only reads */
   console.log('\n4. Only reads');
@@ -200,7 +200,7 @@ const line = (rows, area, start) => rows.filter((r) => r.area === area && String
   is(write.code !== 0 && /read-only transaction/.test(write.stderr), 'where the database refuses every write (a write tried: refused)');
   let roRows = [];
   try { roRows = await S.rows(ro); } catch (e) { roRows = []; }
-  is(roRows.length === 65 && roRows[0].status === 'all 46 present', 'the whole report still runs there: it only reads');
+  is(roRows.length === 66 && roRows[0].status === 'all 47 present', 'the whole report still runs there: it only reads');
 
   /* ----------------------------------------- 5. what a restore leaves out */
   console.log('\n5. What a restore of an older copy leaves out');
@@ -219,7 +219,7 @@ const line = (rows, area, start) => rows.filter((r) => r.area === area && String
   is(pn.status === 'MISSING' && pn.todo === 'In a new query, run:  create extension if not exists pg_net with schema extensions;', 'pg_net: ' + pn.todo);
   const rs = rows.filter((x) => x.area === 'After a restore')[0] || {};
   is(rs.status === 'live updates 5 of 6, picture-storage rules 8 of 9, pg_net MISSING', 'after a restore: ' + rs.status);
-  is(rows[0].status === 'all 46 present', 'the files themselves are all still present (the restore brought them back)');
+  is(rows[0].status === 'all 47 present', 'the files themselves are all still present (the restore brought them back)');
   const kept = S.compact(rows);
   is(kept.lines.length === 3 && kept.lines.every((l) => l.status === 'MISSING' && /^In a new query, run:/.test(l.todo)),
      'kept with a copy: those three lines, word for word');
@@ -247,7 +247,7 @@ const line = (rows, area, start) => rows.filter((r) => r.area === area && String
   is(cm.todo === 'It refuses to run now that supabase-hardening.sql has. Only if it was never run here, or only in an older version: ' +
                  'paste it and Run; it stops, and its HINT gives one line to run first. Run that line, then supabase-chat-mentions.sql, ' +
                  'then again, in this order: supabase-chat-handover.sql, then supabase-hardening.sql again.', 'it says: ' + cm.todo);
-  is(rows[0].status === '45 of 46 present: 0 missing, 1 part missing', 'summary: ' + rows[0].status);
+  is(rows[0].status === '46 of 47 present: 0 missing, 1 part missing', 'summary: ' + rows[0].status);
   // Followed, word for word.
   r = await runFile(copy, 'supabase-chat-mentions.sql');
   const hint = /HINT:.*?run\s+(delete from public\.schema_migrations where version >= '076';)/.exec(r.stderr.replace(/\s+/g, ' '));
@@ -266,7 +266,7 @@ const line = (rows, area, start) => rows.filter((r) => r.area === area && String
   }
   is(followed, 'then supabase-chat-mentions.sql, supabase-chat-handover.sql and supabase-hardening.sql, as it says: each ran');
   rows = await S.rows(copy);
-  is(rows[0].status === 'all 46 present', 'and then: ' + rows[0].status);
+  is(rows[0].status === 'all 47 present', 'and then: ' + rows[0].status);
   const rs3 = rows.filter((x) => x.area === 'After a restore')[0] || {};
   is(rs3.status === 'live updates 6 of 6, picture-storage rules 9 of 9, pg_net present', 'nothing else lost: ' + rs3.status);
   r = await runFile(copy, 'supabase-chat-mentions.sql');
@@ -280,7 +280,7 @@ const line = (rows, area, start) => rows.filter((r) => r.area === area && String
   rows = await S.rows(copy);
   const p6 = byArea(rows)['supabase-chat-phase6.sql'];
   is(p6.status === 'present' && p6.todo === '', 'supabase-chat-phase6.sql: ' + p6.status + ', nothing to do (website 99 said PART MISSING)');
-  is(rows[0].status === 'all 46 present', 'summary: ' + rows[0].status);
+  is(rows[0].status === 'all 47 present', 'summary: ' + rows[0].status);
   const used = (await sql(copy, "select count(*) from pg_proc where proname in ('chat_may_answer', 'user_set_active') " +
                                 "and pronamespace = 'public'::regnamespace")).stdout.toString().trim();
   is(used === '2', 'what the website does use is still there: chat_may_answer, and user_set_active for switching staff on and off', used);

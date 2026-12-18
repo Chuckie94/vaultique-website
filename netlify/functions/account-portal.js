@@ -177,6 +177,8 @@ const REQUEST_KEYS = ['ref', 'order_ref', 'kind', 'reason', 'detail', 'wants', '
    as the customer sees it on the order. Who in the team wrote it, and the
    courier's own reference for it, are the team's. */
 const TRACK_SELECT = 'id,order_id,shipment,kind,happened_at,recorded_at,note,courier,tracking,tracking_url,corrects,source';
+/* BUILD 104 · a message's record: never the team's notes, as it has none. */
+const TOLD_SELECT = 'order_id,step,channel,state,why,devices,devices_of,created_at,updated_at';
 function trackingOf(list) {
   const byId = {};
   for (const t of list) byId[String(t.id)] = t;
@@ -190,6 +192,57 @@ function trackingOf(list) {
     if (corrected.has(String(t.id))) out.corrected = true;
     return out;
   });
+}
+
+/* BUILD 104 · what the shop told them about each order, and how
+   (supabase-tracking-messages.sql): each message's step, email or phone,
+   whether it went, and when. Never a phone's address or keys. */
+const TOLD_ABOUT = { onway: 'on_its_way', details: 'delivery_details', reminder: 'reminder', delivered: 'delivered', collected: 'collected' };
+const TOLD_WHY = {
+  email_not_set_up: 'the shop\'s email was not set up',
+  not_sent: 'the mail server did not take it',
+  not_taken: 'no phone\'s notification service took it',
+  phones_gone: 'your phone could no longer be reached',
+  phones_unread: 'your phones could not be looked up just then',
+  some_phones: 'some of your phones could not be reached',
+  shop_off: 'the shop does not send this one',
+  customer_main: 'you chose only the main steps by email',
+  corrected_first: 'it was put right before it could be sent',
+  not_told: 'the step it puts right was not sent this way',
+  moved_on: 'the order had moved on before it could be sent',
+  no_phones: 'no phone was turned on any more',
+  not_set_up: 'phone messages were not set up',
+};
+const TOLD_STATE = { sent: 'sent', failed: 'not_sent_yet', skipped: 'not_sent', sending: 'being_sent' };
+function toldOf(list, stepsById) {
+  return list.map((m) => {
+    const [kind, rest] = String(m.step || '').split(/:(.*)/s);
+    const out = { at: m.updated_at || m.created_at, how: m.channel === 'push' ? 'phone' : 'email', state: TOLD_STATE[m.state] || 'not_sent' };
+    if (kind === 'ev') {
+      const t = stepsById[String(rest)];
+      if (!t) return null;                       // a step that is not theirs, or gone: nothing to say
+      out.about = t.kind;
+      out.step_at = t.happened_at;
+      if (Number(t.shipment) > 1) out.parcel = Number(t.shipment);
+    } else if (TOLD_ABOUT[kind]) {
+      out.about = TOLD_ABOUT[kind];
+    } else {
+      return null;
+    }
+    if (m.channel === 'push' && m.state === 'sent' && Number(m.devices_of) > 1) out.phones = { reached: Number(m.devices) || 0, of: Number(m.devices_of) };
+    if (m.why && TOLD_WHY[m.why]) out.why = TOLD_WHY[m.why];
+    return out;
+  }).filter(Boolean);
+}
+/* Rows of a table, or null when the table is not there yet. */
+async function rowsIfThere(pathAndQuery) {
+  try {
+    const r = await P.svc('GET', pathAndQuery);
+    return Array.isArray(r) ? r : [];
+  } catch (e) {
+    if (/PGRST205|PGRST200|42P01|does not exist|Could not find the table|relationship/i.test(String(e && e.message))) return null;
+    throw e;
+  }
 }
 
 async function data(who) {
@@ -221,14 +274,22 @@ async function data(who) {
   const orderIds = orders.map((o) => String(o.id));
   const refByOrder = {};
   for (const o of orders) refByOrder[String(o.id)] = o.ref;
-  const [payments, refundList, messages, steps] = await Promise.all([
+  const [payments, refundList, messages, steps, told, updatePrefs, phones] = await Promise.all([
     orderIds.length ? rows('payments?order_id=in.(' + orderIds.map(enc).join(',') + ')&select=*&order=created_at.asc') : [],
     refundsOf(orderIds),
     convs.length ? rows('chat_messages?conversation_id=in.(' + convs.map((c) => enc(c.id)).join(',') + ')&select=conversation_id,sender,body,created_at&order=created_at.asc&limit=5000') : [],
     /* BUILD 103 · their orders' tracking steps; nothing before that file. */
     orderIds.length ? rows('order_tracking?order_id=in.(' + orderIds.map(enc).join(',') + ')&select=' + TRACK_SELECT +
                            '&order=happened_at.asc,recorded_at.asc&limit=5000') : [],
+    /* BUILD 104 · what they were told, their choice and their phones (by
+       name and dates only); nothing before supabase-tracking-messages.sql. */
+    orderIds.length ? rows('order_messages?order_id=in.(' + orderIds.map(enc).join(',') + ')&select=' + TOLD_SELECT +
+                           '&order=created_at.asc&limit=5000') : [],
+    rowsIfThere('order_update_prefs?customer_id=eq.' + id + '&select=emails,updated_at'),
+    rowsIfThere('order_push?customer_id=eq.' + id + '&select=label,created_at,last_ok_at&order=created_at.asc'),
   ]);
+  const stepsById = {};
+  for (const t of steps) stepsById[String(t.id)] = t;
 
   return P.json(200, {
     about: 'Everything the website of ' + (s.businessName || 'Vaultique Boutique Point') + ' holds about this account, ' +
@@ -242,9 +303,10 @@ async function data(who) {
     addresses,
     orders: orders.map((o) => {
       const own = steps.filter((t) => String(t.order_id) === String(o.id));
+      const sent = toldOf(told.filter((m) => String(m.order_id) === String(o.id)), stepsById);
       return Object.assign(pick(o, ORDER_KEYS), {
         items: (o.order_items || []).map((it) => pick(it, ITEM_KEYS)),
-      }, own.length ? { tracking: trackingOf(own) } : {});
+      }, own.length ? { tracking: trackingOf(own) } : {}, sent.length ? { told_to_you: sent } : {});
     }),
     payments: payments.map((p) => Object.assign({ order_ref: refByOrder[String(p.order_id)] || null }, pick(p, PAYMENT_KEYS))),
     refunds: refundList,
@@ -258,6 +320,16 @@ async function data(who) {
     newsletter: newsletterRow
       ? { email: newsletterRow.email, joined_at: newsletterRow.created_at, left_at: newsletterRow.unsubscribed_at || null }
       : null,
+    /* BUILD 104 · their choice of order emails, and the phones they turned
+       on for order updates: each by its name, when it was turned on and
+       when a message last reached it. Not there before the file is run. */
+    ...(updatePrefs === null || phones === null ? {} : {
+      order_updates: {
+        emails: updatePrefs[0] && updatePrefs[0].emails === 'main' ? 'main_steps_only' : 'every_step',
+        chosen_at: updatePrefs[0] ? updatePrefs[0].updated_at : null,
+        phones: phones.map((p) => ({ name: p.label || 'A phone', turned_on_at: p.created_at, last_reached_at: p.last_ok_at || null })),
+      },
+    }),
     chats: convs.map((c) => Object.assign(pick(c, ['name', 'phone', 'email', 'status', 'created_at', 'last_message_at']), {
       messages: messages.filter((m) => String(m.conversation_id) === String(c.id)).map((m) => pick(m, ['sender', 'body', 'created_at'])),
     })),
@@ -307,4 +379,4 @@ exports.handler = async function (event) {
   }
 };
 
-module.exports._internals = { whoIs, subscriberRow, stateOf, REFUND_KEYS, ORDER_KEYS, PAYMENT_KEYS, SAY, trackingOf };
+module.exports._internals = { whoIs, subscriberRow, stateOf, REFUND_KEYS, ORDER_KEYS, PAYMENT_KEYS, SAY, trackingOf, toldOf, TOLD_WHY };

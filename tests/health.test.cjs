@@ -187,17 +187,23 @@ const server = http.createServer((req, res) => {
   STATE.tables.csp_reports = true;
   r85 = await call('ADMIN-TOKEN');
   is((r85.body.sql || []).filter((f) => f.file === 'supabase-limits.sql')[0].run === true, 'and once its table is there, run');
-  is((r85.body.sql || []).map((f) => f.build).join(',') === '83,80,80,80,81,83,85,87,88,89,90,91,92,93,94,95,97,103',
-     'every file from build 80 to 103, each with its build (build 98: build 97\'s file added; build 103: its own)', (r85.body.sql || []).map((f) => f.build).join(','));
+  is((r85.body.sql || []).map((f) => f.build).join(',') === '83,80,80,80,81,83,85,87,88,89,90,91,92,93,94,95,97,103,104',
+     'every file from build 80 to 104, each with its build (build 98: build 97\'s file added; builds 103 and 104: their own)', (r85.body.sql || []).map((f) => f.build).join(','));
   is((r85.body.sql || []).filter((f) => f.file === 'supabase-tracking.sql')[0].run === false,
      'build 103\'s tracking history: not run, said as such');
   STATE.tables.order_tracking = true;
   r85 = await call('ADMIN-TOKEN');
   is((r85.body.sql || []).filter((f) => f.file === 'supabase-tracking.sql')[0].run === true,
      'and once its table is there, run, by the table only it makes');
+  is((r85.body.sql || []).filter((f) => f.file === 'supabase-tracking-messages.sql')[0].run === false,
+     'build 104\'s messages for each step: not run, said as such');
+  STATE.tables.order_messages = true;
+  r85 = await call('ADMIN-TOKEN');
+  is((r85.body.sql || []).filter((f) => f.file === 'supabase-tracking-messages.sql')[0].run === true,
+     'and once its record is there, run, by the table only it makes');
   is((r85.body.sql || []).filter((f) => f.file === 'supabase-agreement.sql')[0].run === true, 'build 97\'s checkout agreement: run, by the column only it makes');
   is((r85.body.sql || []).filter((f) => f.file === 'supabase-monitor.sql')[0].run === false, 'build 95\'s monitor: not run, said as such');
-  const FILES = /orders|payment_events|refunds|chat_reply_push|payment_webhooks|product_alerts|risk_cases|backup_runs|staff_signins|csp_reports|order_tracking/;
+  const FILES = /orders|payment_events|refunds|chat_reply_push|payment_webhooks|product_alerts|risk_cases|backup_runs|staff_signins|csp_reports|order_tracking|order_messages/;
   is(ASKED.filter((a) => FILES.test(a.path)).every((a) => /limit=0/.test(a.q)),
      'every file is asked about with no rows: nothing is read');
   is(ASKED.filter((a) => /schema_migrations/.test(a.path) || FILES.test(a.path))

@@ -114,6 +114,11 @@ const noCacheHeader = a => !/no-cache|no-store|max-age=0/i.test(a.cc) && !/no-ca
   const base = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch();
   try {
+    /* Build 104: the two tabs open a few seconds apart, and must ask in the
+       same minute. When the minute is about to turn (50 seconds or more
+       past it), wait for the next one first, rather than fail on the turn. */
+    const intoMinute = Date.now() % 60000;
+    if (intoMinute >= 50000) await new Promise((r) => setTimeout(r, 60000 - intoMinute + 1000));
     const tab1 = await browser.newPage();
     await tab1.goto(base + '/shop', { waitUntil: 'networkidle' });
     await tab1.waitForTimeout(700);

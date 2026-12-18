@@ -2,7 +2,7 @@
    WHAT THE DATABASE HAS: supabase-status.sql, from Node (website build 98)
 
    supabase-status.sql is the report the shop runs in Supabase's SQL
-   Editor: each of the website's 47 SQL files present, MISSING or PART
+   Editor: each of the website's 48 SQL files present, MISSING or PART
    MISSING, with what to run, and what a restore of an older copy can leave
    out. It is one SELECT, so it only reads.
 

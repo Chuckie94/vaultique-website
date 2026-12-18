@@ -187,6 +187,9 @@ const LATER = [
   /* Build 103: an order's tracking history. */
   { file: 'supabase-tracking.sql',         build: 103, what: 'an order\'s tracking history',
     probe: 'order_tracking?select=id&limit=0' },
+  /* Build 104: telling customers each step of a delivery. */
+  { file: 'supabase-tracking-messages.sql', build: 104, what: 'telling customers each step of a delivery',
+    probe: 'order_messages?select=id&limit=0' },
 ];
 async function probe(q) {
   try { await P.svc('GET', q); return true; } catch (e) {

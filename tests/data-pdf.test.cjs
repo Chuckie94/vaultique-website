@@ -144,7 +144,7 @@ function rowsOf(pages) {
 const ends = (p) => p.x + A.textWidth(p.t, p.font === 'F2', p.size);
 const L = 48, R = 595.28 - 48;
 const SECTIONS = ['Your account', 'Your details', 'Your addresses', 'Your orders', 'Payments', 'Refunds',
-                  'What you asked of the shop', 'Shopping', 'The newsletter', 'Chats with us', 'Rewards',
+                  'What you asked of the shop', 'Shopping', 'The newsletter', 'Order updates', 'Chats with us', 'Rewards',
                   'Kept on this device only', 'Not kept against your account'];
 
 /* ======================================================================= */
@@ -272,7 +272,8 @@ pages = pagesOf(pdf);
 const bare = pages.flat().map((p) => p.t);
 is(structure(pdf).ok && bare.indexOf('No orders on this account.') > -1 && bare.indexOf('No saved addresses.') > -1 &&
    bare.indexOf('Your address is not on the newsletter list.') > -1 && bare.indexOf('Your account is not linked to the rewards.') > -1 &&
-   bare.indexOf('No chats with us while signed in.') > -1 && SECTIONS.every((t) => bare.indexOf(t) > -1),
+   bare.indexOf('No chats with us while signed in.') > -1 && bare.indexOf('No choices about order updates are kept.') > -1 &&
+   SECTIONS.every((t) => bare.indexOf(t) > -1),
    'a new account: every part is still there, saying there is nothing in it, rather than left out', bare.join(' | '));
 is(bare.indexOf('Made for new@example.com on 17 December 2026 \xb7 Vaultique Boutique Point') > -1, 'with no name, the address it was made for');
 
@@ -348,6 +349,62 @@ console.log('\nWebsite 103: an order\'s tracking steps');
      'and the shop\'s updates, which carry the same lines, are not printed as well', up);
   const plain = rowsOf(pagesOf(latin(B.dataPdf(full(), OPTS))))['Delivery updates'] || '';
   is(/Picked up from the shop/.test(plain), 'an order without steps prints its updates, as before', plain);
+}
+
+/* ======================================================================= */
+console.log('\nWebsite 104: what the shop told them, their choice and their phones');
+{
+  const src = (f) => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8');
+  const box = { document: { createElement: () => ({}) }, location: { search: '', hash: '' }, console };
+  box.window = box;
+  vm.createContext(box);
+  vm.runInContext(src('progress.js'), box, { filename: 'progress.js' });
+  vm.runInContext(src('account.js'), box, { filename: 'account.js' });
+  const B = box.VBP_ACCOUNT;
+  ['money', 'date', 'timezone', 'shopName', 'product'].forEach((k) => { B.hooks[k] = A.hooks[k]; });
+  /* The shop's own name for a step (Settings > Emails), as the order's page
+     and the messages use it. */
+  box.VBP_STEP_NAMES = { at_hub: 'At the depot' };
+  const told = full();
+  told.orders[0].told_to_you = [
+    { at: '2026-11-15T12:10:05Z', how: 'email', state: 'sent', about: 'on_its_way' },
+    { at: '2026-11-16T09:05:02Z', how: 'phone', state: 'sent', about: 'at_hub', step_at: '2026-11-16T09:00:00Z', parcel: 2,
+      phones: { reached: 1, of: 2 }, why: 'some of your phones could not be reached' },
+    { at: '2026-11-15T13:05:00Z', how: 'email', state: 'not_sent', about: 'out_for_delivery', why: 'it was put right before it could be sent' },
+    { at: '2026-11-17T10:00:00Z', how: 'email', state: 'not_sent_yet', about: 'delivered', why: 'the mail server did not take it' },
+  ];
+  told.order_updates = {
+    emails: 'main_steps_only', chosen_at: '2026-11-02T08:00:00Z',
+    phones: [{ name: 'Chrome on Android', turned_on_at: '2026-11-02T08:01:00Z', last_reached_at: '2026-11-16T09:05:02Z' },
+             { name: 'Safari on iPhone', turned_on_at: '2026-11-03T08:01:00Z', last_reached_at: null }],
+  };
+  const tPdf = latin(B.dataPdf(told, OPTS));
+  const tPages = pagesOf(tPdf);
+  const tRows = rowsOf(tPages);
+  const msgs = tRows['Messages to you'] || '';
+  is(structure(tPdf).ok && /15 November 2026, 14:10: On its way, by email/.test(msgs) &&
+     /16 November 2026, 11:05: Parcel 2: At the depot, on your phone \(it reached 1 of your 2 phones\)/.test(msgs),
+     'each message about the order, in the shop\'s time and its own name for the step, and how many phones it reached', msgs);
+  is(/Out for delivery, by email, not sent: it was put right before it could be sent/.test(msgs) &&
+     /Delivered, by email, not sent yet: the mail server did not take it/.test(msgs),
+     'one not sent, or not sent yet, says why', msgs);
+  is(tRows['Emails about your orders'] === 'Only the main steps' && /^2 November 2026, 10:00$/.test(tRows['Chosen'] || ''),
+     'their choice of order emails, and when it was made', J([tRows['Emails about your orders'], tRows['Chosen']]));
+  const ouPage = tPages.find((pg) => pg.some((p) => p.t === 'Chrome on Android')) || [];
+  const all = ouPage.map((p) => p.t);
+  is(all.indexOf('Phone') > -1 && all.indexOf('Turned on') > -1 && all.indexOf('A message last reached it') > -1 &&
+     all.indexOf('Safari on iPhone') > -1 && all.indexOf('Not yet') > -1 && all.indexOf('16 November 2026, 11:05') > -1,
+     'their phones in a table: each by name, when it was turned on and when a message last reached it', all.join(' | '));
+  is(tPages.flat().every((p) => p.x >= L - 0.01 && ends(p) <= R + 0.5), 'nothing past the margins', '');
+  const first = tPages[0].map((p) => p.t).join(' ');
+  is(/Order updates/.test(first), 'the list of what is in it names "Order updates"', first.slice(0, 400));
+  const none = full();
+  none.order_updates = { emails: 'every_step', chosen_at: null, phones: [] };
+  const nPages = pagesOf(latin(B.dataPdf(none, OPTS)));
+  const nRows = rowsOf(nPages);
+  is(nRows['Emails about your orders'] === 'Every step' && /^Not chosen: every step/.test(nRows['Chosen'] || '') &&
+     nPages.flat().some((p) => p.t === 'No phone is turned on for order updates.') && !('Messages to you' in nRows),
+     'never chosen and no phones: says so; an order nobody was told about has no "Messages to you"', J(nRows));
 }
 
 console.log('\n' + (failures ? '  ✗ ' + failures + ' of ' + checks + ' checks FAILED'

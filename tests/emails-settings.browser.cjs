@@ -193,11 +193,12 @@ const HERE = E.LIST.filter(e => E.where(e.id).key === 'emails');
     console.log('\nThe owner opens Settings > Emails');
     ({ ctx, page } = await open({ access: OWNER, pub: SHOP }));
     const all = await page.$$eval('.mail-extras', els => els.map(e => e.getAttribute('data-email')));
-    is(all.length === HERE.length && HERE.length === 52 && HERE.every(e => all.indexOf(e.id) > -1),
-       'every one of the 52 emails kept here has its own card (the newsletter\'s two are in Settings > Newsletter)', all.length + ' ' + HERE.length);
+    is(all.length === HERE.length && HERE.length === 61 && HERE.every(e => all.indexOf(e.id) > -1),
+       'every one of the 61 emails kept here has its own card (the newsletter\'s two are in Settings > Newsletter; build 104 added ' +
+       'the nine steps of a delivery)', all.length + ' ' + HERE.length);
     const heads = await page.$$eval('.card > h3', els => els.map(e => e.textContent));
     const groups = E.GROUPS.filter(g => HERE.some(e => e.group === g.id)).map(g => g.title);
-    is(groups.length === 9 && groups.every(t => heads.indexOf(t) > -1) && heads.indexOf('Every email, in your words') > -1 &&
+    is(groups.length === 10 && groups.every(t => heads.indexOf(t) > -1) && heads.indexOf('Every email, in your words') > -1 &&
        heads.indexOf('Tests') > -1 && heads.indexOf('The newsletter’s emails') > -1,
        'under their headings (to customers, to the shop), with the rules first, the test address, and the way to the newsletter\'s', J(heads));
     const c1 = await card(page, 'orderOnItsWay');
@@ -297,9 +298,18 @@ const HERE = E.LIST.filter(e => E.where(e.id).key === 'emails');
        w.row.data.orderOnItsWaySubject === 'On the road: {ref}' &&
        w.row.data.orderOnItsWayBody === 'Dear {first_name},\n\nIt is coming.\n\n[[Note: {shop_note}]]\n\n{your_order}',
        'saved, in the "emails" row the functions read', J(w && w.row.data.orderOnItsWayBody));
-    const others = w ? Object.keys(w.row.data).filter(k => !/^orderOnItsWay/.test(k) && w.row.data[k] !== '') : ['none'];
-    is(w && Object.keys(w.row.data).length === HERE.length * 2 && !others.length,
-       'every other email\'s boxes saved empty: still the original words', J(others));
+    /* Build 104: each email's subject and body; the phone's title and line
+       for an order email to a customer; a step's switch; the steps' names;
+       and the switch for every phone message about orders. */
+    const fieldsOf = (id) => { const x = E.where(id); return [x.subject, x.body, x.pushTitle, x.pushText, x.on].filter(Boolean); };
+    const expected = new Set([].concat(...HERE.map(e => fieldsOf(e.id)), E.STEPS.map(st => st.field), ['orderPhones']));
+    const keys = w ? Object.keys(w.row.data) : [];
+    const others = w ? keys.filter(k => !/^orderOnItsWay(Subject|Body)$/.test(k) && w.row.data[k] !== '' && w.row.data[k] !== true) : ['none'];
+    const onNow = keys.filter(k => w.row.data[k] === true).sort();
+    const switches = HERE.map(e => E.where(e.id).on).filter(Boolean).concat(['orderPhones']).sort();
+    is(w && keys.length === expected.size && keys.every(k => expected.has(k)) && !others.length && J(onNow) === J(switches),
+       'every other email\'s boxes saved empty: still the original words; each step\'s switch, and phone messages, still on (build 104)',
+       J({ others, n: keys.length, want: expected.size, onNow: onNow.length, switches: switches.length }));
     is(!(await writes(page)).some(x => x.table === 'site_settings_private'), 'nothing of it is private: no write to the private table');
     const saved = w && w.row.data;
 
@@ -343,6 +353,97 @@ const HERE = E.LIST.filter(e => E.where(e.id).key === 'emails');
       await page.locator('.mail-extras[data-email="orderOnItsWay"]').evaluate(x => x.closest('.card').scrollIntoView());
       await page.locator('.mail-extras[data-email="orderOnItsWay"] >> xpath=ancestor::div[contains(@class,"card")][1]')
         .screenshot({ path: path.join(process.env.SHOT_DIR, 'emails-settings-phone.png') });
+    }
+    await ctx.close();
+
+    /* ================================================================== */
+    console.log('\nWebsite 104: each step of a delivery, by email and on the phone');
+    ({ ctx, page } = await open({ access: OWNER, pub: SHOP }));
+    const NAMES_CARD = 'The steps\u2019 names, as customers read them';
+    const t104 = await page.evaluate((namesCard) => {
+      const box = id => document.getElementById(id);
+      const titled = t => Array.from(document.querySelectorAll('.card')).find(c => (c.querySelector('h3') || {}).textContent === t);
+      const grp = titled('To your customers: each step of a delivery');
+      const names = titled(namesCard);
+      const push = i => [box('f_' + i + 'PushTitle') && box('f_' + i + 'PushTitle').value,
+                         box('f_' + i + 'PushTitle') && box('f_' + i + 'PushTitle').placeholder,
+                         box('f_' + i + 'PushText') && box('f_' + i + 'PushText').placeholder];
+      return {
+        phones: box('f_orderPhones') ? box('f_orderPhones').checked : null,
+        phonesIn: !!(grp && box('f_orderPhones') && grp.contains(box('f_orderPhones'))),
+        names: names ? Array.from(names.querySelectorAll('input')).map(i => [i.id, i.value, i.placeholder]) : null,
+        atHubOn: box('f_stepAtHubOn') ? box('f_stepAtHubOn').checked : null,
+        onwayOn: !!box('f_orderOnItsWayOn'), refundPush: !!box('f_orderRefundPushTitle'), shopPush: !!box('f_shopPaidOnlinePushTitle'),
+        push: [push('stepAtHub'), push('orderOnItsWay')],
+      };
+    }, NAMES_CARD);
+    is(t104.phones === true && t104.phonesIn, '"Phone messages about orders": on, at the top of the steps of a delivery', J(t104));
+    is(t104.names && J(t104.names) === J(E.STEPS.map(st => ['f_' + st.field, '', st.words])),
+       'the steps\' names: a box for each, empty, its original name in grey', J(t104.names));
+    is(t104.atHubOn === true && !t104.onwayOn && !t104.refundPush && !t104.shopPush,
+       'a step\'s email can be switched off (on, to start with); On its way cannot; a refund and the shop\'s own emails have no phone message', J(t104));
+    is(J(t104.push) === J([['', E.find('stepAtHub').push.title, E.find('stepAtHub').push.text],
+                           ['', E.find('orderOnItsWay').push.title, E.find('orderOnItsWay').push.text]]),
+       'an order email to a customer has the phone\'s title and line: empty, the original words in grey', J(t104.push));
+    await showCard(page, 'stepAtHub');
+    const phonePv = () => page.evaluate(() => (document.querySelector('.mail-extras[data-email="stepAtHub"] .mail-phone') || {}).textContent || '');
+    is(await phonePv() === 'At the courier\'s hub\nYour order VB-3F9K has reached the courier\u2019s hub.',
+       'and how it will show on the customer\'s phone: the step\'s name as its title', await phonePv());
+    const unfoldNames = () => page.evaluate((t) => {
+      const c = Array.from(document.querySelectorAll('.card')).find(x => (x.querySelector('h3') || {}).textContent === t);
+      const f = c && c.querySelector('.grp-fold');
+      if (f && f.classList.contains('hide')) c.querySelector('.grp-fold-btn').click();
+    }, NAMES_CARD);
+    await unfoldNames();
+    await page.fill('#f_stepNameAtHub', 'At the depot');
+    await page.waitForTimeout(200);
+    is(await phonePv() === 'At the depot\nYour order VB-3F9K has reached the courier\u2019s hub.',
+       'a step given the shop\'s own name: the phone\'s title follows it as it is typed', await phonePv());
+    const refused104 = [
+      ['f_stepNameAtHub', 'At the {depot}', /cannot hold \{ \}/],
+      ['f_stepNameAtHub', 'At the depot ]]', /cannot hold \{ \}, \[\[ or \]\]/],
+      ['f_stepAtHubPushTitle', '{nope}: {ref}', /\{nope\} is not a placeholder this message can fill in/],
+      ['f_stepAtHubPushText', 'Your order [[{ref}', /not closed/],
+    ];
+    for (const [id, text, want] of refused104) {
+      await page.fill('#f_stepNameAtHub', '');
+      await page.fill('#f_stepAtHubPushTitle', '');
+      await page.fill('#f_stepAtHubPushText', '');
+      await page.fill('#' + id, text);
+      await save(page);
+      const said = await errOf(page, id);
+      is(want.test(said) && /fix the highlighted/.test(await status(page)), id.slice(2) + ' "' + text + '": "' + said + '"', said);
+    }
+    is(!(await writes(page)).some(x => x.row && x.row.key === 'emails'), 'and not one of those reached the database');
+    await page.fill('#f_stepAtHubPushText', '');
+    await page.fill('#f_stepNameAtHub', 'At the depot');
+    await showCard(page, 'stepOutForDelivery');
+    await page.fill('#f_stepOutForDeliveryPushTitle', 'On the road: {ref}');
+    await page.click('#f_stepAtHubOn >> xpath=..');
+    await page.click('#f_orderPhones >> xpath=..');
+    await save(page);
+    w = (await writes(page)).filter(x => x.table === 'site_settings' && x.row.key === 'emails').pop();
+    const d104 = (w && w.row.data) || {};
+    is(/Saved/.test(await status(page)) && d104.stepNameAtHub === 'At the depot' && d104.stepOutForDeliveryPushTitle === 'On the road: {ref}' &&
+       d104.stepAtHubOn === false && d104.orderPhones === false && d104.stepOutForDeliveryOn === true && d104.stepAtHubPushTitle === '',
+       'saved in the same "emails" row: the step\'s name, the phone\'s title, a step switched off, and phone messages off', J(d104));
+    await ctx.close();
+    ({ ctx, page } = await open({ access: OWNER, pub: Object.assign({ emails: d104 }, SHOP) }, '#/settings/emails', { width: 390, height: 900 }));
+    const back104 = await page.evaluate(() => ({
+      name: document.getElementById('f_stepNameAtHub').value, on: document.getElementById('f_stepAtHubOn').checked,
+      phones: document.getElementById('f_orderPhones').checked, title: document.getElementById('f_stepOutForDeliveryPushTitle').value,
+      pv: (document.querySelector('.mail-extras[data-email="stepOutForDelivery"] .mail-phone') || {}).textContent || '',
+    }));
+    is(back104.name === 'At the depot' && back104.on === false && back104.phones === false && back104.title === 'On the road: {ref}' &&
+       /^On the road: VB-3F9K\n/.test(back104.pv),
+       'read back on a phone: the name, the switches and the phone\'s title as saved, and how it shows', J(back104));
+    const over104 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    is(over104 <= 1, 'and the page still fits a phone\'s width', String(over104));
+    if (process.env.SHOT_DIR) {
+      await showCard(page, 'stepAtHub');
+      await page.locator('.mail-extras[data-email="stepAtHub"]').evaluate(x => x.closest('.card').scrollIntoView());
+      await page.locator('.mail-extras[data-email="stepAtHub"] >> xpath=ancestor::div[contains(@class,"card")][1]')
+        .screenshot({ path: path.join(process.env.SHOT_DIR, 'emails-settings-step-phone.png') });
     }
     await ctx.close();
 

@@ -27,8 +27,8 @@
      notes     one line on what changed, shown in the deployment history
    ===================================================================== */
 window.VBP_VERSION = {
-  version: '1.73.0',
-  build: 103,
-  builtAt: '2026-12-18T02:38:00Z',
-  notes: "Each delivery order now keeps its tracking history: every step (the courier and tracking number, dispatched, at the hub, out for delivery, could not deliver, a problem, delivered, an update), each kept as it was written, with a correction recorded beside the step it corrects. In Admin > Orders, staff with Orders ticked add each step with Add a tracking step; Dispatched and Delivered move the order as the till's buttons do, once it has been rung up; a step saying the courier could not deliver it, or a problem, holds the order (no reminder, and not marked delivered by itself) until a later step. An order can go in more than one parcel. The customer's order page and the order's private link show the history in place of the short updates, never who in the team wrote a step. Run supabase-tracking.sql once; until then everything works as in build 102."
+  version: '1.74.0',
+  build: 104,
+  builtAt: '2026-12-18T08:24:00Z',
+  notes: "Each step of a delivery is now told to the customer: within fifteen minutes of each step added in Admin > Orders, by email and, when they ask for it in Account > Notifications, on their phone; never twice for one step. On its way, the delivery details, the reminder and delivered are the emails they always were, now steps of the same list. What happened to each message is kept and shown on the order (Told to the customer). Customers choose every step by email or only the main ones, and which phones are told. Each step's email, its phone title and line, and the steps' names are in Settings > Emails; each step can be switched off, and all phone messages at once. Run supabase-tracking-messages.sql once; until then everything works as in build 103."
 };

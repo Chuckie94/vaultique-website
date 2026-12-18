@@ -211,7 +211,9 @@ async function sendAll(s, serviceKey, table, subs, payload, keys) {
 
     if (status >= 200 && status < 300) {
       sentCount++;
-      const done = table === 'chat_push' ? { last_ok_at: new Date().toISOString(), fails: 0 } : { fails: 0 };
+      // build 104: a customer's phones for their orders keep the time too.
+      const done = table === 'chat_push' || table === 'order_push'
+        ? { last_ok_at: new Date().toISOString(), fails: 0 } : { fails: 0 };
       await db(s.url, serviceKey, `${table}?id=eq.${sub.id}`, {
         method: 'PATCH',
         body: JSON.stringify(done)
@@ -527,6 +529,28 @@ async function toOwners(payload) {
   }
 }
 exports.toOwners = toOwners;
+
+/* BUILD 104 · A step of a customer's order, to the phones the customer
+   turned on for their orders (order_push, Account › Notifications).
+   _order-messages.js finds the phones and the keys; this sends with the
+   same encryption, to the same push services only, and tidies the same
+   way: a phone its push service has given up on is dropped. Nothing about
+   the order is in it but the words the shop wrote for the step. */
+async function toPhones(subs, payload, keys) {
+  const s = site();
+  const serviceKey = siteServiceKey();
+  if (!s.url || !serviceKey || !keys || !keys.vapidPrivate || !Array.isArray(subs) || !subs.length) {
+    return { sent: 0, dropped: 0 };
+  }
+  return sendAll(s, serviceKey, 'order_push', subs, {
+    title: String((payload && payload.title) || 'Vaultique Boutique').slice(0, 120),
+    body: String((payload && payload.body) || '').slice(0, 240),
+    url: (payload && payload.url) || '/',
+    tag: (payload && payload.tag) || 'order',
+    type: 'shipment-step',                  // the shop's side (sw.js)
+  }, keys);
+}
+exports.toPhones = toPhones;
 
 /* For the tests. Nothing else reads this. */
 exports._internals = { hkdf, encrypt, vapidHeader, label, b64u, unb64u, topicFor, pushAllowed, WORDS, words };

@@ -1283,3 +1283,9 @@
 .ord-trk-form input[type=datetime-local]{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:6px;background:#fff;font-family:'Jost',sans-serif;font-size:14px;color:var(--ink);outline:none}
 .ord-trk-courier[hidden]{display:none}
 .ord-trk-says{margin-top:8px;line-height:1.45}
+/* Build 104 · what the customer was told, under the history */
+.ord-msgs{margin-top:10px}
+.ord-msgs-h{margin-bottom:2px}
+.ord-msgs-how{flex:1 1 100%;color:var(--muted);font-size:12px;line-height:1.45;padding-left:calc(8.5em + 8px)}
+.ord-msgs-list li.is-not .ord-msgs-how{color:#6B4200}
+@media (max-width:560px){.ord-msgs-how{padding-left:0}}

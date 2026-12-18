@@ -308,7 +308,10 @@
   function signOut(scope) {
     if (!sb) return Promise.resolve({ ok: true });
     var how = (scope === 'global' || scope === 'others') ? scope : 'local';
-    return Promise.resolve(sb.auth.signOut({ scope: how })).then(function (r) {
+    /* BUILD 104 · this browser is not told about the orders of an account
+       signed out of it; signing out everywhere, no phone is. */
+    var first = how === 'others' ? Promise.resolve() : ouForget(how === 'global');
+    return first.then(function () { return sb.auth.signOut({ scope: how }); }).then(function (r) {
       if (how !== 'others') {
         forgetFirstVisit(api.user && api.user.id);
         api.user = null; api.profile = null; api.addresses = []; api.token = null;
@@ -1117,7 +1120,7 @@
   var DP_NAVY = '0.043 0.122 0.227', DP_GOLD = '0.784 0.635 0.290', DP_INK = '0.082 0.125 0.180',
       DP_GREY = '0.380 0.408 0.447', DP_LINE = '0.800 0.808 0.824', DP_PALE = '0.957 0.937 0.890', DP_WHITE = '1 1 1';
   var DP_SECTIONS = ['Your account', 'Your details', 'Your addresses', 'Your orders', 'Payments', 'Refunds',
-                     'What you asked of the shop', 'Shopping', 'The newsletter', 'Chats with us', 'Rewards',
+                     'What you asked of the shop', 'Shopping', 'The newsletter', 'Order updates', 'Chats with us', 'Rewards',
                      'Kept on this device only', 'Not kept against your account'];
 
   /* A time, in the shop's own time (Settings > General), with the date in
@@ -1443,6 +1446,28 @@
       }).filter(Boolean);
     }
 
+    /* BUILD 104 · one line for each message the shop sent about the order
+       (the download's told_to_you: about, how, state, at, why), in the
+       words the order's page uses for its steps. */
+    var TOLD_WORDS = { on_its_way: 'On its way', delivery_details: 'The delivery details', reminder: 'A reminder',
+                       delivered: 'Delivered', collected: 'Collected', courier: 'The delivery details',
+                       update: 'News from the shop', correction: 'A correction' };
+    var TOLD_STATE = { not_sent_yet: 'not sent yet', not_sent: 'not sent', being_sent: 'being sent' };
+    function toldPrinted(list) {
+      var PG = window.VBP_PROGRESS || null;
+      return (Array.isArray(list) ? list : []).map(function (m) {
+        if (!m || typeof m !== 'object') return '';
+        var about = TOLD_WORDS[m.about] ||
+          (PG && typeof PG.stepWord === 'function' ? PG.stepWord(m.about) : '') || String(m.about || '');
+        if (Number(m.parcel) > 1) about = 'Parcel ' + Math.floor(Number(m.parcel)) + ': ' + about;
+        var how = m.how === 'phone' ? 'on your phone' : 'by email';
+        var state = m.state === 'sent'
+          ? (m.phones && Number(m.phones.of) > 1 ? ' (it reached ' + (Number(m.phones.reached) || 0) + ' of your ' + Number(m.phones.of) + ' phones)' : '')
+          : ', ' + (TOLD_STATE[m.state] || 'not sent') + (m.why ? ': ' + m.why : '');
+        return (m.at ? dpWhen(m.at) + ': ' : '') + about + ', ' + how + state;
+      }).filter(Boolean);
+    }
+
     /* ================= 4. orders ======================================= */
     section('Your orders');
     var orders = Array.isArray(d.orders) ? d.orders : [];
@@ -1475,6 +1500,7 @@
           [collect ? 'Collected' : 'Delivered', o.delivered_at
             ? dpWhen(o.delivered_at) + (BY_WHOM[o.delivered_by] ? ', ' + BY_WHOM[o.delivered_by] : '') : ''],
           ['Delivery updates', ups],
+          ['Messages to you', toldPrinted(o.told_to_you)],
           ['Refunded', o.refund_at || o.refund_amount ? [dpMoney(o.refund_amount), o.refund_state === 'full' ? 'the whole order' : '',
                                                         o.refund_ref ? 'reference ' + o.refund_ref : '', dpWhen(o.refund_at)]
                                                         .filter(Boolean).join(', ') : ''],
@@ -1587,6 +1613,24 @@
     else {
       kv([['Address', d.newsletter.email], ['Joined', dpWhen(d.newsletter.joined_at)],
           ['Left', d.newsletter.left_at ? dpWhen(d.newsletter.left_at) : 'Still on the list']]);
+    }
+
+    /* ================= 9b. order updates (build 104) ==================== */
+    section('Order updates');
+    var ou = d.order_updates || null;
+    if (!ou) quiet('No choices about order updates are kept.');
+    else {
+      kv([['Emails about your orders', ou.emails === 'main_steps_only' ? 'Only the main steps' : 'Every step'],
+          ['Chosen', ou.chosen_at ? dpWhen(ou.chosen_at) : 'Not chosen: every step, as the shop sends at first']]);
+      var ouPhones = Array.isArray(ou.phones) ? ou.phones : [];
+      if (!ouPhones.length) quiet('No phone is turned on for order updates.');
+      else {
+        y -= 4;
+        table([{ h: 'Phone', w: DP_W - 150 - 150 }, { h: 'Turned on', w: 150 }, { h: 'A message last reached it', w: 150 }],
+          ouPhones.map(function (ph) {
+            return [ph && ph.name, dpWhen(ph && ph.turned_on_at), ph && ph.last_reached_at ? dpWhen(ph.last_reached_at) : 'Not yet'];
+          }));
+      }
     }
 
     /* ================= 10. chats ======================================= */
@@ -3936,11 +3980,271 @@
   }
 
   /* ---- Notifications ------------------------------------------------------ */
+  /* ---- BUILD 104 · Order updates (supabase-tracking-messages.sql) -------
+     PLAN-CUSTOMER-APP 7, step 104: each step of a delivery, by email and on
+     the phones the customer chooses. Here the customer chooses their
+     emails (every step, or only the main ones) and which phones are told.
+     Before that file, or while it cannot be read, the card says exactly
+     what it always said.
+     A phone here is this browser: its notification address, the one the
+     chat's "notify me" also uses, given to the shop for this account.
+     "Stop" forgets it for the orders and only for them: the browser's own
+     subscription is never cancelled here (the chat, or the shop's own
+     alerts on the owner's phone, may be using it). The same rules as the
+     chat's (assets/chat.js): the shop's key, a subscription made with a
+     key since retired replaced. A browser is told about the account that
+     last turned it on, and forgotten when that account signs out of it. */
+  var OU_MAIN = 'not \u201cat the courier\u2019s hub\u201d, \u201cout for delivery\u201d or short updates';
+  function ouRpc(fn, args) {
+    if (!sb || typeof sb.rpc !== 'function') return Promise.reject(new Error('Accounts are not available.'));
+    return Promise.resolve(sb.rpc(fn, args || {})).then(function (r) {
+      if (r && r.error) throw r.error;
+      return (r && r.data) || {};
+    });
+  }
+  function ouPushWorks() {
+    try {
+      return !!(navigator.serviceWorker && window.PushManager && window.Notification) && window.isSecureContext !== false;
+    } catch (e) { return false; }
+  }
+  /* An iPhone or iPad tells a website's notifications only once the site
+     is on the Home Screen and opened from there. */
+  function ouNeedsHome() {
+    try {
+      var ua = navigator.userAgent || '';
+      var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var home = navigator.standalone === true ||
+                 !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      return ios && !home;
+    } catch (e) { return false; }
+  }
+  function ouKeyBytes(b64) {
+    var pad = '='.repeat((4 - b64.length % 4) % 4);
+    var raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function ouMadeWith(sub, key) {
+    try {
+      var had = sub && sub.options && sub.options.applicationServerKey;
+      if (!had) return true;
+      var a = new Uint8Array(had), b = ouKeyBytes(key);
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    } catch (e) { return true; }
+  }
+  /* "Chrome on Android": how the customer tells their phones apart. */
+  function ouLabel() {
+    var ua = navigator.userAgent || '';
+    var b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+          : /Firefox\/|FxiOS/.test(ua) ? 'Firefox' : /Chrome\/|CriOS/.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'A browser';
+    var o = /Android/.test(ua) ? 'Android' : /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad'
+          : /Windows/.test(ua) ? 'Windows' : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook'
+          : /Linux/.test(ua) ? 'Linux' : '';
+    return (b + (o ? ' on ' + o : '')).slice(0, 60);
+  }
+  /* This browser's notification address, if it has one (asks nothing). */
+  function ouThisSub() {
+    if (!ouPushWorks()) return Promise.resolve(null);
+    return Promise.resolve(navigator.serviceWorker.getRegistration('/')).then(function (reg) {
+      return reg && reg.pushManager ? reg.pushManager.getSubscription() : null;
+    }).then(function (sub) { return sub || null; }, function () { return null; });
+  }
+  function ouAsk() {
+    return new Promise(function (resolve) {
+      try {
+        var r = Notification.requestPermission(function (p) { resolve(p); });
+        if (r && r.then) r.then(resolve, function () { resolve('default'); });
+      } catch (e) { resolve('default'); }
+    });
+  }
+  /* Tell this browser: the browser's permission, its subscription (made
+     with the shop's key), and the address given to the shop. Resolves
+     'on', 'blocked', 'off' (not allowed this time) or throws. */
+  function ouTurnOn(key) {
+    return ouAsk().then(function (p) {
+      if (p !== 'granted') return p === 'denied' ? 'blocked' : 'off';
+      return navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function () {
+        return navigator.serviceWorker.ready;
+      }).then(function (reg) {
+        var fresh = function () {
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ouKeyBytes(key) });
+        };
+        return reg.pushManager.getSubscription().then(function (sub) {
+          if (sub && ouMadeWith(sub, key)) return sub;
+          return sub ? Promise.resolve(sub.unsubscribe()).catch(function () {}).then(fresh) : fresh();
+        });
+      }).then(function (sub) {
+        var j = (sub && sub.toJSON) ? sub.toJSON() : {};
+        var k = j.keys || {};
+        return ouRpc('order_updates_device_on', { p_endpoint: sub.endpoint, p_p256dh: k.p256dh || '', p_auth: k.auth || '',
+                                                  p_label: ouLabel() });
+      }).then(function (r) {
+        if (r && r.ok === true) return 'on';
+        throw new Error((r && r.why) || 'no');
+      });
+    });
+  }
+  /* Signing out of this browser: it is no longer told about this account's
+     orders (or, signing out everywhere, no phone is). Never holds the
+     signing out up for long, and never stops it. */
+  function ouForget(all) {
+    if (!sb || !api.user) return Promise.resolve();
+    var go = all ? ouRpc('order_updates_device_off', { p_endpoint: null, p_all: true })
+                 : ouThisSub().then(function (sub) {
+                     return sub && sub.endpoint ? ouRpc('order_updates_device_off', { p_endpoint: sub.endpoint, p_all: false }) : null;
+                   });
+    return Promise.race([
+      Promise.resolve(go).then(function () {}, function () {}),
+      new Promise(function (resolve) { setTimeout(resolve, 2500); })
+    ]);
+  }
+
+  /* said: a line to show once the card is drawn again (what was just done). */
+  function orderUpdates(c, said) {
+    var endpoint = null;
+    ouThisSub().then(function (sub) {
+      endpoint = sub && sub.endpoint ? sub.endpoint : null;
+      return ouRpc('order_updates_mine', { p_endpoint: endpoint });
+    }).then(function (d) {
+      if (d && d.ok === true && c.isConnected !== false) drawOrderUpdates(c, d, endpoint, said);
+    }, function () { /* before the file: as it always was */ });
+  }
+  function drawOrderUpdates(c, d, endpoint, said) {
+    c.innerHTML = '';
+    c.classList.add('ou-card');
+    c.appendChild(el('h2', 'serif', 'Order updates'));
+    c.appendChild(el('p', 'ac-lead', 'We tell you as your order moves along: when it is on its way, the courier\u2019s details, ' +
+      'each step of the delivery (at the courier\u2019s hub, out for delivery, if the courier could not deliver it or there is a ' +
+      'problem), before it is marked delivered, and once it is delivered or collected. A payment and a refund are always emailed.'));
+
+    /* By email. */
+    c.appendChild(el('span', 'rv-lbl', 'By email, to the address given with each order'));
+    var choice = el('div', 'ou-mail');
+    var mailMsg = el('p', 'ac-msg ou-mail-msg');
+    var now = d.emails === 'main' ? 'main' : 'every';
+    var radios = [];
+    ['every', 'main'].forEach(function (v) {
+      var l = el('label', 'ac-check ou-opt');
+      var r = document.createElement('input');
+      r.type = 'radio'; r.name = 'ou_mail'; r.value = v; r.checked = now === v;
+      r.className = 'ou-mail-' + v;
+      radios.push(r);
+      l.appendChild(r);
+      l.appendChild(document.createTextNode(' ' + (v === 'every' ? 'Every step' : 'Only the main ones')));
+      if (v === 'main') l.appendChild(el('span', 'ac-quiet ou-note', ' (' + OU_MAIN + ')'));
+      r.addEventListener('change', function () {
+        if (!r.checked) return;
+        radios.forEach(function (x) { x.disabled = true; });
+        say(mailMsg, 'Saving\u2026', 'busy');
+        ouRpc('order_updates_emails', { p_choice: v }).then(function (a) {
+          if (!a || a.ok !== true) throw new Error('no');
+          now = v;
+          say(mailMsg, v === 'every' ? 'Saved. Every step, by email.' : 'Saved. Only the main steps, by email.', 'ok');
+        }).catch(function () {
+          radios.forEach(function (x) { x.checked = x.value === now; });
+          say(mailMsg, 'That did not save. Check your connection and try again.', 'err');
+        }).then(function () { radios.forEach(function (x) { x.disabled = false; }); });
+      });
+      choice.appendChild(l);
+    });
+    c.appendChild(choice);
+    c.appendChild(mailMsg);
+
+    /* On this phone. */
+    var devices = Array.isArray(d.devices) ? d.devices : [];
+    if (d.offered && typeof d.key === 'string' && d.key.length > 20) {
+      c.appendChild(el('h3', 'ou-h', 'On this phone'));
+      var line = el('p', 'ac-quiet ou-here');
+      var acts = el('div', 'ac-actions');
+      var phoneMsg = el('p', 'ac-msg ou-phone-msg');
+      var paint = function (state) {
+        acts.innerHTML = '';
+        var b = null;
+        if (state === 'on') {
+          line.textContent = 'This phone is told each step, for every order of yours.';
+          b = el('button', 'btn btn-outline btn-sm ou-stop', 'Stop on this phone');
+        } else if (state === 'home') {
+          line.textContent = 'On an iPhone or iPad, add the shop to your Home Screen first: in Safari, press Share, then ' +
+            '\u201cAdd to Home Screen\u201d. Open the shop from there, sign in, and come back to this page.';
+        } else if (state === 'none') {
+          line.textContent = 'This browser cannot show notifications from the shop. Your emails still come.';
+        } else {
+          line.textContent = state === 'blocked'
+            ? 'Notifications are blocked for this site in your browser\u2019s settings. Allow them there, then press the button again.'
+            : 'Tell this phone each step of your deliveries, with a notification, even when the shop is closed.';
+          b = el('button', 'btn btn-gold btn-sm ou-on', 'Tell me on this phone');
+        }
+        if (b) {
+          b.type = 'button';
+          b.addEventListener('click', function () {
+            b.disabled = true; say(phoneMsg, 'One moment\u2026', 'busy');
+            var job = state === 'on'
+              ? ouRpc('order_updates_device_off', { p_endpoint: endpoint, p_all: false }).then(function () { return 'off'; })
+              : ouTurnOn(d.key);
+            job.then(function (st) {
+              var done = st === 'on' ? 'Done. This phone will be told.'
+                : st === 'off' && state === 'on' ? 'Done. This phone will not be told any more.' : '';
+              say(phoneMsg, done, done ? 'ok' : null);
+              if (st === 'on' || state === 'on') orderUpdates(c, done); else paint(st);
+            }).catch(function () {
+              b.disabled = false;
+              say(phoneMsg, 'That did not work just now. Please try again.', 'err');
+            });
+          });
+          acts.appendChild(b);
+        }
+      };
+      var blocked = false;
+      try { blocked = ouPushWorks() && Notification.permission === 'denied'; } catch (e) { blocked = false; }
+      paint(d.here ? 'on' : !ouPushWorks() ? (ouNeedsHome() ? 'home' : 'none') : blocked ? 'blocked' : 'off');
+      c.appendChild(line); c.appendChild(acts); c.appendChild(phoneMsg);
+    }
+
+    /* The phones told. */
+    if (devices.length) {
+      c.appendChild(el('h3', 'ou-h', devices.length === 1 ? 'The phone we tell' : 'The phones we tell'));
+      var ul = el('ul', 'ou-devs');
+      devices.forEach(function (x) {
+        var li = el('li', x.here ? 'is-here' : null);
+        li.appendChild(el('span', 'ou-dev', x.label || 'A phone or computer'));
+        var bits = ['since ' + day(x.added)];
+        if (x.last_ok) bits.push('last told ' + day(x.last_ok));
+        if (x.here) bits.push('this one');
+        li.appendChild(el('span', 'ac-quiet', ' \u00b7 ' + bits.join(' \u00b7 ')));
+        ul.appendChild(li);
+      });
+      c.appendChild(ul);
+      var allMsg = el('p', 'ac-msg ou-all-msg');
+      var all = el('button', 'btn btn-outline btn-sm ou-stop-all', devices.length === 1 ? 'Stop telling it' : 'Stop on all of them');
+      all.type = 'button';
+      all.addEventListener('click', function () {
+        all.disabled = true; say(allMsg, 'One moment\u2026', 'busy');
+        ouRpc('order_updates_device_off', { p_endpoint: null, p_all: true }).then(function () {
+          orderUpdates(c, 'Done. No phone is told about your orders now.');
+        }).catch(function () {
+          all.disabled = false;
+          say(allMsg, 'That did not work just now. Please try again.', 'err');
+        });
+      });
+      var ra = el('div', 'ac-actions'); ra.appendChild(all);
+      c.appendChild(ra); c.appendChild(allMsg);
+    }
+    if (said) {
+      var told = c.querySelector('.ou-phone-msg');
+      if (!told) { told = el('p', 'ac-msg ou-phone-msg'); c.appendChild(told); }
+      say(told, said, 'ok');
+    }
+  }
+
   function drawNotifications(host) {
     var e = card('Emails about your orders');
     e.appendChild(el('p', 'ac-lead', 'We email the address given with each order: when you pay online, when it is on its ' +
       'way, before it is marked delivered, once it is delivered or collected, and when a refund is made.'));
     host.appendChild(e);
+    orderUpdates(e);         // build 104: the customer's choice, once supabase-tracking-messages.sql is there
 
     /* Build 90: the emails a customer asked for on a piece's page. */
     if (alertsPageOn()) {
@@ -4791,7 +5095,7 @@
   function drawData(host) {
     var c = card('A copy of everything we hold about you');
     c.appendChild(el('p', 'ac-lead', 'A document on A4 paper, to keep or to print: your account, details, addresses, ' +
-      'orders, payments, refunds, requests, newsletter choice, chats with us and your rewards link, with your points ' +
+      'orders, payments, refunds, requests, newsletter choice, order updates, chats with us and your rewards link, with your points ' +
       'as our business platform has them now.'));
     c.appendChild(el('p', 'ac-quiet', 'Card numbers are never in it: they are never kept by us, only by the payment service.'));
     var msg = el('p', 'ac-msg');

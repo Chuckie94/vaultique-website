@@ -2149,6 +2149,93 @@
   }
   var TRACK_FROM = { platform: 'from the till', courier: 'from the courier', website: 'by the website',
                      earlier: 'kept from before the history began' };
+  /* BUILD 104 · WHAT THE CUSTOMER WAS TOLD (supabase-tracking-messages.sql,
+     order_messages): each message about the order, by email and on the
+     customer's phones, and how it went, as the 15-minute check wrote it
+     down (netlify/functions/_order-messages.js). Read with the history;
+     before that file there is nothing, and nothing shows. */
+  var MSG_KIND = { onway: 'On its way', details: 'Delivery details', reminder: 'Has it arrived? (the reminder)',
+                   delivered: 'Delivered', collected: 'Collected' };
+  var MSG_WHY = {
+    email_not_set_up: 'email is not set up (Settings \u203a Notifications)',
+    not_sent: 'the mail server did not take it',
+    not_taken: 'no phone\u2019s notification service took it',
+    phones_gone: 'the customer\u2019s phone can no longer be reached',
+    phones_unread: 'the customer\u2019s phones could not be read just then',
+    shop_off: 'switched off in Settings \u203a Emails',
+    customer_main: 'the customer chose only the main steps by email',
+    corrected_first: 'it was corrected before it could be told',
+    not_told: 'the step it corrects was not told this way',
+    moved_on: 'the order had moved on before it could be told',
+    no_phones: 'the customer has no phone turned on any more',
+    not_set_up: 'phone messages are not set up (Live Chats \u203a Notify me here, once)'
+  };
+  function msgSays(m) {
+    var why = MSG_WHY[m.why] || '';
+    var n = Number(m.tries) || 1;
+    if (m.state === 'sent') {
+      return m.channel === 'push' && Number(m.devices_of) > 1 ? 'sent to ' + m.devices + ' of ' + m.devices_of + ' phones' : 'sent';
+    }
+    if (m.state === 'sending') {
+      return Date.now() - Date.parse(m.updated_at || m.created_at || '') < 5 * 60000 ? 'being sent'
+        : 'stopped while it was being sent; not sent again, as it may have gone';
+    }
+    if (m.state === 'failed') {
+      if (m.channel === 'email') {
+        return 'not sent yet' + (why ? ': ' + why : '') + ' (tried ' + n + (n === 1 ? ' time' : ' times') +
+          '; tried again every 15 minutes, for two days)';
+      }
+      var again = n < 3 && (m.why === 'not_taken' || m.why === 'phones_unread');
+      return (again ? 'not sent yet' : 'not sent') + (why ? ': ' + why : '') + (again ? ' (tried ' + n + ' of 3 times)' : '');
+    }
+    return 'not sent' + (why ? ': ' + why : '');
+  }
+  function msgLabel(key, events) {
+    var kind = String(key).split(':')[0];
+    if (kind === 'ev') {
+      var e = (events || []).filter(function (x) { return 'ev:' + x.id === key; })[0];
+      return e ? trackText(e) : 'A step of the history';
+    }
+    return MSG_KIND[kind] || key;
+  }
+  /* The list, newest first, one line for each step told: its email and
+     its phone message. */
+  function msgList(msgs, events) {
+    if (!Array.isArray(msgs) || !msgs.length) return null;
+    var by = {}, keys = [];
+    msgs.forEach(function (m) {
+      if (!m || !m.step) return;
+      if (!by[m.step]) { by[m.step] = {}; keys.push(m.step); }
+      by[m.step][m.channel] = m;
+    });
+    var wrap = document.createElement('div');
+    wrap.className = 'ord-msgs';
+    var h = document.createElement('div');
+    h.className = 'hint ord-msgs-h';
+    h.innerHTML = '<b>Told to the customer</b>';
+    wrap.appendChild(h);
+    var ul = document.createElement('ul');
+    ul.className = 'ord-trk-list ord-msgs-list';
+    ul.setAttribute('aria-label', 'Messages to the customer, newest first');
+    keys.slice().reverse().forEach(function (k) {
+      var em = by[k].email, ph = by[k].push, first = em || ph;
+      var li = document.createElement('li');
+      if ((em && em.state !== 'sent') || (ph && ph.state !== 'sent')) li.className = 'is-not';
+      var at = document.createElement('span');
+      at.className = 'ord-trk-at';
+      at.textContent = shortAt((em && em.state === 'sent' ? em.updated_at : '') || first.created_at);
+      var what = document.createElement('span');
+      what.className = 'ord-trk-txt';
+      what.textContent = msgLabel(k, events);
+      var how = document.createElement('span');
+      how.className = 'ord-msgs-how';
+      how.textContent = [em ? 'Email: ' + msgSays(em) : '', ph ? 'Phone: ' + msgSays(ph) : ''].filter(Boolean).join(' \u00b7 ');
+      li.appendChild(at); li.appendChild(what); li.appendChild(how);
+      ul.appendChild(li);
+    });
+    wrap.appendChild(ul);
+    return wrap;
+  }
   var TRACK_WHY = {
     not_allowed: 'Your role may not record deliveries: it needs the Orders permission.',
     unreadable: 'That could not be read. Reload the page and try again.',
@@ -2230,6 +2317,7 @@
     box.className = 'ord-ship ord-track';
     box.style.marginTop = '8px';
     var events = null, failed = false, showAll = false, said = '';
+    var msgs = null;          // build 104: what the customer was told (null: not known)
     function parcels() {
       var m = 1;
       (events || []).forEach(function (e) { var n = Number(e.shipment) || 1; if (n > m) m = n; });
@@ -2312,6 +2400,8 @@
         }
       }
       box.appendChild(hist);
+      var told = msgList(msgs, events);
+      if (told) box.appendChild(told);
       var row = document.createElement('div');
       row.className = 'row';
       row.style.marginTop = '6px';
@@ -2509,9 +2599,10 @@
                p_corrects: e.id, p_key: key }, stat, save);
       });
     }
-    box.vbpFill = function (list) {
+    box.vbpFill = function (list, told) {
       if (list === null) failed = true;
       else events = list;
+      msgs = Array.isArray(told) ? told : null;
       said = TRACK_SAID[o.id] || '';
       delete TRACK_SAID[o.id];
       paint();
@@ -2529,20 +2620,30 @@
       if (box && box.vbpFill) ids.push(o.id);
     });
     if (!ids.length) return;
-    function fillAll(rows) {
+    function fillAll(rows, told) {
       ids.forEach(function (id) {
         var box = cards[id] && cards[id].querySelector('.ord-track');
         if (!box || !box.vbpFill) return;
-        box.vbpFill(rows === null ? null : rows.filter(function (e) { return e.order_id === id; }));
+        box.vbpFill(rows === null ? null : rows.filter(function (e) { return e.order_id === id; }),
+                    told === null ? null : told.filter(function (m) { return m.order_id === id; }));
       });
     }
-    Promise.resolve(sb.from('order_tracking')
+    var steps = Promise.resolve(sb.from('order_tracking')
       .select('id, order_id, shipment, kind, happened_at, recorded_at, note, courier, tracking, tracking_url, corrects, source, staff_name')
       .in('order_id', ids)
       .order('happened_at', { ascending: true })
       .order('recorded_at', { ascending: true })
       .limit(2000))
-      .then(function (r) { fillAll(r && !r.error ? (r.data || []) : null); }, function () { fillAll(null); });
+      .then(function (r) { return r && !r.error ? (r.data || []) : null; }, function () { return null; });
+    /* Build 104: what the customer was told. Before
+       supabase-tracking-messages.sql the table is not there: nothing shows. */
+    var told = Promise.resolve(sb.from('order_messages')
+      .select('order_id, step, channel, state, why, devices, devices_of, tries, created_at, updated_at')
+      .in('order_id', ids)
+      .order('created_at', { ascending: true })
+      .limit(2000))
+      .then(function (r) { return r && !r.error ? (r.data || []) : null; }, function () { return null; });
+    Promise.all([steps, told]).then(function (both) { fillAll(both[0], both[1]); });
   }
 
   /* BUILD 76 · what the till has done with an order, in a sentence. */

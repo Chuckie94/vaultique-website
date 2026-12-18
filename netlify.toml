@@ -580,6 +580,14 @@
   status = 404
   force = true
 
+# Build 104: telling customers each step of a delivery. Hidden like the
+# others.
+[[redirects]]
+  from = "/supabase-tracking-messages.sql"
+  to = "/index.html"
+  status = 404
+  force = true
+
 # Build 98: the report of what the database has. It only reads, but it is
 # a setup file like the others, so it is hidden like them.
 [[redirects]]

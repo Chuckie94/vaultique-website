@@ -78,8 +78,21 @@ You will do five short steps. It takes about 10 minutes.
 >  and one more (build 103):
 > 45 supabase-tracking.sql         an order's tracking history: each step,
 >                                  kept as written, corrections beside it
+>  and one more (build 104):
+> 46 supabase-tracking-messages.sql  telling customers each step, once: the
+>                                  record of each message, their choice of
+>                                  emails, and their phones
 >                                  then supabase-hardening.sql once more
 > ```
+>
+> **Build 104, on a shop already running:** upload, then run
+> `supabase-tracking-messages.sql` once (46 in the list above), pasted from
+> the chat, after `supabase-tracking.sql`. The hardening is not run again,
+> and nothing is set in Netlify. Until it is run, the emails are exactly as
+> in build 103. Once it is run, customers are told each step of a delivery
+> from then on, by email and on the phones they turn on, once for each
+> step, and Admin › Orders shows what was sent. Then try it
+> (START-HERE.txt, step Z9).
 >
 > **Build 103, on a shop already running:** upload, then run
 > `supabase-tracking.sql` once (45 in the list above), pasted from the chat.
